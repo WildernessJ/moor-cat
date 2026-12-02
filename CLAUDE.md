@@ -1,0 +1,45 @@
+# CLAUDE.md — Moor Cat
+
+@./docs/coding-workflow.md
+
+## What this is
+Moor Cat is a native SwiftUI iPhone client for Jason's self-hosted Meerkat CRM
+(`meerkatcrm/meerkat-crm`), talking to its REST API. It looks up people and the relationships between
+them (kids, spouses, parents) on the phone. Goals in `docs/GOALS.md`. Repo
+WildernessJ/moor-cat (private until release); MIT license (ADR-0001). Meant for public App Store release.
+
+## Meerkat server
+- Jason's own server, its token and other personal facts are in `CLAUDE.local.md`, which git
+  ignores. Never copy them into tracked files.
+- REST API at `/api/v1`, described by `docs/openapi.json` in meerkatcrm/meerkat-crm. Auth is a
+  per-user token: `Authorization: Bearer meerkat_<token>`, made in Meerkat's settings.
+
+## Commands
+- **Generate:** the Xcode project comes from `project.yml` (XcodeGen). `project.pbxproj` is
+  tracked; run `xcodegen generate` only when adding or removing a file, and commit the result.
+- **Build:** `make build` (generic iOS device, `CODE_SIGNING_ALLOWED=NO`).
+- **Test:** `make test` runs the suite on the iPhone 17 simulator (`SIM=` picks another).
+  `make test-build` compiles the tests without running them.
+- **Worktrees:** `git worktree add .worktrees/<slug> -b feat/<slug>` (or `fix/`).
+
+## Codebase rules
+- Never hand-edit or hand-merge `project.pbxproj`.
+- Target and product name stay `MoorCat`, with no space: a space breaks the test host path.
+  The display name `Moor Cat` comes from `INFOPLIST_KEY_CFBundleDisplayName`.
+- Swift 6 language mode with complete strict concurrency; warnings fail the build.
+- The Meerkat server URL and API credentials live only in the iOS Keychain, never in code,
+  defaults or logs.
+- No code copied from LeoKlaus's third-party Meerkat iOS client or its API wrapper: both were
+  published without a license (meerkat-crm#107, April 2026).
+- Meerkat's `docs/openapi.json` documents only notes. For other endpoints, read Meerkat's source
+  (MIT), mainly `backend/routes/routes.go` and its handlers. Code copied from Meerkat keeps its
+  MIT notice.
+- Don't call the app "official", and don't use the Meerkat name or logo as its branding
+  (meerkat-crm#107: allowed only for open-source clients).
+
+## Records
+- Open work: GitHub Issues. ADRs: `docs/DECISIONS/`. Sitrep: `docs/PROJECT_STATE.md`.
+  Traps: `docs/PITFALLS.md`. `/checkpoint` keeps all three current.
+
+## Deviations
+None yet.

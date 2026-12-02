@@ -1,0 +1,25 @@
+# Xcode / build
+build/
+DerivedData/
+*.xcuserstate
+xcuserdata/
+
+# macOS
+.DS_Store
+
+# SwiftPM
+.swiftpm/
+.build/
+
+# Doctrine symlink (jason-claude-skills install.sh creates it)
+docs/coding-workflow.md
+
+# Personal Claude instructions (server, token, private paths)
+CLAUDE.local.md
+
+# Worktrees
+.worktrees/
+
+# Installer-made skill links and local settings (jason-claude-skills install.sh)
+.claude/skills/*
+.claude/settings.local.json
