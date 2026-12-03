@@ -45,7 +45,8 @@ final class LiveUITests: XCTestCase {
         let term = env["MEERKAT_SEARCH"] ?? String(rows.firstMatch.label.split(separator: " ").first ?? "")
         let search = app.searchFields.firstMatch
         search.tap()
-        search.typeText(term)
+        if !app.keyboards.firstMatch.waitForExistence(timeout: 2) { search.tap() }
+        search.typeText(term + "\n")
         XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 5), "search finds a contact")
         attach("3 search results")
 
@@ -77,7 +78,8 @@ final class LiveUITests: XCTestCase {
         for index in 0..<min(rows.count, 12) {
             rows.element(boundBy: index).tap()
             if ties.firstMatch.waitForExistence(timeout: 2) { return true }
-            app.navigationBars.buttons.element(boundBy: 0).tap()
+            let back = app.navigationBars.buttons.element(boundBy: 0)
+            if back.exists { back.tap() }
         }
         return false
     }
