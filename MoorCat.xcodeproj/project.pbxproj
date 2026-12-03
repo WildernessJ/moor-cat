@@ -7,6 +7,8 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		02EE1E0C1DA2EBC06D0A2656 /* DirectoryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 31473F052ECE67DD9EF21A31 /* DirectoryTests.swift */; };
+		10409BFEDDF0B09B8692F8A3 /* Directory.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA40A2152A925A47A832C700 /* Directory.swift */; };
 		24B3B75F349A7C97CC45F623 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A50B2F27EF1F6AC152ABF5D /* ContentView.swift */; };
 		7C3384B99C7A3D516113866D /* MoorCatTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6D39472EE95AC72604596B98 /* MoorCatTests.swift */; };
 		9CD03D1FF3F26486429F623B /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 5ED714A9E71569D5799FB092 /* Assets.xcassets */; };
@@ -26,9 +28,11 @@
 /* Begin PBXFileReference section */
 		224BC56F40067A94BD5D204E /* MoorCatTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = MoorCatTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		2ACEBF3DB86D847299774DDC /* MoorCatApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MoorCatApp.swift; sourceTree = "<group>"; };
+		31473F052ECE67DD9EF21A31 /* DirectoryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DirectoryTests.swift; sourceTree = "<group>"; };
 		5ED714A9E71569D5799FB092 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		6D39472EE95AC72604596B98 /* MoorCatTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MoorCatTests.swift; sourceTree = "<group>"; };
 		7A50B2F27EF1F6AC152ABF5D /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
+		CA40A2152A925A47A832C700 /* Directory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Directory.swift; sourceTree = "<group>"; };
 		DF380F07D157970EB9DE9C12 /* MoorCat.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = MoorCat.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
@@ -36,9 +40,18 @@
 		26F830163BD5D68E9150B5AD /* MoorCatTests */ = {
 			isa = PBXGroup;
 			children = (
+				31473F052ECE67DD9EF21A31 /* DirectoryTests.swift */,
 				6D39472EE95AC72604596B98 /* MoorCatTests.swift */,
 			);
 			path = MoorCatTests;
+			sourceTree = "<group>";
+		};
+		3223EAA37D9681CB89853BAC /* Domain */ = {
+			isa = PBXGroup;
+			children = (
+				CA40A2152A925A47A832C700 /* Directory.swift */,
+			);
+			path = Domain;
 			sourceTree = "<group>";
 		};
 		5C771FC7A3FEA0CDDC708D9E = {
@@ -62,6 +75,7 @@
 		E1ADE95B9DA77B848B3270E4 /* MoorCat */ = {
 			isa = PBXGroup;
 			children = (
+				3223EAA37D9681CB89853BAC /* Domain */,
 				5ED714A9E71569D5799FB092 /* Assets.xcassets */,
 				7A50B2F27EF1F6AC152ABF5D /* ContentView.swift */,
 				2ACEBF3DB86D847299774DDC /* MoorCatApp.swift */,
@@ -163,6 +177,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				02EE1E0C1DA2EBC06D0A2656 /* DirectoryTests.swift in Sources */,
 				7C3384B99C7A3D516113866D /* MoorCatTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -172,6 +187,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				24B3B75F349A7C97CC45F623 /* ContentView.swift in Sources */,
+				10409BFEDDF0B09B8692F8A3 /* Directory.swift in Sources */,
 				E472F52F4050392299496495 /* MoorCatApp.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

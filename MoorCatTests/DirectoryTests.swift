@@ -1,0 +1,207 @@
+import Foundation
+import Testing
+@testable import MoorCat
+
+@Suite struct PartialDateTests {
+    @Test(arguments: [
+        ("1990-04-17", 1990, 4, 17),
+        ("2024-02-29", 2024, 2, 29),
+        (" 1990-04-17 ", 1990, 4, 17),
+    ])
+    func parsesFullDate(_ raw: String, _ year: Int, _ month: Int, _ day: Int) throws {
+        let date = try #require(PartialDate(meerkat: raw))
+        #expect(date.year == year && date.month == month && date.day == day)
+    }
+
+    @Test(arguments: [("--04-17", 4, 17), ("--02-29", 2, 29)])
+    func parsesYearlessDate(_ raw: String, _ month: Int, _ day: Int) throws {
+        let date = try #require(PartialDate(meerkat: raw))
+        #expect(date.year == nil && date.month == month && date.day == day)
+    }
+
+    @Test(arguments: ["", "1990-02-30", "2023-02-29", "17.04.1990", "19900417", "--0417",
+                      "--13-01", "1990-00-10", "1990-04-31", " junk ", "199a-04-17", "1990-4-17"])
+    func rejects(_ raw: String) {
+        #expect(PartialDate(meerkat: raw) == nil)
+    }
+
+    @Test func ageCountsCompletedYears() throws {
+        let calendar = Calendar(identifier: .gregorian)
+        func day(_ y: Int, _ m: Int, _ d: Int) -> Date {
+            calendar.date(from: DateComponents(year: y, month: m, day: d))!
+        }
+        let birthday = try #require(PartialDate(meerkat: "1990-04-17"))
+        #expect(birthday.age(on: day(2026, 4, 16), calendar: calendar) == 35)
+        #expect(birthday.age(on: day(2026, 4, 17), calendar: calendar) == 36)
+
+        let leapling = try #require(PartialDate(meerkat: "2000-02-29"))
+        #expect(leapling.age(on: day(2026, 2, 28), calendar: calendar) == 25)
+        #expect(leapling.age(on: day(2026, 3, 1), calendar: calendar) == 26)
+
+        #expect(PartialDate(meerkat: "--04-17")?.age(on: day(2026, 5, 1), calendar: calendar) == nil)
+    }
+}
+
+@Suite struct DirectoryTests {
+    @Test func linkedRowPrefersLinkedContactsNameAndBirthday() throws {
+        let directory = Directory(
+            people: [person(1, "Alice"), person(2, "Bob", birthday: "2015-06-01")],
+            rows: [row(10, owner: 1, "Child", linked: 2, name: "Bobby (old)", birthday: "2014-01-01")]
+        )
+        let tie = try #require(directory.page(for: id(1))?.outgoing.first)
+        #expect(tie.other == .contact(person(2, "Bob", birthday: "2015-06-01")))
+        #expect(tie.other.displayName == "Bob Smith")
+        #expect(tie.other.birthday == PartialDate(meerkat: "2015-06-01"))
+        #expect(tie.caption == "Child")
+    }
+
+    @Test func unlinkedRowShowsItsOwnNameAndBirthday() throws {
+        let directory = Directory(
+            people: [person(1, "Alice")],
+            rows: [row(10, owner: 1, "Child", name: "Bob", birthday: "--03-04")]
+        )
+        let tie = try #require(directory.page(for: id(1))?.outgoing.first)
+        #expect(tie.other == .unlinked(name: "Bob", birthday: PartialDate(meerkat: "--03-04")))
+    }
+
+    @Test func danglingLinkFallsBackToRowCopy() throws {
+        let directory = Directory(
+            people: [person(1, "Alice")],
+            rows: [row(10, owner: 1, "Child", linked: 99, name: "Bob", birthday: "2015-06-01")]
+        )
+        let tie = try #require(directory.page(for: id(1))?.outgoing.first)
+        #expect(tie.other == .unlinked(name: "Bob", birthday: PartialDate(meerkat: "2015-06-01")))
+    }
+
+    @Test func incomingTieComesFromOtherContactsRow() throws {
+        let directory = Directory(
+            people: [person(1, "Carol"), person(2, "Dave")],
+            rows: [row(10, owner: 2, "Spouse", linked: 1, name: "Carol")]
+        )
+        let carol = try #require(directory.page(for: id(1)))
+        #expect(carol.outgoing.isEmpty)
+        let tie = try #require(carol.incoming.first)
+        #expect(carol.incoming.count == 1)
+        #expect(tie.direction == .incoming)
+        #expect(tie.other == .contact(person(2, "Dave")))
+        #expect(tie.caption == "Spouse of Dave Smith")
+
+        let dave = try #require(directory.page(for: id(2)))
+        #expect(dave.outgoing.map(\.caption) == ["Spouse"])
+        #expect(dave.incoming.isEmpty)
+    }
+
+    @Test func reciprocalIncomingRowCollapsesIntoOutgoing() throws {
+        let directory = Directory(
+            people: [person(1, "Alice"), person(2, "Bob"), person(3, "Carol")],
+            rows: [
+                row(10, owner: 1, "Spouse", linked: 2, name: "Bob"),
+                row(11, owner: 2, "Spouse", linked: 1, name: "Alice"),
+                row(12, owner: 3, "Friend", linked: 1, name: "Alice"),
+            ]
+        )
+        let alice = try #require(directory.page(for: id(1)))
+        #expect(alice.outgoing.map(\.id) == [10])
+        #expect(alice.incoming.map(\.id) == [12])
+        let bob = try #require(directory.page(for: id(2)))
+        #expect(bob.outgoing.map(\.id) == [11])
+        #expect(bob.incoming.isEmpty)
+    }
+
+    @Test func outgoingRowsKeepServerOrder() throws {
+        let directory = Directory(
+            people: [person(1, "Alice")],
+            rows: [row(12, owner: 1, "Child", name: "Zed"), row(11, owner: 1, "Child", name: "Amy")]
+        )
+        #expect(directory.page(for: id(1))?.outgoing.map(\.id) == [12, 11])
+    }
+
+    @Test func unknownContactHasNoPage() {
+        #expect(Directory(people: [person(1, "Alice")], rows: []).page(for: id(2)) == nil)
+    }
+
+    @Test func duplicateIdsFromOverlappingPagesKeepTheLastCopy() throws {
+        let directory = Directory(
+            people: [person(1, "Old"), person(1, "New")],
+            rows: [row(10, owner: 1, "Child", name: "Old"), row(10, owner: 1, "Child", name: "New")]
+        )
+        #expect(directory.search("").map(\.firstName) == ["New"])
+        let page = try #require(directory.page(for: id(1)))
+        #expect(page.outgoing.map(\.other) == [.unlinked(name: "New", birthday: nil)])
+    }
+
+    @Test func emptyQueryListsNonArchivedByDisplayName() {
+        let directory = Directory(people: [
+            person(1, "Zoe"), person(2, "anna"), person(3, "Ben", archived: true),
+            person(4, "Robert", nickname: "Bob"),
+        ], rows: [])
+        #expect(directory.search("  ").map(\.id) == [id(2), id(4), id(1)])
+    }
+
+    @Test func searchFindsParentByUnlinkedChildsName() {
+        let directory = Directory(
+            people: [person(1, "Alice"), person(2, "Carol")],
+            rows: [
+                row(10, owner: 1, "Child", name: "Theodore"),
+                row(11, owner: 2, "Friend", linked: 1, name: "Theodore"),
+            ]
+        )
+        #expect(directory.search("theo").map(\.id) == [id(1)])
+    }
+
+    @Test func searchIsCaseAndDiacriticInsensitive() {
+        let directory = Directory(people: [person(1, "Zoë", last: "Ångström"), person(2, "Zoe")], rows: [])
+        #expect(directory.search("ZOE angstr").map(\.id) == [id(1)])
+        #expect(directory.search("zoë").map(\.id) == [id(1), id(2)])
+    }
+
+    @Test func searchMatchesEmailPhoneAndNickname() {
+        let directory = Directory(people: [
+            person(1, "Alice", emails: ["alice@example.org"], phones: ["+1 555 0100"]),
+            person(2, "Robert", nickname: "Bobby"),
+        ], rows: [])
+        #expect(directory.search("example.org").map(\.id) == [id(1)])
+        #expect(directory.search("555 0100").map(\.id) == [id(1)])
+        #expect(directory.search("bobby").map(\.id) == [id(2)])
+    }
+
+    @Test func searchListsArchivedMatchesLast() {
+        let directory = Directory(people: [
+            person(1, "Anna", archived: true), person(2, "Anne"), person(3, "Bea"),
+        ], rows: [])
+        #expect(directory.search("ann").map(\.id) == [id(2), id(1)])
+    }
+
+    @Test func linkToArchivedContactStillResolves() throws {
+        let directory = Directory(
+            people: [person(1, "Alice"), person(2, "Gran", archived: true)],
+            rows: [row(10, owner: 1, "Grandmother", linked: 2, name: "Gran")]
+        )
+        let tie = try #require(directory.page(for: id(1))?.outgoing.first)
+        #expect(tie.other == .contact(person(2, "Gran", archived: true)))
+    }
+
+    @Test func displayNamePrefersNicknameAndNeverEmpty() {
+        #expect(person(1, "Robert", nickname: "Bob").displayName == "Bob Smith")
+        #expect(person(1, "", last: "").displayName == "Unnamed")
+    }
+}
+
+private func id(_ raw: UInt) -> ContactID { ContactID(rawValue: raw) }
+
+private func person(
+    _ raw: UInt, _ first: String, last: String = "Smith", nickname: String = "",
+    birthday: String = "", archived: Bool = false, emails: [String] = [], phones: [String] = []
+) -> Person {
+    Person(id: id(raw), firstName: first, lastName: last, nickname: nickname,
+           birthday: PartialDate(meerkat: birthday), isArchived: archived, thumbnailJPEG: nil,
+           emails: emails, phones: phones)
+}
+
+private func row(
+    _ rowID: UInt, owner: UInt, _ label: String, linked: UInt? = nil, name: String,
+    birthday: String = ""
+) -> RelationshipRow {
+    RelationshipRow(id: rowID, owner: id(owner), label: label, linked: linked.map(id),
+                    name: name, birthday: PartialDate(meerkat: birthday))
+}
