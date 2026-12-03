@@ -12,8 +12,7 @@ _Last updated: 2026-12-03_
   cache.
 
 ## Next up
-1. `[session]` Probe Jason's server for the open questions in section 9 of the API reference.
-2. `[session]` #5 Make a typed token in a UI test fail the build.
+1. `[session]` #5 Make a typed token in a UI test fail the build.
 
 ## Holds
 - Jason's own Meerkat use is still on trial; it waits on meerkat-crm#345 (Mac CardDAV edits
@@ -31,5 +30,8 @@ _Last updated: 2026-12-03_
 - The live UI test has no search step: the bottom search field took no focus in 2 of 6 runs (#4).
 - The unit-test host hides the app UI by checking `XCTestConfigurationFilePath` (convention, not
   enforced). A test-only credential store would remove the check.
+- API facts the 2026-12-03 probe left open (section 9 of `docs/meerkat-api-1.8.0.md`): the
+  server timezone (probably UTC), whether all clients share one rate-limit bucket, and
+  `/contacts/circles` with no circles.
 - Password sign-in that creates an API token (`POST /login`, then `POST /api-tokens` with the
   session cookie) is read from the source, not tested.

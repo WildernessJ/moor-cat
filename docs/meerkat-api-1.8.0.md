@@ -263,7 +263,7 @@ Response 200:
 
 Bare JSON array of strings (not wrapped): distinct circle names. Raw SQL with no
 `deleted_at`/`archived` filter, so it **includes circles of archived and soft-deleted
-contacts**. Unordered. `null` when there are none **(inferred: nil slice from Scan)**.
+contacts**. Unordered. `null` when there are none **(inferred: nil slice from Scan; not probed, see §9)**.
 
 ### 3.4 `GET /api/v1/contacts/birthdays` — contact_controller.go:281-298, services/birthday_service.go:14-145
 
@@ -368,7 +368,7 @@ Note keys: gorm.Model keys, `content` (string ≤5000), `date` (time), `contact_
 `null` for unassigned notes), `contact` (always present, zero Contact — ignore).
 
 - `GET /api/v1/contacts/:id/notes` — controllers/note_controller.go:257-288.
-  `{"notes": [Note]}` (via Preload; may be `null` when none **(inferred)**). No pagination,
+  `{"notes": [Note]}` (`[]` when none; probed, see §9). No pagination,
   no explicit order. 404 if contact not owned.
 - `GET /api/v1/notes` — note_controller.go:122-179. **Only unassigned notes**
   (`contact_id IS NULL`), journal-style. Params: `page`, `limit` (25/100), `search` (content
@@ -412,7 +412,7 @@ it; completing a recurring one resets it and moves `remind_at` (reminder_control
   `remind_at <= now+7d` (**includes overdue**), `remind_at ASC`; if that set has ≤5, returns
   instead the next 5 not-completed reminders overall. `{"reminders": [...]}`.
 - `GET /api/v1/contacts/:id/reminders` — :177-195. `{"reminders": [...]}` via Preload
-  (may be `null` **(inferred)**), no order.
+  (`[]` when none; probed, see §9), no order.
 - `GET /api/v1/reminders/:id` — :67-82. Bare Reminder.
 - `GET /api/v1/contacts/:id/reminder-completions` — :348-373. `{"completions":
   [ReminderCompletion]}`, `completed_at DESC`. ReminderCompletion keys: gorm.Model keys,
@@ -562,13 +562,33 @@ Token bucket per client IP (`c.ClientIP()`), in memory:
 
 ## 9. Open questions the source cannot settle
 
-1. Whether a given instance runs the all-in-one image (nginx in front, shared rate-limit bucket,
-   gzip) and whether `TRUSTED_PROXIES`, `JWT_EXPIRY_HOURS`, OIDC are set — deployment config.
-2. Exact `null` vs `[]` for empty preloaded associations (`notes`, `reminders` via Preload) and
-   for `/contacts/circles` with no circles — depends on GORM internals; verify with a probe.
-3. Server timezone for `/contacts/birthdays` and `/reminders/upcoming` windows (`time.Now()` in
-   the container's TZ).
-4. Whether existing data contains non-conforming birthday strings from CardDAV/imports.
-5. Whether the `fields=<invalid>` trick to get real `UpdatedAt` on list items survives future
-   versions (it's accidental).
-6. Whether a WKWebView cookie scrape of the OIDC flow is acceptable/robust; not tested.
+Probed 2026-12-03 against Jason's 1.8.0 server (118 contacts) with read-only `GET` requests.
+A probe result is true for that server only. Other servers can differ.
+
+1. **Deployment.** Partly settled. `server: nginx` is on every response, `/` serves the web
+   frontend, JSON is gzipped when the client sends `Accept-Encoding: gzip`, and security headers
+   appear twice. This agrees with the all-in-one image, but SWAG is also nginx, so the probe
+   cannot prove it. OIDC is off (`/auth/oidc/config` returns `{"enabled":false}`). Not probed:
+   `TRUSTED_PROXIES` (a test needs more than 500 requests to empty the bucket) and
+   `JWT_EXPIRY_HOURS` (a test needs a password login).
+2. **`null` vs `[]`.** Settled for this server:
+   - `GET /contacts?includes=relationships`: a contact with no relationships has
+     `"relationships": []`. Without `includes`, the value is `null`.
+   - `GET /contacts?includes=notes,reminders`: a contact with no notes or reminders has no
+     `notes` or `reminders` key (`omitempty`). Decode the keys as optional.
+   - `GET /contacts/:id`: empty `notes`, `reminders`, `activities` and `employment_histories`
+     are also absent; empty `relationships` is `[]`.
+   - `GET /contacts/:id/notes` and `GET /contacts/:id/reminders` with none: `[]`.
+   - `GET /reminders/upcoming` with none: `{"reminders": []}`.
+   - `GET /contacts/circles` with no circles: not tested, because this server has circles.
+3. **Server timezone.** Probably UTC, not proven. Every stored time (`CreatedAt`, note `date`)
+   serializes with `Z`, and GORM writes `time.Now()` in the local zone. The date in UTC and in
+   US time zones was the same at the time of the probe, so the birthday window gave no proof.
+4. **Birthday strings.** Settled for this server: all 43 non-empty contact birthdays,
+   anniversaries and relationship birthdays are `YYYY-MM-DD` (40) or `--MM-DD` (3).
+   278 values are `""`.
+5. **`fields=<invalid>`.** Still works on 1.8.0: `GET /contacts?fields=bogus` returns real
+   `CreatedAt` and `UpdatedAt`; without `fields`, list items show `0001-01-01T00:00:00Z`. It is
+   still accidental, so a future version can remove it. Note the keys are `CreatedAt` and
+   `UpdatedAt`, not `created_at`.
+6. **OIDC cookie scrape.** Not testable on this server: OIDC is off.
