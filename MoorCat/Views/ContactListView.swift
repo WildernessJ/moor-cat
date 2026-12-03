@@ -8,9 +8,11 @@ struct ContactListView: View {
     var body: some View {
         let people = model.directory.search(query)
         List {
-            if let error = model.refreshError, model.lastRefresh != nil {
+            if let error = model.refreshError, let snapshot = model.snapshot {
+                let age = snapshot.fetchedAt.formatted(.relative(presentation: .named))
                 Section {
-                    Label(AppModel.message(for: error), systemImage: "exclamationmark.icloud")
+                    Label("\(AppModel.message(for: error)) Showing contacts from \(age).",
+                          systemImage: "exclamationmark.icloud")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
@@ -42,7 +44,7 @@ struct ContactListView: View {
     }
 
     @ViewBuilder private func emptyState(noMatches: Bool) -> some View {
-        if model.lastRefresh == nil {
+        if model.snapshot == nil {
             if let error = model.refreshError, !model.isRefreshing {
                 ContentUnavailableView {
                     Label("Couldn't Load Contacts", systemImage: "exclamationmark.icloud")
