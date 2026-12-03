@@ -13,6 +13,7 @@ _Last updated: 2026-12-03_
 1. `[session]` #4 Make `make live-ui-test` pass end to end.
 2. `[pstack]` Offline cache: save the `Directory` snapshot to disk and load it at launch (ADR-0002).
 3. `[session]` Probe Jason's server for the open questions in section 9 of the API reference.
+4. `[session]` #5 Make a typed token in a UI test fail the build.
 
 ## Holds
 - Jason's own Meerkat use is still on trial; it waits on meerkat-crm#345 (Mac CardDAV edits
