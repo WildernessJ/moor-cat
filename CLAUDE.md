@@ -24,8 +24,8 @@ WildernessJ/moor-cat (private until release); MIT license (ADR-0001). Meant for 
   `make test-build` compiles the tests and the live UI check without running them.
 - **Live checks** (real server; `MEERKAT_URL` and `MEERKAT_TOKEN` in the environment, never as
   arguments): `make live-check` compares derived relationships with Meerkat's per-contact
-  endpoints; `make live-ui-test` drives the app on the simulator (optional `MEERKAT_SEARCH`
-  picks the contact) and saves screenshots to `build/LiveUI-*.xcresult`.
+  endpoints; `make live-ui-test` drives the app on the simulator and saves screenshots to
+  `build/LiveUI-*.xcresult`.
 - **Worktrees:** `git worktree add .worktrees/<slug> -b feat/<slug>` (or `fix/`).
 
 ## Codebase rules

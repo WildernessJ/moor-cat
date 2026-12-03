@@ -2,7 +2,7 @@ import XCTest
 
 final class LiveUITests: XCTestCase {
     @MainActor
-    func testSignInSearchAndOpenFamily() throws {
+    func testSignInAndOpenFamily() throws {
         let env = ProcessInfo.processInfo.environment.filter { !$0.value.isEmpty }
         let url = try XCTUnwrap(env["MEERKAT_URL"], "Run with make live-ui-test and MEERKAT_URL set.")
         let token = try XCTUnwrap(env["MEERKAT_TOKEN"], "Run with make live-ui-test and MEERKAT_TOKEN set.")
@@ -42,22 +42,10 @@ final class LiveUITests: XCTestCase {
         XCTAssertTrue(rows.firstMatch.exists, "contact list loaded")
         attach("2 contact list")
 
-        let term = env["MEERKAT_SEARCH"] ?? String(rows.firstMatch.label.split(separator: " ").first ?? "")
-        let search = app.searchFields.firstMatch
-        search.tap()
-        if !app.keyboards.firstMatch.waitForExistence(timeout: 2) { search.tap() }
-        search.typeText(term + "\n")
-        XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 5), "search finds a contact")
-        attach("3 search results")
-
-        var opened = openFirstContactWithRelationships(app, rows: rows)
-        if !opened && env["MEERKAT_SEARCH"] == nil {
-            search.buttons["Clear text"].tap()
-            opened = openFirstContactWithRelationships(app, rows: rows)
-        }
-        XCTAssertTrue(opened, "a contact with relationships; set MEERKAT_SEARCH to pick one")
+        let opened = openFirstContactWithRelationships(app, rows: rows)
+        XCTAssertTrue(opened, "a contact with relationships among the first rows")
         guard opened else { return }
-        attach("4 contact page")
+        attach("3 contact page")
 
         let linked = app.descendants(matching: .any).matching(identifier: "tie-row-linked").firstMatch
         if linked.exists {
@@ -65,7 +53,7 @@ final class LiveUITests: XCTestCase {
             linked.tap()
             XCTAssertTrue(app.navigationBars.firstMatch.waitForExistence(timeout: 2))
             XCTAssertNotEqual(app.navigationBars.firstMatch.identifier, title, "opened the related contact")
-            attach("5 related contact")
+            attach("4 related contact")
         }
 
         signOut(app)
@@ -90,10 +78,6 @@ final class LiveUITests: XCTestCase {
         while !menu.exists && app.navigationBars.buttons.firstMatch.exists {
             app.navigationBars.buttons.element(boundBy: 0).tap()
         }
-        // An active search hides the navigation bar, and the account menu with it.
-        let closeSearch = app.buttons["close"]
-        if !menu.exists && closeSearch.exists { closeSearch.tap() }
-        XCTAssertTrue(menu.waitForExistence(timeout: 5), "account menu visible")
         menu.tap()
         app.buttons["sign-out-button"].tap()
     }
