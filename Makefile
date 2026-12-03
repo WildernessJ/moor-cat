@@ -16,6 +16,7 @@ test-build: ## Compile app and tests for the simulator without running them
 	xcodebuild -project $(PROJECT) -scheme $(SCHEME) -destination 'generic/platform=iOS Simulator' \
 	  build-for-testing CODE_SIGNING_ALLOWED=NO
 
+# Ad-hoc signed, not unsigned: an unsigned simulator app has no Keychain access (-34018).
 test: ## Run the tests on a simulator (needs an iOS Simulator runtime)
 	xcodebuild -project $(PROJECT) -scheme $(SCHEME) -destination 'platform=iOS Simulator,name=$(SIM)' \
-	  test CODE_SIGNING_ALLOWED=NO
+	  test CODE_SIGN_IDENTITY=-
