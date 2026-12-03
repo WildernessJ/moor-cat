@@ -4,15 +4,13 @@ import Security
 protocol CredentialStore: Sendable {
     func load() throws -> Credentials?
     func save(_ credentials: Credentials) throws
-    /// Deleting a missing item succeeds.
     func delete() throws
 }
 
-struct KeychainError: Error, Equatable {
+struct KeychainError: Error {
     let status: OSStatus
 }
 
-/// One generic-password item holds the server URL and token together.
 struct KeychainCredentialStore: CredentialStore {
     var service = "org.holdy.moorcat.meerkat"
 
@@ -37,7 +35,6 @@ struct KeychainCredentialStore: CredentialStore {
         let data = try JSONEncoder().encode(credentials)
         let attributes: [String: Any] = [
             kSecValueData as String: data,
-            // This device only: no iCloud Keychain sync and no restore onto another phone.
             kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly,
         ]
         var status = SecItemUpdate(query as CFDictionary, attributes as CFDictionary)

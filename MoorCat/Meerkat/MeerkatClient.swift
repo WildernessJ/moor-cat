@@ -1,11 +1,8 @@
 import Foundation
 
-/// The https base URL of a Meerkat server. The client appends `/api/v1` itself.
 struct ServerURL: Hashable, Sendable {
     let url: URL
 
-    /// Accepts "meerkat.example.org", "https://meerkat.example.org/" and a pasted
-    /// ".../api/v1". Rejects http, credentials in the URL, a query or a fragment.
     init?(userInput: String) {
         var text = userInput.trimmingCharacters(in: .whitespacesAndNewlines)
         if !text.contains("://") { text = "https://" + text }
@@ -26,7 +23,6 @@ struct ServerURL: Hashable, Sendable {
     }
 }
 
-/// A pasted Meerkat API token. Prints redacted, so interpolating one into a log leaks nothing.
 struct APIToken: Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible,
     CustomReflectable {
     fileprivate let secret: String
@@ -44,8 +40,6 @@ struct APIToken: Hashable, Sendable, CustomStringConvertible, CustomDebugStringC
     var customMirror: Mirror { Mirror(self, children: []) }
 }
 
-/// Stored in the Keychain as one item, so the URL and token cannot get out of step.
-/// Decoding re-validates both values.
 struct Credentials: Hashable, Sendable, Codable {
     let server: ServerURL
     let token: APIToken
@@ -75,23 +69,18 @@ struct Credentials: Hashable, Sendable, Codable {
     }
 }
 
-/// Everything a request can fail with, classified for the UI.
 enum MeerkatError: Error, Equatable, Sendable {
     /// Meerkat's own 401 codes. A proxy's 401 has no Meerkat envelope and is `.notMeerkat`.
     case tokenRejected
     case notFound
     /// Meerkat sends no Retry-After.
     case rateLimited
-    /// An answer, but not Meerkat's: a plain-text 404, a proxy's HTML page. Usually a wrong URL.
     case notMeerkat(httpStatus: Int)
     case server(code: String, message: String)
-    /// No answer: offline, DNS, TLS, timeout.
     case unreachable(URLError.Code)
-    /// Meerkat JSON that did not decode. `context` is the coding path, never the body.
     case unexpectedResponse(context: String)
 }
 
-/// Read-only Meerkat API client.
 struct MeerkatClient: Sendable {
     private let credentials: Credentials
     private let session: URLSession
@@ -108,7 +97,6 @@ struct MeerkatClient: Sendable {
         return c
     }
 
-    /// `stubProtocols` is the test seam: it can add URLProtocol classes, not change cookie policy.
     init(credentials: Credentials, stubProtocols: [AnyClass] = []) {
         let configuration = Self.sessionConfiguration()
         configuration.protocolClasses = stubProtocols + (configuration.protocolClasses ?? [])
@@ -118,13 +106,10 @@ struct MeerkatClient: Sendable {
 
     var sessionConfiguration: URLSessionConfiguration { session.configuration }
 
-    /// `GET /users/me`: proves the URL is a Meerkat server and the token is good.
     func verify() async throws(MeerkatError) {
         _ = try await get("users/me", query: [], as: WireMe.self)
     }
 
-    /// Every contact, archived included so links to archived people resolve, with its outgoing
-    /// relationship rows. Returns only when every page succeeded.
     func directory() async throws(MeerkatError) -> Directory {
         var contacts: [WireContact] = []
         var page = 1
@@ -134,6 +119,7 @@ struct MeerkatClient: Sendable {
                 URLQueryItem(name: "limit", value: String(Self.pageSize)),
                 URLQueryItem(name: "sort", value: "id"),
                 URLQueryItem(name: "order", value: "asc"),
+                // Archived contacts too, so links to them resolve.
                 URLQueryItem(name: "include_archived", value: "true"),
                 URLQueryItem(name: "includes", value: "relationships"),
                 URLQueryItem(name: "fields", value: Self.contactFields),
@@ -205,8 +191,6 @@ struct MeerkatClient: Sendable {
         return path.map { $0.intValue.map(String.init) ?? $0.stringValue }.joined(separator: ".")
     }
 }
-
-// Wire types stay private to this file: everything leaves as domain types.
 
 private struct WireContactPage: Decodable {
     let contacts: [WireContact]?

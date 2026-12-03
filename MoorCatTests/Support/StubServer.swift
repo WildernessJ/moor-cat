@@ -2,8 +2,6 @@ import Foundation
 import Synchronization
 @testable import MoorCat
 
-/// A fake Meerkat server for one test. Each instance owns a unique host, so tests running in
-/// parallel never see each other's handlers or requests.
 final class StubServer: Sendable {
     struct Reply: Sendable {
         var status: Int

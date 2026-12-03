@@ -18,8 +18,14 @@ WildernessJ/moor-cat (private until release); MIT license (ADR-0001). Meant for 
 - **Generate:** the Xcode project comes from `project.yml` (XcodeGen). `project.pbxproj` is
   tracked; run `xcodegen generate` only when adding or removing a file, and commit the result.
 - **Build:** `make build` (generic iOS device, `CODE_SIGNING_ALLOWED=NO`).
-- **Test:** `make test` runs the suite on the iPhone 17 simulator (`SIM=` picks another).
-  `make test-build` compiles the tests without running them.
+- **Test:** `make test` runs the suite on the iPhone 17 simulator (`SIM=` picks another), signed
+  ad hoc: an unsigned simulator app gets no Keychain. Tests talk to `StubServer`, and the app
+  shows nothing while it hosts them (convention, not enforced: an unstubbed client would go out).
+  `make test-build` compiles the tests and the live UI check without running them.
+- **Live checks** (real server; `MEERKAT_URL` and `MEERKAT_TOKEN` in the environment, never as
+  arguments): `make live-check` compares derived relationships with Meerkat's per-contact
+  endpoints; `make live-ui-test` drives the app on the simulator (optional `MEERKAT_SEARCH`
+  picks the contact) and saves screenshots to `build/LiveUI-*.xcresult`.
 - **Worktrees:** `git worktree add .worktrees/<slug> -b feat/<slug>` (or `fix/`).
 
 ## Codebase rules

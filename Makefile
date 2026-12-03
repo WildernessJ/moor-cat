@@ -26,7 +26,6 @@ test: ## Run the tests on a simulator (needs an iOS Simulator runtime)
 live-check: ## Compare derived relationships with a real server (MEERKAT_URL, MEERKAT_TOKEN)
 	scripts/live-check.sh
 
-# The token travels in the environment only, so make never echoes its value.
 live-ui-test: ## Drive the app against a real server (MEERKAT_URL, MEERKAT_TOKEN, opt. MEERKAT_SEARCH)
 	@test -n "$$MEERKAT_URL" && test -n "$$MEERKAT_TOKEN" || \
 	  { echo "live-ui-test: set MEERKAT_URL and MEERKAT_TOKEN in the environment" >&2; exit 2; }

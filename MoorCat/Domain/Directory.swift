@@ -1,6 +1,5 @@
 import Foundation
 
-/// A Meerkat contact's `ID`. Distinct from relationship row ids so the two cannot be mixed.
 struct ContactID: Hashable, Comparable, Sendable {
     let rawValue: UInt
     static func < (a: Self, b: Self) -> Bool { a.rawValue < b.rawValue }
@@ -45,7 +44,6 @@ struct PartialDate: Hashable, Sendable {
         self.day = day
     }
 
-    /// Completed years on `date`. A Feb 29 birthday counts as reached on Mar 1 in common years.
     func age(on date: Date, calendar: Calendar) -> Int? {
         guard let year else { return nil }
         let today = calendar.dateComponents([.year, .month, .day], from: date)
@@ -66,7 +64,6 @@ struct PartialDate: Hashable, Sendable {
     }
 }
 
-/// One contact record, narrowed to what the first screen needs.
 struct Person: Identifiable, Hashable, Sendable {
     let id: ContactID
     let firstName: String
@@ -74,13 +71,10 @@ struct Person: Identifiable, Hashable, Sendable {
     let nickname: String
     let birthday: PartialDate?
     let isArchived: Bool
-    /// The 48x48 JPEG thumbnail; nil when the contact has no photo.
     let thumbnailJPEG: Data?
-    /// Searched, never shown on this screen.
     let emails: [String]
     let phones: [String]
 
-    /// "Nickname Last" when a nickname exists, else "First Last".
     var displayName: String {
         let given = nickname.isEmpty ? firstName : nickname
         let name = "\(given) \(lastName)".trimmingCharacters(in: .whitespaces)
@@ -101,7 +95,6 @@ struct RelationshipRow: Hashable, Sendable {
     let birthday: PartialDate?
 }
 
-/// The other end of a tie, resolved against the snapshot.
 enum RelatedPerson: Hashable, Sendable {
     case contact(Person)
     case unlinked(name: String, birthday: PartialDate?)
@@ -121,24 +114,26 @@ enum RelatedPerson: Hashable, Sendable {
     }
 }
 
-/// One line on the contact page.
 struct Tie: Identifiable, Hashable, Sendable {
     enum Direction: Hashable, Sendable {
-        /// The row belongs to the page's contact.
         case outgoing
-        /// The row belongs to the other person and names the page's contact.
         case incoming
     }
 
-    /// The relationship row's id. A row is outgoing on its owner's page and incoming on its
-    /// target's, so ids are unique within one page.
-    let id: UInt
+    struct ID: Hashable, Sendable {
+        let direction: Direction
+        let rowID: UInt
+    }
+
+    let rowID: UInt
     let direction: Direction
     let label: String
     let other: RelatedPerson
 
     /// Labels are free text, so they are never inverted (Child to Parent); an incoming row
     /// keeps the owner's word and names the owner instead.
+    var id: ID { ID(direction: direction, rowID: rowID) }
+
     var caption: String {
         switch direction {
         case .outgoing: label
@@ -153,8 +148,6 @@ struct ContactPage: Sendable {
     let incoming: [Tie]
 }
 
-/// The whole address book as one immutable value. Search and the contact page are pure reads,
-/// so views never wait on the network once a snapshot exists.
 struct Directory: Sendable {
     private let peopleByID: [ContactID: Person]
     private let outgoingByOwner: [ContactID: [RelationshipRow]]
@@ -194,12 +187,9 @@ struct Directory: Sendable {
 
     static let empty = Directory(people: [], rows: [])
 
-    /// Every contact id in the snapshot, archived included, ascending.
     var contactIDs: [ContactID] { peopleByID.keys.sorted() }
 
-    /// An empty query lists every non-archived contact. Otherwise every contact whose name,
-    /// nickname, email, phone or unlinked relative's name contains each query word, archived
-    /// contacts last. A child's name finds the parent, as the server's search does.
+    /// Unlinked relatives' names match too, as in Meerkat's own search.
     func search(_ query: String) -> [Person] {
         let tokens = Self.fold(query).split(whereSeparator: \.isWhitespace)
         let people = sortedIDs.compactMap { peopleByID[$0] }
@@ -211,19 +201,17 @@ struct Directory: Sendable {
         return hits.filter { !$0.isArchived } + hits.filter(\.isArchived)
     }
 
-    /// nil only when `id` is not in the snapshot.
     func page(for id: ContactID) -> ContactPage? {
         guard let person = peopleByID[id] else { return nil }
         let ownRows = outgoingByOwner[id] ?? []
         let outgoing = ownRows.map { row in
-            Tie(id: row.id, direction: .outgoing, label: row.label, other: resolve(row.linked, row))
+            Tie(rowID: row.id, direction: .outgoing, label: row.label, other: resolve(row.linked, row))
         }
-        // A reciprocal row adds nothing: the outgoing row already names that person from this side.
-        let linkedFromHere = Set(ownRows.compactMap(\.linked))
+        let namedByOutgoingRows = Set(ownRows.compactMap(\.linked))
         let incoming = (incomingByTarget[id] ?? [])
-            .filter { !linkedFromHere.contains($0.owner) }
+            .filter { !namedByOutgoingRows.contains($0.owner) }
             .map { row in
-                Tie(id: row.id, direction: .incoming, label: row.label, other: resolve(row.owner, row))
+                Tie(rowID: row.id, direction: .incoming, label: row.label, other: resolve(row.owner, row))
             }
         return ContactPage(person: person, outgoing: outgoing, incoming: incoming)
     }

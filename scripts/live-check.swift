@@ -1,7 +1,5 @@
 import Foundation
 
-/// For every contact, compares the relationship rows Moor Cat derives from the bulk contact
-/// list with what Meerkat's per-contact endpoints return. Prints ids and counts, never names.
 @main
 struct LiveCheck {
     /// Meerkat refills its per-IP bucket at one request per 600 ms; staying slower never
@@ -50,8 +48,8 @@ struct LiveCheck {
             let incoming = await fetch("contacts/\(id.rawValue)/incoming-relationships", as: IncomingReply.self)
                 .incoming_relationships ?? []
 
-            let derivedOut = Set(page.outgoing.map(\.id)), endpointOut = Set(outgoing.map(\.ID))
-            let derivedIn = Set(page.incoming.map(\.id)), endpointIn = Set(incoming.map(\.ID))
+            let derivedOut = Set(page.outgoing.map(\.rowID)), endpointOut = Set(outgoing.map(\.ID))
+            let derivedIn = Set(page.incoming.map(\.rowID)), endpointIn = Set(incoming.map(\.ID))
             let linkedFromHere = Set(outgoing.compactMap(\.related_contact_id))
             let reciprocal = Set(incoming.filter { linkedFromHere.contains($0.contact_id) }.map(\.ID))
 

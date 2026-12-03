@@ -1,6 +1,5 @@
 import Foundation
 
-/// JSON shaped like Meerkat 1.8.0's live payloads (keys and nulls as the server sends them).
 enum Fixture {
     static func contact(
         _ id: Int, _ first: String, last: String = "Smith", birthday: String = "",

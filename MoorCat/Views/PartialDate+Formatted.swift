@@ -1,7 +1,6 @@
 import Foundation
 
 extension PartialDate {
-    /// "17 April 1990 (age 36)", or "17 April" without a year, in the user's locale.
     func formatted(now: Date = .now) -> String {
         // Meerkat's dates are Gregorian whatever calendar the phone uses.
         let gregorian = Calendar(identifier: .gregorian)

@@ -1,8 +1,5 @@
 import XCTest
 
-/// Drives the real app against a real Meerkat server. Run with `make live-ui-test`, which passes
-/// MEERKAT_URL and MEERKAT_TOKEN (and optional MEERKAT_SEARCH) as TEST_RUNNER_ variables.
-/// Screenshots go to the result bundle; they show real contacts, so keep it local.
 final class LiveUITests: XCTestCase {
     @MainActor
     func testSignInSearchAndOpenFamily() throws {

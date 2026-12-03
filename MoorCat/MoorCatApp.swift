@@ -4,11 +4,14 @@ import SwiftUI
 struct MoorCatApp: App {
     @State private var model = AppModel()
 
+    // A session the live UI test left in the simulator's Keychain would otherwise send the
+    // unit tests' host app to a real server.
+    private static let isHostingUnitTests =
+        ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
+
     var body: some Scene {
         WindowGroup {
-            // Unit tests run inside this app; a session left in the simulator's Keychain
-            // must not send them to a real server.
-            if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil {
+            if !Self.isHostingUnitTests {
                 RootView().environment(model)
             }
         }

@@ -101,10 +101,10 @@ import Testing
             ]
         )
         let alice = try #require(directory.page(for: id(1)))
-        #expect(alice.outgoing.map(\.id) == [10])
-        #expect(alice.incoming.map(\.id) == [12])
+        #expect(alice.outgoing.map(\.rowID) == [10])
+        #expect(alice.incoming.map(\.rowID) == [12])
         let bob = try #require(directory.page(for: id(2)))
-        #expect(bob.outgoing.map(\.id) == [11])
+        #expect(bob.outgoing.map(\.rowID) == [11])
         #expect(bob.incoming.isEmpty)
     }
 
@@ -113,7 +113,7 @@ import Testing
             people: [person(1, "Alice")],
             rows: [row(12, owner: 1, "Child", name: "Zed"), row(11, owner: 1, "Child", name: "Amy")]
         )
-        #expect(directory.page(for: id(1))?.outgoing.map(\.id) == [12, 11])
+        #expect(directory.page(for: id(1))?.outgoing.map(\.rowID) == [12, 11])
     }
 
     @Test func unknownContactHasNoPage() {

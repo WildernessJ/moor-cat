@@ -1,23 +1,17 @@
 import Foundation
 import Observation
 
-/// The single writer of session state, credentials and the snapshot. Views read it and call
-/// its verbs.
 @MainActor
 @Observable
 final class AppModel {
     enum Phase: Equatable {
-        /// `server` pre-fills the form; `notice` says why the user is back here.
         case signedOut(server: ServerURL?, notice: String?)
         case signedIn(server: ServerURL)
     }
 
     private(set) var phase: Phase
-    /// The last good snapshot. A failed refresh keeps it.
     private(set) var directory: Directory = .empty
-    /// nil until the first snapshot of this session has loaded.
     private(set) var lastRefresh: Date?
-    /// The last refresh's failure, cleared by the next success.
     private(set) var refreshError: MeerkatError?
     var isRefreshing: Bool { inFlight != nil }
 
@@ -26,7 +20,6 @@ final class AppModel {
     private var client: MeerkatClient?
     private var inFlight: Task<Void, Never>?
 
-    /// Reads the Keychain only; no network until a view asks for a refresh.
     init(store: any CredentialStore = KeychainCredentialStore(), stubProtocols: [AnyClass] = []) {
         self.store = store
         self.stubProtocols = stubProtocols
@@ -38,8 +31,6 @@ final class AppModel {
         }
     }
 
-    /// Checks the input against `/users/me` and stores it only if the server accepts it.
-    /// Returns a message for the user on failure, with nothing stored and the phase unchanged.
     func signIn(serverInput: String, tokenInput: String) async -> String? {
         guard let server = ServerURL(userInput: serverInput) else {
             return "Enter the server's https:// address."
@@ -66,7 +57,7 @@ final class AppModel {
     }
 
     func signOut() {
-        endSession(notice: nil)
+        forgetCredentials(notice: nil)
     }
 
     /// Coalesces: a call while a refresh runs waits for that one instead of sending a second
@@ -89,16 +80,15 @@ final class AppModel {
             refreshError = nil
         } catch .tokenRejected {
             guard !Task.isCancelled else { return }
-            endSession(notice: Self.message(for: .tokenRejected))
+            // Only Meerkat's own 401 codes map here, so the stored token is known to be bad.
+            forgetCredentials(notice: Self.message(for: .tokenRejected))
         } catch {
             guard !Task.isCancelled else { return }
             refreshError = error
         }
     }
 
-    /// Deletes the stored credentials too: `.tokenRejected` comes only from Meerkat's own
-    /// error codes, so the stored token is known to be bad.
-    private func endSession(notice: String?) {
+    private func forgetCredentials(notice: String?) {
         var notice = notice
         do {
             try store.delete()
