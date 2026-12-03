@@ -16,15 +16,8 @@ final class LiveUITests: XCTestCase {
             XCTAssertTrue(serverField.waitForExistence(timeout: 5), "sign-in form after sign-out")
         }
         replaceText(in: serverField, with: url)
-        // Pasted, not typed: the result bundle logs the first characters of typed text.
-        UIPasteboard.general.string = token
         let tokenField = app.secureTextFields["token-field"]
-        tokenField.tap()
-        tokenField.press(forDuration: 1.2)
-        let paste = app.menuItems["Paste"]
-        XCTAssertTrue(paste.waitForExistence(timeout: 3), "paste menu on the token field")
-        paste.tap()
-        UIPasteboard.general.string = ""
+        paste(token, into: tokenField, app)
         attach("1 sign-in form")
         app.buttons["sign-in-button"].tap()
 
@@ -40,16 +33,12 @@ final class LiveUITests: XCTestCase {
             return
         }
         XCTAssertTrue(rows.firstMatch.exists, "contact list loaded")
+        // AutoFill must not offer to save the API token as a password (#6). The prompt appears
+        // a moment after the contact list, and it takes the next taps.
+        let savePrompt = app.sheets.staticTexts["Save Password?"]
+        XCTAssertFalse(savePrompt.waitForExistence(timeout: 4), "no Save Password prompt after sign-in")
         attach("2 contact list")
-        // After sign-in, the first taps on the contact list are lost and no row is hittable
-        // (issue #6). Spend those taps on the navigation bar, so a lost tap cannot hide inside
-        // the row loop below.
-        var spentTaps = 0
-        while !rows.firstMatch.isHittable && spentTaps < 5 {
-            app.navigationBars["Contacts"].tap()
-            spentTaps += 1
-        }
-        XCTAssertTrue(rows.firstMatch.isHittable, "contact rows accept taps after \(spentTaps) spent taps")
+        XCTAssertTrue(rows.firstMatch.isHittable, "contact rows accept taps")
 
         let linked = app.descendants(matching: .any).matching(identifier: "tie-row-linked").firstMatch
         let opened = openFirstContact(app, rows: rows, showing: linked)
@@ -65,6 +54,27 @@ final class LiveUITests: XCTestCase {
 
         signOut(app)
         XCTAssertTrue(serverField.waitForExistence(timeout: 5), "signed out at the end")
+
+        // A failed sign-in gives the token back to the field, which sign-in empties (#6).
+        paste("meerkat_moorcat-live-ui-invalid", into: tokenField, app)
+        app.buttons["sign-in-button"].tap()
+        XCTAssertTrue(signInError.waitForExistence(timeout: 30), "rejected token shows an error")
+        let restored = (tokenField.value as? String) ?? ""
+        XCTAssertFalse(restored.isEmpty || restored == tokenField.placeholderValue, "token restored after a failed sign-in")
+        attach("5 failed sign-in")
+    }
+
+    /// Pastes text into a field. Never type a token: the result bundle logs the first characters
+    /// of typed text.
+    @MainActor
+    private func paste(_ text: String, into field: XCUIElement, _ app: XCUIApplication) {
+        UIPasteboard.general.string = text
+        field.tap()
+        field.press(forDuration: 1.2)
+        let paste = app.menuItems["Paste"]
+        XCTAssertTrue(paste.waitForExistence(timeout: 3), "paste menu on the field")
+        paste.tap()
+        UIPasteboard.general.string = ""
     }
 
     @MainActor
