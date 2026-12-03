@@ -10,7 +10,7 @@ _Last updated: 2026-12-02_
   cache. The GitHub repo is still private.
 
 ## Next up
-1. `[pstack]` First screen: paste an API token (stored in the Keychain), then a searchable contact
+1. `[pstack]` #2 (with #1) First screen: paste an API token (stored in the Keychain), then a searchable contact
    list, then a contact page with outgoing and incoming relationships, including unlinked people
    and their birthdays. Endpoints: `GET /contacts`, `/contacts/:id/relationships`,
    `/contacts/:id/incoming-relationships`. Reference: `docs/meerkat-api-1.8.0.md`.
