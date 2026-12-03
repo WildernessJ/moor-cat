@@ -90,13 +90,18 @@ final class LiveUITests: XCTestCase {
         while !menu.exists && app.navigationBars.buttons.firstMatch.exists {
             app.navigationBars.buttons.element(boundBy: 0).tap()
         }
+        // An active search hides the navigation bar, and the account menu with it.
+        let closeSearch = app.buttons["close"]
+        if !menu.exists && closeSearch.exists { closeSearch.tap() }
+        XCTAssertTrue(menu.waitForExistence(timeout: 5), "account menu visible")
         menu.tap()
         app.buttons["sign-out-button"].tap()
     }
 
     @MainActor
     private func replaceText(in field: XCUIElement, with text: String) {
-        field.tap()
+        // A plain tap can land the cursor mid-text, and the deletes below then leave a tail behind.
+        field.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.5)).tap()
         let old = (field.value as? String) ?? ""
         if !old.isEmpty && old != field.placeholderValue {
             field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: old.count))
