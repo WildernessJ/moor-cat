@@ -130,14 +130,14 @@ struct Tie: Identifiable, Hashable, Sendable {
     let label: String
     let other: RelatedPerson
 
-    /// Labels are free text, so they are never inverted (Child to Parent); an incoming row
-    /// keeps the owner's word and names the owner instead.
     var id: ID { ID(direction: direction, rowID: rowID) }
 
+    /// Labels are free text, so they are never inverted (Child to Parent); an incoming row
+    /// keeps the owner's word, and the row's name line names the owner: "Spouse of" / "Dave".
     var caption: String {
         switch direction {
         case .outgoing: label
-        case .incoming: "\(label) of \(other.displayName)"
+        case .incoming: "\(label) of"
         }
     }
 }

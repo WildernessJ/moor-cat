@@ -84,7 +84,7 @@ import Testing
         #expect(carol.incoming.count == 1)
         #expect(tie.direction == .incoming)
         #expect(tie.other == .contact(person(2, "Dave")))
-        #expect(tie.caption == "Spouse of Dave Smith")
+        #expect(tie.caption == "Spouse of")
 
         let dave = try #require(directory.page(for: id(2)))
         #expect(dave.outgoing.map(\.caption) == ["Spouse"])
