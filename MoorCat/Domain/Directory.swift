@@ -132,8 +132,6 @@ struct Tie: Identifiable, Hashable, Sendable {
 
     var id: ID { ID(direction: direction, rowID: rowID) }
 
-    /// Labels are free text, so they are never inverted (Child to Parent); an incoming row
-    /// keeps the owner's word, and the row's name line names the owner: "Spouse of" / "Dave".
     var caption: String {
         switch direction {
         case .outgoing: label
@@ -189,7 +187,6 @@ struct Directory: Sendable {
 
     var contactIDs: [ContactID] { peopleByID.keys.sorted() }
 
-    /// Unlinked relatives' names match too, as in Meerkat's own search.
     func search(_ query: String) -> [Person] {
         let tokens = Self.fold(query).split(whereSeparator: \.isWhitespace)
         let people = sortedIDs.compactMap { peopleByID[$0] }

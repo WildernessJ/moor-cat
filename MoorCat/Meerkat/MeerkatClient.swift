@@ -119,14 +119,12 @@ struct MeerkatClient: Sendable {
                 URLQueryItem(name: "limit", value: String(Self.pageSize)),
                 URLQueryItem(name: "sort", value: "id"),
                 URLQueryItem(name: "order", value: "asc"),
-                // Archived contacts too, so links to them resolve.
                 URLQueryItem(name: "include_archived", value: "true"),
                 URLQueryItem(name: "includes", value: "relationships"),
                 URLQueryItem(name: "fields", value: Self.contactFields),
             ], as: WireContactPage.self)
             let batch = result.contacts ?? []
             contacts += batch
-            // An empty page also ends the loop: the total can shrink while we page.
             guard !batch.isEmpty, contacts.count < result.total else { break }
             page += 1
         }

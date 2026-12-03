@@ -60,8 +60,6 @@ final class AppModel {
         forgetCredentials(notice: nil)
     }
 
-    /// Coalesces: a call while a refresh runs waits for that one instead of sending a second
-    /// set of requests into Meerkat's per-IP rate limit.
     func refresh() async {
         if let inFlight { return await inFlight.value }
         guard let client else { return }
@@ -80,7 +78,6 @@ final class AppModel {
             refreshError = nil
         } catch .tokenRejected {
             guard !Task.isCancelled else { return }
-            // Only Meerkat's own 401 codes map here, so the stored token is known to be bad.
             forgetCredentials(notice: Self.message(for: .tokenRejected))
         } catch {
             guard !Task.isCancelled else { return }
