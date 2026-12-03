@@ -44,6 +44,18 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: org.holdy.moorcat.tests
         GENERATE_INFOPLIST_FILE: YES
 
+  MoorCatLiveUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: MoorCatLiveUITests
+    dependencies:
+      - target: MoorCat
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: org.holdy.moorcat.liveuitests
+        GENERATE_INFOPLIST_FILE: YES
+
 schemes:
   MoorCat:
     build:
@@ -53,3 +65,13 @@ schemes:
     test:
       targets:
         - MoorCatTests
+
+  # Talks to a real server, so it has its own scheme and stays out of make test.
+  MoorCatLiveUI:
+    build:
+      targets:
+        MoorCat: all
+        MoorCatLiveUITests: [test]
+    test:
+      targets:
+        - MoorCatLiveUITests
