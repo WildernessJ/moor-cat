@@ -60,8 +60,13 @@ struct SignInView: View {
         guard !isBusy else { return }
         isBusy = true
         error = nil
+        let entered = token
+        // Empty the secure field before the form goes away: otherwise AutoFill offers to save
+        // the token in Passwords. The token belongs only in Moor Cat's Keychain item.
+        token = ""
         Task {
-            error = await model.signIn(serverInput: server, tokenInput: token)
+            error = await model.signIn(serverInput: server, tokenInput: entered)
+            if error != nil { token = entered }
             isBusy = false
         }
     }
