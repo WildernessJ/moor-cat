@@ -1,0 +1,233 @@
+import Foundation
+import Testing
+@testable import MoorCat
+
+/// Issue #1: Meerkat reads an `auth_token` cookie before the Bearer header, so a stored cookie
+/// would override a valid API token.
+@Suite struct CookiePolicyTests {
+    @Test func clientSessionStoresNoCookies() {
+        let client = StubServer { _ in .init(status: 200, body: Fixture.me) }.client()
+        #expect(client.sessionConfiguration.httpCookieStorage == nil)
+    }
+
+    @Test func clientSessionSendsNoCookies() {
+        let client = StubServer { _ in .init(status: 200, body: Fixture.me) }.client()
+        #expect(client.sessionConfiguration.httpShouldSetCookies == false)
+    }
+}
+
+@Suite struct ClientTests {
+    @Test func verifySendsBearerTokenToUsersMe() async throws {
+        let server = StubServer { _ in .init(status: 200, body: Fixture.me) }
+        try await server.client().verify()
+        let request = try #require(server.requests.first)
+        #expect(request.url?.path() == "/api/v1/users/me")
+        #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer \(StubServer.token)")
+    }
+
+    @Test func serverPathPrefixIsKept() async throws {
+        let server = StubServer { _ in .init(status: 200, body: Fixture.me) }
+        let credentials = Credentials(server: ServerURL(userInput: "https://\(server.host)/crm/api/v1/")!,
+                                      token: server.credentials.token)
+        try await MeerkatClient(credentials: credentials, stubProtocols: [StubProtocol.self]).verify()
+        #expect(server.requests.first?.url?.path() == "/crm/api/v1/users/me")
+    }
+
+    @Test func pagesThroughEveryContactInIdOrder() async throws {
+        let all = (1...250).map { Fixture.contact($0, "P\($0)") }
+        let pages = (1...3).map { page in
+            Fixture.page(Array(all.dropFirst((page - 1) * 100).prefix(100)), total: all.count, page: page)
+        }
+        let server = StubServer { request in
+            let page = Int(query(request)["page"] ?? "") ?? 0
+            return .init(status: 200, body: pages.indices.contains(page - 1) ? pages[page - 1] : Data())
+        }
+        let directory = try await server.client().directory()
+
+        #expect(directory.contactIDs.count == 250)
+        #expect(server.requests.map { query($0)["page"] } == ["1", "2", "3"])
+        let first = query(try #require(server.requests.first))
+        #expect(first["limit"] == "100")
+        #expect(first["sort"] == "id")
+        #expect(first["order"] == "asc")
+        #expect(first["include_archived"] == "true")
+        #expect(first["includes"] == "relationships")
+        #expect(server.requests.allSatisfy {
+            $0.value(forHTTPHeaderField: "Authorization") == "Bearer \(StubServer.token)"
+        })
+    }
+
+    @Test func emptyPageEndsPagingWhenTotalShrinks() async throws {
+        let server = StubServer { request in
+            let page = Int(query(request)["page"] ?? "") ?? 0
+            let contacts = page == 1 ? (1...100).map { Fixture.contact($0, "P\($0)") } : []
+            return .init(status: 200, body: Fixture.page(contacts, total: 250, page: page))
+        }
+        let directory = try await server.client().directory()
+        #expect(server.requests.count == 2)
+        #expect(directory.contactIDs.count == 100)
+    }
+
+    @Test func decodesContactsAndRelationshipRows() async throws {
+        let jpeg = Data([0xFF, 0xD8, 0xFF, 0xE0])
+        let contacts = [
+            Fixture.contact(1, "Alice", birthday: "1980-05-06",
+                            thumbnail: "data:image/jpeg;base64,\(jpeg.base64EncodedString())",
+                            relationships: [
+                                Fixture.relationship(10, owner: 1, type: "Child", name: "Kid",
+                                                     birthday: "--07-08"),
+                                Fixture.relationship(11, owner: 1, type: "Spouse", name: "B", linked: 2),
+                            ]),
+            Fixture.contact(2, "Bob", birthday: "1979-02-30", relationships: nil),
+        ]
+        let body = Fixture.page(contacts, total: 2)
+        let server = StubServer { _ in .init(status: 200, body: body) }
+        let directory = try await server.client().directory()
+
+        let alice = try #require(directory.page(for: ContactID(rawValue: 1)))
+        #expect(alice.person.birthday == PartialDate(meerkat: "1980-05-06"))
+        #expect(alice.person.thumbnailJPEG == jpeg)
+        #expect(alice.outgoing.map(\.caption) == ["Child", "Spouse"])
+        #expect(alice.outgoing[0].other == .unlinked(name: "Kid", birthday: PartialDate(meerkat: "--07-08")))
+        #expect(alice.outgoing[1].other.displayName == "Bob Smith")
+
+        let bob = try #require(directory.page(for: ContactID(rawValue: 2)))
+        #expect(bob.person.birthday == nil)
+        #expect(bob.person.thumbnailJPEG == nil)
+        #expect(bob.outgoing.isEmpty)
+    }
+
+    @Test func nullContactsSliceIsAnEmptyDirectory() async throws {
+        let server = StubServer { _ in .init(status: 200, body: Fixture.page(nil, total: 0)) }
+        let directory = try await server.client().directory()
+        #expect(directory.contactIDs.isEmpty)
+    }
+
+    @Test(arguments: ["UNAUTHORIZED", "TOKEN_INVALID", "TOKEN_EXPIRED"])
+    func meerkatAuthErrorsRejectTheToken(_ code: String) async {
+        let server = StubServer { _ in .init(status: 401, body: Fixture.error(code)) }
+        await #expect(throws: MeerkatError.tokenRejected) { try await server.client().verify() }
+    }
+
+    @Test func proxy401WithoutMeerkatEnvelopeIsNotMeerkat() async {
+        let server = StubServer { _ in
+            .init(status: 401, body: Data("Unauthorized".utf8), headers: ["Content-Type": "text/plain"])
+        }
+        await #expect(throws: MeerkatError.notMeerkat(httpStatus: 401)) { try await server.client().verify() }
+    }
+
+    @Test func plainText404IsNotMeerkat() async {
+        let server = StubServer { _ in
+            .init(status: 404, body: Data("404 page not found".utf8), headers: ["Content-Type": "text/plain"])
+        }
+        await #expect(throws: MeerkatError.notMeerkat(httpStatus: 404)) { try await server.client().verify() }
+    }
+
+    @Test func htmlLoginPageOn200IsNotMeerkat() async {
+        let server = StubServer { _ in
+            .init(status: 200, body: Data("<html>Sign in</html>".utf8), headers: ["Content-Type": "text/html"])
+        }
+        await #expect(throws: MeerkatError.notMeerkat(httpStatus: 200)) { try await server.client().verify() }
+    }
+
+    @Test func rateLimitMapsToRateLimited() async {
+        let server = StubServer { _ in .init(status: 429, body: Fixture.error("RATE_LIMIT_EXCEEDED")) }
+        await #expect(throws: MeerkatError.rateLimited) { try await server.client().directory() }
+    }
+
+    @Test func notFoundMapsToNotFound() async {
+        let server = StubServer { _ in .init(status: 404, body: Fixture.error("NOT_FOUND")) }
+        await #expect(throws: MeerkatError.notFound) { try await server.client().verify() }
+    }
+
+    @Test func otherMeerkatErrorKeepsCodeAndMessage() async {
+        let server = StubServer { _ in .init(status: 500, body: Fixture.error("DATABASE_ERROR", "db down")) }
+        await #expect(throws: MeerkatError.server(code: "DATABASE_ERROR", message: "db down")) {
+            try await server.client().verify()
+        }
+    }
+
+    @Test func transportFailureIsUnreachable() async {
+        let server = StubServer { _ in throw URLError(.notConnectedToInternet) }
+        await #expect(throws: MeerkatError.unreachable(.notConnectedToInternet)) {
+            try await server.client().verify()
+        }
+    }
+
+    @Test func malformedContactNamesTheFailingPath() async {
+        var broken = Fixture.contact(1, "Alice")
+        broken.removeValue(forKey: "firstname")
+        let body = Fixture.page([broken], total: 1)
+        let server = StubServer { _ in .init(status: 200, body: body) }
+        await #expect(throws: MeerkatError.unexpectedResponse(context: "contacts.0.firstname")) {
+            try await server.client().directory()
+        }
+    }
+
+    @Test func failedLaterPageFailsTheWholeSnapshot() async {
+        let first = Fixture.page((1...100).map { Fixture.contact($0, "P\($0)") }, total: 150)
+        let server = StubServer { request in
+            query(request)["page"] == "1"
+                ? .init(status: 200, body: first)
+                : .init(status: 500, body: Fixture.error("INTERNAL_ERROR"))
+        }
+        await #expect(throws: MeerkatError.server(code: "INTERNAL_ERROR", message: "message")) {
+            try await server.client().directory()
+        }
+    }
+}
+
+@Suite struct CredentialInputTests {
+    @Test(arguments: [
+        ("meerkat.example.org", "https://meerkat.example.org"),
+        ("https://meerkat.example.org/", "https://meerkat.example.org"),
+        ("  https://meerkat.example.org/api/v1  ", "https://meerkat.example.org"),
+        ("HTTPS://meerkat.example.org/api/v1/", "https://meerkat.example.org"),
+        ("https://meerkat.example.org:8443/crm//", "https://meerkat.example.org:8443/crm"),
+    ])
+    func serverURLNormalizes(_ input: String, _ expected: String) {
+        #expect(ServerURL(userInput: input)?.url.absoluteString == expected)
+    }
+
+    @Test(arguments: ["", "   ", "http://meerkat.example.org", "ftp://meerkat.example.org", "https://",
+                      "https://user:pw@meerkat.example.org", "https://meerkat.example.org/?a=1",
+                      "https://meerkat.example.org/#top"])
+    func serverURLRejects(_ input: String) {
+        #expect(ServerURL(userInput: input) == nil)
+    }
+
+    @Test func tokenIsTrimmed() {
+        #expect(APIToken(userInput: " meerkat_abc\n") == APIToken(userInput: "meerkat_abc"))
+    }
+
+    @Test(arguments: ["", "abc", "meerkat_", "meerkat_ab cd", "Bearer meerkat_abc"])
+    func tokenRejects(_ input: String) {
+        #expect(APIToken(userInput: input) == nil)
+    }
+
+    @Test func credentialsNeverPrintTheSecret() {
+        let credentials = StubServer { _ in .init(status: 200, body: Data()) }.credentials
+        var dumped = ""
+        dump(credentials, to: &dumped)
+        for text in [String(describing: credentials), String(reflecting: credentials),
+                     "\(credentials.token)", dumped] {
+            #expect(!text.contains("STUBSECRET"))
+        }
+    }
+
+    @Test func credentialsRoundTripThroughStorageEncoding() throws {
+        let credentials = StubServer { _ in .init(status: 200, body: Data()) }.credentials
+        let decoded = try JSONDecoder().decode(Credentials.self, from: JSONEncoder().encode(credentials))
+        #expect(decoded == credentials)
+    }
+
+    @Test func storedCredentialsAreRevalidated() {
+        let stored = Fixture.json(["server": "http://insecure.example.org", "token": "meerkat_abc"])
+        #expect(throws: DecodingError.self) { try JSONDecoder().decode(Credentials.self, from: stored) }
+    }
+}
+
+private func query(_ request: URLRequest) -> [String: String] {
+    let items = request.url.flatMap { URLComponents(url: $0, resolvingAgainstBaseURL: false)?.queryItems } ?? []
+    return Dictionary(items.map { ($0.name, $0.value ?? "") }, uniquingKeysWith: { _, last in last })
+}
