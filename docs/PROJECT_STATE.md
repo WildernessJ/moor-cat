@@ -10,14 +10,18 @@ _Last updated: 2026-12-02_
   cache. The GitHub repo is still private.
 
 ## Next up
-1. `[session]` Map the read-only API surface from Meerkat's source and the 1.8.0 server
-   (`docs/openapi.json` covers notes only); pick the first screen.
-2. `[pstack]` Design the offline cache and the sign-in methods (password, OIDC, API token).
+1. `[pstack]` First screen: paste an API token (stored in the Keychain), then a searchable contact
+   list, then a contact page with outgoing and incoming relationships, including unlinked people
+   and their birthdays. Endpoints: `GET /contacts`, `/contacts/:id/relationships`,
+   `/contacts/:id/incoming-relationships`. Reference: `docs/meerkat-api-1.8.0.md`.
+2. `[pstack]` Design the offline cache: a full refresh, because Meerkat 1.8.0 has no change feed.
+3. `[session]` Probe Jason's server for the open questions in section 9 of the API reference.
+   Needs the Bitwarden access token in the session environment.
 
 ## Holds
 - Jason's own Meerkat use is still on trial; it waits on meerkat-crm#345 (Mac CardDAV edits
   duplicate cards). That bug is in CardDAV, not the REST API this app uses.
 
 ## Unverified
-- The route count (about 110) comes from `backend/routes/routes.go` on Meerkat's `main`, not from
-  the 1.8.0 tag that Jason's server runs.
+- Password sign-in that creates an API token (`POST /login`, then `POST /api-tokens` with the
+  session cookie) is read from the source, not tested.

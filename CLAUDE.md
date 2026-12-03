@@ -11,8 +11,8 @@ WildernessJ/moor-cat (private until release); MIT license (ADR-0001). Meant for 
 ## Meerkat server
 - Jason's own server, its token and other personal facts are in `CLAUDE.local.md`, which git
   ignores. Never copy them into tracked files.
-- REST API at `/api/v1`, described by `docs/openapi.json` in meerkatcrm/meerkat-crm. Auth is a
-  per-user token: `Authorization: Bearer meerkat_<token>`, made in Meerkat's settings.
+- REST API at `/api/v1`. Auth is a per-user token, `Authorization: Bearer meerkat_<token>`,
+  made in Meerkat's settings.
 
 ## Commands
 - **Generate:** the Xcode project comes from `project.yml` (XcodeGen). `project.pbxproj` is
@@ -31,6 +31,7 @@ WildernessJ/moor-cat (private until release); MIT license (ADR-0001). Meant for 
   defaults or logs.
 - No code copied from LeoKlaus's third-party Meerkat iOS client or its API wrapper: both were
   published without a license (meerkat-crm#107, April 2026).
+- API reference for Meerkat 1.8.0: `docs/meerkat-api-1.8.0.md`, read from Meerkat's source.
 - Meerkat's `docs/openapi.json` documents only notes. For other endpoints, read Meerkat's source
   (MIT), mainly `backend/routes/routes.go` and its handlers. Code copied from Meerkat keeps its
   MIT notice.
