@@ -6,8 +6,8 @@ import Testing
 @Suite @MainActor struct AppModelTests {
     @Test func launchesSignedInOnlyWithStoredCredentials() {
         let server = StubServer { _ in .init(status: 200, body: Fixture.me) }
-        #expect(AppModel(store: InMemoryCredentialStore()).phase == .signedOut(server: nil, notice: nil))
-        let model = AppModel(store: InMemoryCredentialStore(server.credentials))
+        #expect(makeModel(InMemoryCredentialStore()).phase == .signedOut(server: nil, notice: nil))
+        let model = makeModel(InMemoryCredentialStore(server.credentials))
         #expect(model.phase == .signedIn(server: server.credentials.server))
         #expect(server.requests.isEmpty)
     }
@@ -15,7 +15,7 @@ import Testing
     @Test func signInStoresCredentialsTheServerAccepted() async {
         let server = StubServer { _ in .init(status: 200, body: Fixture.me) }
         let store = InMemoryCredentialStore()
-        let model = AppModel(store: store, stubProtocols: [StubProtocol.self])
+        let model = makeModel(store)
 
         let message = await model.signIn(serverInput: server.host, tokenInput: StubServer.token)
 
@@ -27,7 +27,7 @@ import Testing
     @Test func failedVerifyStoresNothing() async {
         let server = StubServer { _ in .init(status: 401, body: Fixture.error("TOKEN_INVALID")) }
         let store = InMemoryCredentialStore()
-        let model = AppModel(store: store, stubProtocols: [StubProtocol.self])
+        let model = makeModel(store)
 
         let message = await model.signIn(serverInput: server.host, tokenInput: StubServer.token)
 
@@ -38,7 +38,7 @@ import Testing
 
     @Test func invalidInputSendsNoRequest() async {
         let server = StubServer { _ in .init(status: 200, body: Fixture.me) }
-        let model = AppModel(store: InMemoryCredentialStore(), stubProtocols: [StubProtocol.self])
+        let model = makeModel(InMemoryCredentialStore())
         #expect(await model.signIn(serverInput: "http://\(server.host)", tokenInput: StubServer.token) != nil)
         #expect(await model.signIn(serverInput: server.host, tokenInput: "not-a-token") != nil)
         #expect(server.requests.isEmpty)
@@ -47,12 +47,12 @@ import Testing
     @Test func refreshLoadsTheSnapshot() async {
         let body = Fixture.page([Fixture.contact(1, "Alice")], total: 1)
         let server = StubServer { _ in .init(status: 200, body: body) }
-        let model = AppModel(store: InMemoryCredentialStore(server.credentials), stubProtocols: [StubProtocol.self])
+        let model = makeModel(InMemoryCredentialStore(server.credentials))
 
         await model.refresh()
 
         #expect(model.directory.search("").map(\.firstName) == ["Alice"])
-        #expect(model.lastRefresh != nil)
+        #expect(model.snapshot != nil)
         #expect(model.refreshError == nil)
         #expect(!model.isRefreshing)
     }
@@ -60,7 +60,7 @@ import Testing
     @Test func tokenRejectedDuringRefreshSignsOutAndDeletesStoredToken() async {
         let server = StubServer { _ in .init(status: 401, body: Fixture.error("TOKEN_INVALID")) }
         let store = InMemoryCredentialStore(server.credentials)
-        let model = AppModel(store: store, stubProtocols: [StubProtocol.self])
+        let model = makeModel(store)
 
         await model.refresh()
 
@@ -77,7 +77,7 @@ import Testing
                 ? .init(status: 200, body: body)
                 : .init(status: 500, body: Fixture.error("INTERNAL_ERROR", "boom"))
         }
-        let model = AppModel(store: InMemoryCredentialStore(server.credentials), stubProtocols: [StubProtocol.self])
+        let model = makeModel(InMemoryCredentialStore(server.credentials))
 
         await model.refresh()
         await model.refresh()
@@ -94,14 +94,14 @@ import Testing
                 ? .init(status: 429, body: Fixture.error("RATE_LIMIT_EXCEEDED"))
                 : .init(status: 200, body: Fixture.page([], total: 0))
         }
-        let model = AppModel(store: InMemoryCredentialStore(server.credentials), stubProtocols: [StubProtocol.self])
+        let model = makeModel(InMemoryCredentialStore(server.credentials))
 
         await model.refresh()
-        #expect(model.lastRefresh == nil)
+        #expect(model.snapshot == nil)
         #expect(model.refreshError == .rateLimited)
 
         await model.refresh()
-        #expect(model.lastRefresh != nil)
+        #expect(model.snapshot != nil)
         #expect(model.refreshError == nil)
         #expect(model.directory.search("").isEmpty)
     }
@@ -112,7 +112,7 @@ import Testing
             Thread.sleep(forTimeInterval: 0.2)
             return .init(status: 200, body: body)
         }
-        let model = AppModel(store: InMemoryCredentialStore(server.credentials), stubProtocols: [StubProtocol.self])
+        let model = makeModel(InMemoryCredentialStore(server.credentials))
 
         async let first: Void = model.refresh()
         async let second: Void = model.refresh()
@@ -126,15 +126,121 @@ import Testing
         let body = Fixture.page([Fixture.contact(1, "Alice")], total: 1)
         let server = StubServer { _ in .init(status: 200, body: body) }
         let store = InMemoryCredentialStore(server.credentials)
-        let model = AppModel(store: store, stubProtocols: [StubProtocol.self])
+        let folder = Sample.temporaryFolder()
+        let model = makeModel(store, folder: folder)
         await model.refresh()
+        #expect(FileManager.default.fileExists(atPath: SnapshotFile(folder: folder).url.path()))
 
         model.signOut()
 
         #expect(model.phase == .signedOut(server: server.credentials.server, notice: nil))
         #expect(model.directory.search("").isEmpty)
         #expect(store.stored == nil)
+        #expect(!FileManager.default.fileExists(atPath: SnapshotFile(folder: folder).url.path()))
     }
+
+    @Test func launchWhileOfflineShowsTheSavedContactsAndTheirAge() async throws {
+        let offline = Mutex(false)
+        let body = Fixture.page([Fixture.contact(1, "Alice")], total: 1)
+        let server = StubServer { _ in
+            if offline.withLock({ $0 }) { throw URLError(.notConnectedToInternet) }
+            return .init(status: 200, body: body)
+        }
+        let store = InMemoryCredentialStore(server.credentials)
+        let folder = Sample.temporaryFolder()
+        let first = makeModel(store, folder: folder)
+        await first.refresh()
+        let savedAt = try #require(first.snapshot?.fetchedAt)
+
+        offline.withLock { $0 = true }
+        let relaunched = makeModel(store, folder: folder)
+        await relaunched.refresh()
+
+        #expect(relaunched.directory.search("").map(\.firstName) == ["Alice"])
+        #expect(relaunched.snapshot?.fetchedAt == savedAt)
+        #expect(relaunched.refreshError == .unreachable(.notConnectedToInternet))
+        #expect(relaunched.phase == .signedIn(server: server.credentials.server))
+    }
+
+    @Test func eachSuccessfulRefreshReplacesTheSavedContacts() async {
+        let calls = Counter()
+        let server = StubServer { _ in
+            switch calls.next() {
+            case 1: .init(status: 200, body: Fixture.page([Fixture.contact(1, "Alice")], total: 1))
+            case 2: .init(status: 200, body: Fixture.page([Fixture.contact(2, "Bob")], total: 1))
+            default: throw URLError(.notConnectedToInternet)
+            }
+        }
+        let store = InMemoryCredentialStore(server.credentials)
+        let folder = Sample.temporaryFolder()
+        let first = makeModel(store, folder: folder)
+        await first.refresh()
+        await first.refresh()
+
+        let relaunched = makeModel(store, folder: folder)
+        await relaunched.refresh()
+
+        #expect(relaunched.directory.search("").map(\.firstName) == ["Bob"])
+        #expect(relaunched.refreshError == .unreachable(.notConnectedToInternet))
+    }
+
+    @Test(arguments: [true, false])
+    func anotherAccountNeverSeesThePreviousContacts(sameServer: Bool) async throws {
+        let oldServer = StubServer { request in
+            if request.url?.path().hasSuffix("users/me") == true { return .init(status: 200, body: Fixture.me) }
+            if request.value(forHTTPHeaderField: "Authorization") == "Bearer \(StubServer.token)" {
+                return .init(status: 200, body: Fixture.page([Fixture.contact(1, "Alice")], total: 1))
+            }
+            throw URLError(.notConnectedToInternet)
+        }
+        let newServer = sameServer ? oldServer : StubServer { request in
+            if request.url?.path().hasSuffix("users/me") == true { return .init(status: 200, body: Fixture.me) }
+            throw URLError(.notConnectedToInternet)
+        }
+        let folder = Sample.temporaryFolder()
+        let model = makeModel(InMemoryCredentialStore(oldServer.credentials), folder: folder)
+        await model.refresh()
+        #expect(model.directory.search("").map(\.firstName) == ["Alice"])
+
+        model.signOut()
+        let message = await model.signIn(serverInput: newServer.host,
+                                         tokenInput: sameServer ? "meerkat_ANOTHERTOKEN42" : StubServer.token)
+        #expect(message == nil)
+        let late = Snapshot(directory: Directory(people: [Sample.person(1, "Alice")], rows: []), fetchedAt: .now)
+        try await SnapshotFile(folder: folder).save(late, key: SnapshotKey(oldServer.credentials))
+        await model.refresh()
+
+        #expect(model.snapshot == nil)
+        #expect(model.directory.search("").isEmpty)
+        #expect(model.refreshError == .unreachable(.notConnectedToInternet))
+    }
+
+    @Test(arguments: Damage.allCases)
+    func unreadableSavedFileIsDiscardedAndTheNetworkCopyShows(_ damage: Damage) async throws {
+        let calls = Counter()
+        let server = StubServer { _ in
+            guard calls.next() > 1 else { throw URLError(.notConnectedToInternet) }
+            return .init(status: 200, body: Fixture.page([Fixture.contact(2, "Bob")], total: 1))
+        }
+        let folder = Sample.temporaryFolder()
+        let file = SnapshotFile(folder: folder)
+        try await file.save(Snapshot(directory: Sample.family, fetchedAt: .now), key: SnapshotKey(server.credentials))
+        try damage.apply(to: try Data(contentsOf: file.url)).write(to: file.url)
+        let model = makeModel(InMemoryCredentialStore(server.credentials), folder: folder)
+
+        await model.refresh()
+        #expect(model.snapshot == nil)
+        #expect(model.refreshError == .unreachable(.notConnectedToInternet))
+        #expect(!FileManager.default.fileExists(atPath: file.url.path()))
+
+        await model.refresh()
+        #expect(model.directory.search("").map(\.firstName) == ["Bob"])
+        #expect(model.refreshError == nil)
+    }
+}
+
+@MainActor private func makeModel(_ store: InMemoryCredentialStore, folder: URL = Sample.temporaryFolder()) -> AppModel {
+    AppModel(store: store, snapshotFolder: folder, stubProtocols: [StubProtocol.self])
 }
 
 @Suite struct KeychainCredentialStoreTests {

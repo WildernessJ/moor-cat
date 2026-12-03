@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 
 struct ServerURL: Hashable, Sendable {
@@ -66,6 +67,14 @@ struct Credentials: Hashable, Sendable, Codable {
         var c = encoder.container(keyedBy: CodingKeys.self)
         try c.encode(server.url.absoluteString, forKey: .server)
         try c.encode(token.secret, forKey: .token)
+    }
+
+    /// A key only these credentials give: the token is the secret and the server URL the salt,
+    /// so the same token on another server gives another key. The token never leaves this file.
+    func derivedKey(info: String) -> SymmetricKey {
+        HKDF<SHA256>.deriveKey(inputKeyMaterial: SymmetricKey(data: Data(token.secret.utf8)),
+                               salt: Data(server.url.absoluteString.utf8),
+                               info: Data(info.utf8), outputByteCount: 32)
     }
 }
 

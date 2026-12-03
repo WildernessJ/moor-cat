@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import OSLog
 
 @MainActor
 @Observable
@@ -10,21 +11,28 @@ final class AppModel {
     }
 
     private(set) var phase: Phase
-    private(set) var directory: Directory = .empty
-    private(set) var lastRefresh: Date?
+    /// Nil until the saved copy or the server has supplied contacts in this session.
+    private(set) var snapshot: Snapshot?
     private(set) var refreshError: MeerkatError?
     var isRefreshing: Bool { inFlight != nil }
+    var directory: Directory { snapshot?.directory ?? .empty }
 
     private let store: any CredentialStore
+    private let file: SnapshotFile
     private let stubProtocols: [AnyClass]
-    private var client: MeerkatClient?
+    /// Client and key together, so a refresh task reads and writes only its own account's file.
+    private var account: (client: MeerkatClient, key: SnapshotKey)?
     private var inFlight: Task<Void, Never>?
+    private static let log = Logger(subsystem: "org.holdy.moorcat", category: "snapshot")
 
-    init(store: any CredentialStore = KeychainCredentialStore(), stubProtocols: [AnyClass] = []) {
+    /// Does no file I/O: the unit-test host builds one too.
+    init(store: any CredentialStore = KeychainCredentialStore(), snapshotFolder: URL,
+         stubProtocols: [AnyClass] = []) {
         self.store = store
+        file = SnapshotFile(folder: snapshotFolder)
         self.stubProtocols = stubProtocols
         if let credentials = try? store.load() {
-            client = MeerkatClient(credentials: credentials, stubProtocols: stubProtocols)
+            account = (MeerkatClient(credentials: credentials, stubProtocols: stubProtocols), SnapshotKey(credentials))
             phase = .signedIn(server: credentials.server)
         } else {
             phase = .signedOut(server: nil, notice: nil)
@@ -51,7 +59,7 @@ final class AppModel {
             return "Moor Cat couldn't save the token in the Keychain."
         }
         resetSession()
-        client = candidate
+        account = (candidate, SnapshotKey(credentials))
         phase = .signedIn(server: server)
         return nil
     }
@@ -62,20 +70,32 @@ final class AppModel {
 
     func refresh() async {
         if let inFlight { return await inFlight.value }
-        guard let client else { return }
-        let task = Task { await load(from: client) }
+        guard let account else { return }
+        let task = Task { await sync(account.client, key: account.key) }
         inFlight = task
         await task.value
         if inFlight == task { inFlight = nil }
     }
 
-    private func load(from client: MeerkatClient) async {
-        do throws(MeerkatError) {
-            let snapshot = try await client.directory()
+    /// Reads the saved copy before the network, in the same task, so the copy can never replace
+    /// fresher contacts and a sign-out's cancel stops both steps.
+    private func sync(_ client: MeerkatClient, key: SnapshotKey) async {
+        if snapshot == nil, let saved = await file.load(key: key) {
             guard !Task.isCancelled else { return }
-            directory = snapshot
-            lastRefresh = .now
+            snapshot = saved
+        }
+        do throws(MeerkatError) {
+            let directory = try await client.directory()
+            guard !Task.isCancelled else { return }
+            let fresh = Snapshot(directory: directory, fetchedAt: .now)
+            snapshot = fresh
             refreshError = nil
+            do {
+                try await file.save(fresh, key: key)
+            } catch {
+                let error = error as NSError
+                Self.log.error("Snapshot not saved: \(error.domain, privacy: .public) \(error.code, privacy: .public)")
+            }
         } catch .tokenRejected {
             guard !Task.isCancelled else { return }
             forgetCredentials(notice: Self.message(for: .tokenRejected))
@@ -103,10 +123,12 @@ final class AppModel {
     private func resetSession() {
         inFlight?.cancel()
         inFlight = nil
-        client = nil
-        directory = .empty
-        lastRefresh = nil
+        account = nil
+        snapshot = nil
         refreshError = nil
+        // Tidiness only: a file this misses, or a save that lands after it, is sealed with a key
+        // the next account can't derive.
+        file.remove()
     }
 
     static func message(for error: MeerkatError) -> String {

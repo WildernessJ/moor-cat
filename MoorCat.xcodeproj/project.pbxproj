@@ -17,11 +17,13 @@
 		6F2A3E3AECCE97E3B6CB5D21 /* Avatar.swift in Sources */ = {isa = PBXBuildFile; fileRef = FC4C18AB9FAB0F404D42A99C /* Avatar.swift */; };
 		76E0580E9E917BE2142ED941 /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D3D39165FC74080F69C956A0 /* RootView.swift */; };
 		7744B68508DA46BBD52E7444 /* ContactListView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 59A4356496FCE19F61877F2A /* ContactListView.swift */; };
+		785F8058DF1BB201F754E0F8 /* SnapshotFile.swift in Sources */ = {isa = PBXBuildFile; fileRef = 95050D893A9B8DB693269D00 /* SnapshotFile.swift */; };
 		787BCE1CFB89C0B5071D0493 /* PartialDate+Formatted.swift in Sources */ = {isa = PBXBuildFile; fileRef = 593F31250E7ABCBC1B394733 /* PartialDate+Formatted.swift */; };
 		86E2FD618CE694EDF085430B /* StubServer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9ED3CB66FC3C8C581E59436D /* StubServer.swift */; };
 		9CD03D1FF3F26486429F623B /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 5ED714A9E71569D5799FB092 /* Assets.xcassets */; };
 		A969833A04842572B57A67A4 /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A713752228E95CA63A2294F /* AppModel.swift */; };
 		B1CE331D57FA92F617303C89 /* SignInView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 55E1D0DCBF55CA46175273F9 /* SignInView.swift */; };
+		BB1043F27552838F19C04CC4 /* SnapshotFileTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 466B0B2A6149675BE7292379 /* SnapshotFileTests.swift */; };
 		BB6AD1D15270E87D28CA7F7A /* Fixtures.swift in Sources */ = {isa = PBXBuildFile; fileRef = 619AB3D31724982A89DFD154 /* Fixtures.swift */; };
 		C93E1FC106ED0E820DCD3E19 /* CredentialStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 28312D79ADA75F452546DBA1 /* CredentialStore.swift */; };
 		E472F52F4050392299496495 /* MoorCatApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2ACEBF3DB86D847299774DDC /* MoorCatApp.swift */; };
@@ -51,6 +53,7 @@
 		2ACEBF3DB86D847299774DDC /* MoorCatApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MoorCatApp.swift; sourceTree = "<group>"; };
 		2C60E86F06A361A710155E2C /* ContactView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContactView.swift; sourceTree = "<group>"; };
 		31473F052ECE67DD9EF21A31 /* DirectoryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DirectoryTests.swift; sourceTree = "<group>"; };
+		466B0B2A6149675BE7292379 /* SnapshotFileTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SnapshotFileTests.swift; sourceTree = "<group>"; };
 		497C2FF0206AF355060E68C8 /* MoorCatLiveUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = MoorCatLiveUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		55E1D0DCBF55CA46175273F9 /* SignInView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SignInView.swift; sourceTree = "<group>"; };
 		593F31250E7ABCBC1B394733 /* PartialDate+Formatted.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PartialDate+Formatted.swift"; sourceTree = "<group>"; };
@@ -58,6 +61,7 @@
 		5ED714A9E71569D5799FB092 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		619AB3D31724982A89DFD154 /* Fixtures.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Fixtures.swift; sourceTree = "<group>"; };
 		84B6D82E910581D4114A4A22 /* LiveUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveUITests.swift; sourceTree = "<group>"; };
+		95050D893A9B8DB693269D00 /* SnapshotFile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SnapshotFile.swift; sourceTree = "<group>"; };
 		9ED3CB66FC3C8C581E59436D /* StubServer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StubServer.swift; sourceTree = "<group>"; };
 		B70561A527C1ED81CEB53248 /* AppModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppModelTests.swift; sourceTree = "<group>"; };
 		CA40A2152A925A47A832C700 /* Directory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Directory.swift; sourceTree = "<group>"; };
@@ -74,6 +78,7 @@
 			children = (
 				1A713752228E95CA63A2294F /* AppModel.swift */,
 				28312D79ADA75F452546DBA1 /* CredentialStore.swift */,
+				95050D893A9B8DB693269D00 /* SnapshotFile.swift */,
 			);
 			path = App;
 			sourceTree = "<group>";
@@ -94,6 +99,7 @@
 				B70561A527C1ED81CEB53248 /* AppModelTests.swift */,
 				31473F052ECE67DD9EF21A31 /* DirectoryTests.swift */,
 				D467C63A461E7F24C60B3579 /* MeerkatClientTests.swift */,
+				466B0B2A6149675BE7292379 /* SnapshotFileTests.swift */,
 			);
 			path = MoorCatTests;
 			sourceTree = "<group>";
@@ -290,6 +296,7 @@
 				02EE1E0C1DA2EBC06D0A2656 /* DirectoryTests.swift in Sources */,
 				BB6AD1D15270E87D28CA7F7A /* Fixtures.swift in Sources */,
 				0C5771CE00981117D8CBD444 /* MeerkatClientTests.swift in Sources */,
+				BB1043F27552838F19C04CC4 /* SnapshotFileTests.swift in Sources */,
 				86E2FD618CE694EDF085430B /* StubServer.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -309,6 +316,7 @@
 				787BCE1CFB89C0B5071D0493 /* PartialDate+Formatted.swift in Sources */,
 				76E0580E9E917BE2142ED941 /* RootView.swift in Sources */,
 				B1CE331D57FA92F617303C89 /* SignInView.swift in Sources */,
+				785F8058DF1BB201F754E0F8 /* SnapshotFile.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
