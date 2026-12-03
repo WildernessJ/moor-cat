@@ -9,8 +9,10 @@ Confirmed by Jason, 2026-12-02.
   reminders, birthdays, circles, employment history and profile pictures.
 - The first release is read-only. Editing comes in a later release.
 - It keeps an offline cache, so a user can look up people when the server is not reachable.
-- It signs in with the method the server uses: password, OIDC or an API token.
-- It states a minimum Meerkat version and tells the user when their server is older.
+- It signs in with an API token, or with a password that it uses once to create an API token.
+  OIDC sign-in comes later: Meerkat 1.8.0's OIDC flow cannot serve a native app.
+- It detects server features it needs and tells the user when one is missing. Meerkat does not
+  report its version through the API.
 - It talks only to the user's own Meerkat server. It uses no third-party services and no
   analytics.
 - It is free. All app functions work without payment.
