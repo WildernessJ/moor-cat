@@ -47,6 +47,15 @@ import Testing
         }
     }
 
+    @Test func keyNeverPrintsItsBytes() {
+        func printed(_ key: SnapshotKey) -> [String] {
+            var dumped = ""
+            dump(key, to: &dumped)
+            return [String(describing: key), String(reflecting: key), "\(key)", dumped]
+        }
+        #expect(printed(SnapshotKey(Sample.credentials)) == printed(SnapshotKey(Sample.otherToken)))
+    }
+
     @Test(arguments: Damage.allCases)
     func damagedFileLoadsAsNoCacheAndIsRemoved(_ damage: Damage) async throws {
         let file = SnapshotFile(folder: Sample.temporaryFolder())
