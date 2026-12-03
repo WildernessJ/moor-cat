@@ -1,27 +1,29 @@
 # Project State — Moor Cat
 
-_Last updated: 2026-12-02_
+_Last updated: 2026-12-03_
 
 ## Live now
-- Scaffold only, with the app icon from `design/logo-source.jpg`: an empty SwiftUI app (`Moor Cat`,
-  `org.holdy.moorcat`, iOS 26+, iPhone) and a one-test Swift Testing target. `make build` and
-  `make test` pass on the iOS 27.2 simulator (2026-12-02).
+- PR #3 (open, not merged): first screen. Sign-in with server URL and API token (Keychain only),
+  searchable contact list, contact page with outgoing and incoming relationships. Closes #2 and #1.
+  Design: ADR-0002. Nothing is released; the GitHub repo is still private.
 - Goals confirmed (`docs/GOALS.md`): public, open-source (MIT, ADR-0001), read-only first, offline
-  cache. The GitHub repo is still private.
+  cache.
 
 ## Next up
-1. `[pstack]` #2 (with #1) First screen: paste an API token (stored in the Keychain), then a searchable contact
-   list, then a contact page with outgoing and incoming relationships, including unlinked people
-   and their birthdays. Endpoints: `GET /contacts`, `/contacts/:id/relationships`,
-   `/contacts/:id/incoming-relationships`. Reference: `docs/meerkat-api-1.8.0.md`.
-2. `[pstack]` Design the offline cache: a full refresh, because Meerkat 1.8.0 has no change feed.
+1. `[session]` Finish PR #3: fix the live UI test's text replacement (tap the field's right edge so
+   the cursor is at the end before deleting), run `make live-ui-test` until it passes, then merge.
+2. `[pstack]` Offline cache: save the `Directory` snapshot to disk and load it at launch (ADR-0002).
 3. `[session]` Probe Jason's server for the open questions in section 9 of the API reference.
-   Needs the Bitwarden access token in the session environment.
 
 ## Holds
+- PR #3 waits on a passing `make live-ui-test` run.
 - Jason's own Meerkat use is still on trial; it waits on meerkat-crm#345 (Mac CardDAV edits
   duplicate cards). That bug is in CardDAV, not the REST API this app uses.
 
 ## Unverified
+- The contact page and tapping through to a linked relative have not been seen on the simulator
+  with real data. `make live-check` proved the data behind them (0 mismatches, 103 contacts).
+- The unit-test host hides the app UI by checking `XCTestConfigurationFilePath` (convention, not
+  enforced). A test-only credential store would remove the check.
 - Password sign-in that creates an API token (`POST /login`, then `POST /api-tokens` with the
   session cookie) is read from the source, not tested.
