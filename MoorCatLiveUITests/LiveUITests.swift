@@ -41,33 +41,41 @@ final class LiveUITests: XCTestCase {
         }
         XCTAssertTrue(rows.firstMatch.exists, "contact list loaded")
         attach("2 contact list")
+        // After sign-in, the first taps on the contact list are lost and no row is hittable
+        // (issue #6). Spend those taps on the navigation bar, so a lost tap cannot hide inside
+        // the row loop below.
+        var spentTaps = 0
+        while !rows.firstMatch.isHittable && spentTaps < 5 {
+            app.navigationBars["Contacts"].tap()
+            spentTaps += 1
+        }
+        XCTAssertTrue(rows.firstMatch.isHittable, "contact rows accept taps after \(spentTaps) spent taps")
 
-        let opened = openFirstContactWithRelationships(app, rows: rows)
-        XCTAssertTrue(opened, "a contact with relationships among the first rows")
+        let linked = app.descendants(matching: .any).matching(identifier: "tie-row-linked").firstMatch
+        let opened = openFirstContact(app, rows: rows, showing: linked)
+        XCTAssertTrue(opened, "a contact with a linked relative among the first rows")
         guard opened else { return }
         attach("3 contact page")
 
-        let linked = app.descendants(matching: .any).matching(identifier: "tie-row-linked").firstMatch
-        if linked.exists {
-            let title = app.navigationBars.firstMatch.identifier
-            linked.tap()
-            XCTAssertTrue(app.navigationBars.firstMatch.waitForExistence(timeout: 2))
-            XCTAssertNotEqual(app.navigationBars.firstMatch.identifier, title, "opened the related contact")
-            attach("4 related contact")
-        }
+        let title = app.navigationBars.firstMatch.identifier
+        linked.tap()
+        XCTAssertTrue(app.navigationBars.firstMatch.waitForExistence(timeout: 2))
+        XCTAssertNotEqual(app.navigationBars.firstMatch.identifier, title, "opened the related contact")
+        attach("4 related contact")
 
         signOut(app)
         XCTAssertTrue(serverField.waitForExistence(timeout: 5), "signed out at the end")
     }
 
     @MainActor
-    private func openFirstContactWithRelationships(_ app: XCUIApplication, rows: XCUIElementQuery) -> Bool {
-        let ties = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'tie-row'"))
+    private func openFirstContact(_ app: XCUIApplication, rows: XCUIElementQuery, showing tie: XCUIElement) -> Bool {
         for index in 0..<min(rows.count, 12) {
             rows.element(boundBy: index).tap()
-            if ties.firstMatch.waitForExistence(timeout: 2) { return true }
-            let back = app.navigationBars.buttons.element(boundBy: 0)
-            if back.exists { back.tap() }
+            if tie.waitForExistence(timeout: 2) { return true }
+            // Only go back from a contact page: on Contacts, the first bar button is the account menu.
+            if !app.navigationBars["Contacts"].exists {
+                app.navigationBars.buttons.element(boundBy: 0).tap()
+            }
         }
         return false
     }
