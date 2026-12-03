@@ -44,6 +44,13 @@ struct PartialDate: Hashable, Sendable {
         self.day = day
     }
 
+    /// The inverse of `init?(meerkat:)`.
+    var meerkatString: String {
+        let monthDay = String(format: "%02d-%02d", month, day)
+        guard let year else { return "--" + monthDay }
+        return String(format: "%04d-", year) + monthDay
+    }
+
     func age(on date: Date, calendar: Calendar) -> Int? {
         guard let year else { return nil }
         let today = calendar.dateComponents([.year, .month, .day], from: date)
@@ -147,6 +154,9 @@ struct ContactPage: Sendable {
 }
 
 struct Directory: Sendable {
+    /// De-duplicated, in input order: incoming ties follow this order, so a copy rebuilt with
+    /// `Directory(people:rows:)` needs it as it is.
+    let rows: [RelationshipRow]
     private let peopleByID: [ContactID: Person]
     private let outgoingByOwner: [ContactID: [RelationshipRow]]
     private let incomingByTarget: [ContactID: [RelationshipRow]]
@@ -157,8 +167,9 @@ struct Directory: Sendable {
     init(people: [Person], rows: [RelationshipRow]) {
         let peopleByID = Dictionary(people.map { ($0.id, $0) }, uniquingKeysWith: { _, last in last })
         var seenRows = Set<UInt>()
-        let rows = rows.reversed().filter { seenRows.insert($0.id).inserted }.reversed()
+        let rows = Array(rows.reversed().filter { seenRows.insert($0.id).inserted }.reversed())
 
+        self.rows = rows
         self.peopleByID = peopleByID
         outgoingByOwner = Dictionary(grouping: rows, by: \.owner)
         var incomingByTarget: [ContactID: [RelationshipRow]] = [:]
@@ -187,9 +198,11 @@ struct Directory: Sendable {
 
     var contactIDs: [ContactID] { peopleByID.keys.sorted() }
 
+    /// Every person once, in display order.
+    var people: [Person] { sortedIDs.compactMap { peopleByID[$0] } }
+
     func search(_ query: String) -> [Person] {
         let tokens = Self.fold(query).split(whereSeparator: \.isWhitespace)
-        let people = sortedIDs.compactMap { peopleByID[$0] }
         guard !tokens.isEmpty else { return people.filter { !$0.isArchived } }
         let hits = people.filter { person in
             let key = searchKeys[person.id] ?? ""
@@ -221,4 +234,11 @@ struct Directory: Sendable {
     private static func fold(_ s: String) -> String {
         s.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
     }
+}
+
+/// One account's contacts and when the server sent them. `fetchedAt` is saved with the data, so
+/// after a relaunch it still says how old the contacts are.
+struct Snapshot: Sendable {
+    let directory: Directory
+    let fetchedAt: Date
 }
