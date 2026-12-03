@@ -50,5 +50,5 @@ that damaged files load as no cache and are removed, and that a sign-out removes
 
 ## Links
 
-- Source handoff / PR: <added at merge>
+- Source handoff / PR: https://github.com/WildernessJ/moor-cat/pull/9
 - Related ADRs: ADR-0002
