@@ -8,17 +8,19 @@ _Last updated: 2026-12-04_
 - The app signs in with a server URL and API token (Keychain only), searches contacts and shows
   outgoing and incoming relationships (ADR-0002). It saves the last download as an encrypted file
   and shows it offline (ADR-0003). The contact page shows every contact field the account enables,
-  from the snapshot (#12, PR #35, ADR-0004); snapshot file format version 2.
-- Installed on Jason's iPhone 17 Pro with `make device` (build from PR #35). Jason checked it on
-  2026-12-04 with his real contacts: call, mail and Maps links work, empty fields are hidden.
+  from the snapshot (#12, PR #35, ADR-0004), and the contact's jobs in Meerkat's order under
+  Employment History (#13, PR #38). Snapshot file format version 3. Jason chose on 2026-12-04 to
+  keep the Work section, although it repeats the current job's organization and title.
+- Installed on Jason's iPhone 17 Pro with `make device` (build of PR #38, 2026-12-04). Jason looked
+  at Employment History on it. On the #12 build he checked his real contacts: call, mail and Maps
+  links work, empty fields are hidden.
 - Dev Meerkat server (#32), seeded by `make seed-dev` (#33): 1,008 made-up contacts. Use it for
   live checks; its access is in `CLAUDE.local.md`.
 
 ## Next up
 Plan to 1.0, approved by Jason 2026-12-04: the snapshot holds contact details (ADR-0004),
 TestFlight starts after group 3, and password sign-in is in 1.0.
-2. Contact page: `[pstack]` #13 employment, `[pstack]` #14 pictures, `[session]` #36 Message and
-   FaceTime in the phone row menu.
+2. Contact page: `[pstack]` #14 pictures, `[session]` #36 Message and FaceTime in the phone row menu.
 3. History: `[pstack]` #15 notes, `[pstack]` #16 activities, `[pstack]` #17 reminders.
 4. TestFlight: **Decide first** `[session]` #19 export compliance, then `[session]` #18 first build.
 5. Screens: `[pstack]` #20 birthdays, `[pstack]` #21 upcoming reminders, `[session]` #22 circle
@@ -33,6 +35,8 @@ TestFlight starts after group 3, and password sign-in is in 1.0.
   duplicate cards). That bug is in CardDAV, not the REST API this app uses.
 
 ## Unverified
+- With two current jobs, Meerkat copies the one with the latest start into the Work fields. That
+  this is the first job under Employment History is read from the source, not seen on data.
 - ADR-0004 derives activity participants by grouping activity ids across contacts. Read from
   Meerkat's source only; the first check against real activities is #16, on the dev server.
 - The refresh needs every Meerkat 1.8.0 contact key; an older server fails it. #25 covers this.
