@@ -58,6 +58,11 @@ enum Fixture {
         ])
     }
 
+    /// Starts like a JPEG; `tag` tells photos apart.
+    static func jpeg(_ tag: UInt8 = 0) -> Data {
+        Data([0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10, tag, 0xFF, 0xD9])
+    }
+
     static func error(_ code: String, _ message: String = "message") -> Data {
         json(["error": ["code": code, "message": message], "timestamp": "2026-12-03T12:00:00Z"])
     }
