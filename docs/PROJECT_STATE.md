@@ -33,8 +33,6 @@ TestFlight starts after group 3, and password sign-in is in 1.0.
   duplicate cards). That bug is in CardDAV, not the REST API this app uses.
 
 ## Unverified
-- ADR-0004 follows `enabled_contact_fields` and always hides empty fields. PR #35 does both;
-  Jason has not confirmed the two calls.
 - ADR-0004 derives activity participants by grouping activity ids across contacts. Read from
   Meerkat's source only; the first check against real activities is #16, on the dev server.
 - The refresh needs every Meerkat 1.8.0 contact key; an older server fails it. #25 covers this.
