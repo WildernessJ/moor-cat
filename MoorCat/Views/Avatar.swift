@@ -2,12 +2,24 @@ import SwiftUI
 import UIKit
 
 struct Avatar: View {
+    enum Resolution { case thumbnail, full }
+
+    @Environment(AppModel.self) private var model
     let person: Person
     let size: CGFloat
+    /// `.full` shows the thumbnail or initials at once, then the full photo when it arrives.
+    var resolution: Resolution = .thumbnail
+    @State private var full: UIImage?
 
     var body: some View {
         Group {
-            if let data = person.thumbnailJPEG, let image = UIImage(data: data) {
+            if let full {
+                Image(uiImage: full)
+                    .resizable()
+                    .scaledToFill()
+                    .accessibilityLabel("Photo of \(person.displayName)")
+                    .accessibilityIdentifier("contact-photo-full")
+            } else if let data = person.thumbnailJPEG, let image = UIImage(data: data) {
                 Image(uiImage: image)
                     .resizable()
                     .scaledToFill()
@@ -21,7 +33,13 @@ struct Avatar: View {
         }
         .frame(width: size, height: size)
         .clipShape(Circle())
-        .accessibilityHidden(true)
+        // The full photo stays visible to accessibility so the live UI test can find it.
+        .accessibilityHidden(full == nil)
+        .task(id: resolution == .full ? person.photo : nil) {
+            full = nil
+            guard resolution == .full, let photo = await model.fullPhoto(for: person) else { return }
+            full = UIImage(data: photo.data)
+        }
     }
 
     private var initials: String {

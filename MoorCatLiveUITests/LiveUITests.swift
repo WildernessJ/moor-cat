@@ -93,6 +93,13 @@ final class LiveUITests: XCTestCase {
             attach("10 employment history")
         }
 
+        // #14: the contact page swaps the thumbnail for the full photo.
+        backToList(app)
+        let photo = detail("contact-photo-full", app)
+        let photoShown = openFirstContact(app, rows: rows, showing: photo)
+        XCTAssertTrue(photoShown, "a contact with a full photo among the first rows")
+        if photoShown { attach("11 full photo") }
+
         signOut(app)
         XCTAssertTrue(serverField.waitForExistence(timeout: 5), "signed out at the end")
 
@@ -102,7 +109,7 @@ final class LiveUITests: XCTestCase {
         XCTAssertTrue(signInError.waitForExistence(timeout: 30), "rejected token shows an error")
         let restored = (tokenField.value as? String) ?? ""
         XCTAssertFalse(restored.isEmpty || restored == tokenField.placeholderValue, "token restored after a failed sign-in")
-        attach("11 failed sign-in")
+        attach("12 failed sign-in")
     }
 
     /// Pastes text into a field. Never type a token: the result bundle logs the first characters
@@ -119,10 +126,11 @@ final class LiveUITests: XCTestCase {
     }
 
     @MainActor
-    private func openFirstContact(_ app: XCUIApplication, rows: XCUIElementQuery, showing tie: XCUIElement) -> Bool {
+    private func openFirstContact(_ app: XCUIApplication, rows: XCUIElementQuery,
+                                  showing element: XCUIElement) -> Bool {
         for index in 0..<min(rows.count, 12) {
             rows.element(boundBy: index).tap()
-            if tie.waitForExistence(timeout: 2) { return true }
+            if element.waitForExistence(timeout: 2) { return true }
             // Only go back from a contact page: on Contacts, the first bar button is the account menu.
             if !app.navigationBars["Contacts"].exists {
                 app.navigationBars.buttons.element(boundBy: 0).tap()

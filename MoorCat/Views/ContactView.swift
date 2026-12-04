@@ -37,7 +37,7 @@ struct ContactView: View {
 
     private func header(_ person: Person, showsBirthday: Bool) -> some View {
         HStack(spacing: 16) {
-            Avatar(person: person, size: 64)
+            Avatar(person: person, size: 96, resolution: .full)
             VStack(alignment: .leading, spacing: 4) {
                 Text(person.displayName)
                     .font(.title2.bold())
