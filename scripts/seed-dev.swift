@@ -17,6 +17,8 @@ import UniformTypeIdentifiers
 @main
 struct SeedDev {
     static func main() async {
+        // Write each progress line at once, also when stdout is a file.
+        setvbuf(stdout, nil, _IOLBF, 0)
         let env = ProcessInfo.processInfo.environment
         guard let rawURL = env["MEERKAT_URL"], let rawToken = env["MEERKAT_TOKEN"] else {
             fail("Set MEERKAT_URL and MEERKAT_TOKEN in the environment. The token is never taken as an argument.")
