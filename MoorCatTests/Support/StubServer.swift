@@ -7,6 +7,10 @@ final class StubServer: Sendable {
         var status: Int
         var body: Data
         var headers: [String: String] = ["Content-Type": "application/json"]
+
+        static func jpeg(_ body: Data) -> Self {
+            Reply(status: 200, body: body, headers: ["Content-Type": "image/jpeg"])
+        }
     }
 
     typealias Handler = @Sendable (URLRequest) throws -> Reply

@@ -194,7 +194,7 @@ private func person(
     birthday: String = "", archived: Bool = false, emails: [String] = [], phones: [String] = []
 ) -> Person {
     Person(id: id(raw), firstName: first, lastName: last, nickname: nickname,
-           birthday: PartialDate(meerkat: birthday), isArchived: archived, thumbnailJPEG: nil,
+           birthday: PartialDate(meerkat: birthday), isArchived: archived, thumbnailJPEG: nil, photo: nil,
            details: ContactDetails(emails: emails.map { LabeledValue(label: "", value: $0) },
                                    phones: phones.map { LabeledValue(label: "", value: $0) }))
 }
