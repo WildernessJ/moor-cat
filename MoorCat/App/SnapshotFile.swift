@@ -53,7 +53,7 @@ struct SnapshotFile: Sendable {
     // The header is the authenticated data, so an edited header fails like any other damage.
     // Bump the version when a Stored type changes shape (convention, not enforced: a new optional
     // field would read old files without complaint).
-    private static let formatVersion: UInt16 = 2
+    private static let formatVersion: UInt16 = 3
     private static let header = Data("MCSNAP".utf8) + withUnsafeBytes(of: formatVersion.bigEndian) { Data($0) }
 
     static func seal(_ snapshot: Snapshot, key: SnapshotKey) throws -> Data {
@@ -149,6 +149,7 @@ private struct StoredDetails: Codable {
     let deceasedDate: String?
     let howWeMet, foodPreference, contactInformation: String
     let customFields: [String: String]
+    let employment: [StoredJob]
 
     init(_ d: ContactDetails) {
         func values(_ list: [LabeledValue]) -> [Value] { list.map { Value(label: $0.label, value: $0.value) } }
@@ -176,6 +177,7 @@ private struct StoredDetails: Codable {
         foodPreference = d.foodPreference
         contactInformation = d.contactInformation
         customFields = d.customFields
+        employment = d.employment.jobs.map(StoredJob.init)
     }
 
     func details() throws -> ContactDetails {
@@ -191,8 +193,43 @@ private struct StoredDetails: Codable {
             department: department, jobTitle: jobTitle, role: role, workInformation: workInformation,
             gender: gender, anniversary: try parse(anniversary), isDeceased: isDeceased,
             deceasedDate: try parse(deceasedDate), howWeMet: howWeMet, foodPreference: foodPreference,
-            contactInformation: contactInformation, customFields: customFields
+            contactInformation: contactInformation, customFields: customFields,
+            employment: EmploymentHistory(try employment.map { try $0.job() })
         )
+    }
+}
+
+private struct StoredJob: Codable {
+    let id: UInt
+    let organization, department, jobTitle, role, notes: String
+    let start: String?
+    let isCurrent: Bool
+    /// nil for a current job, and for an ended job whose end date couldn't be read.
+    let end: String?
+
+    init(_ job: Job) {
+        id = job.id
+        organization = job.organization
+        department = job.department
+        jobTitle = job.jobTitle
+        role = job.role
+        notes = job.notes
+        start = job.start?.meerkatString
+        switch job.end {
+        case .current:
+            isCurrent = true
+            end = nil
+        case .ended(let date):
+            isCurrent = false
+            end = date?.meerkatString
+        }
+    }
+
+    func job() throws -> Job {
+        guard !(isCurrent && end != nil) else { throw SnapshotFormatError() }
+        let end: JobEnd = isCurrent ? .current : .ended(try parseJobDate(self.end))
+        return Job(id: id, organization: organization, department: department, jobTitle: jobTitle, role: role,
+                   start: try parseJobDate(start), end: end, notes: notes)
     }
 }
 
@@ -223,5 +260,11 @@ private struct StoredRow: Codable {
 private func parse(_ stored: String?) throws -> PartialDate? {
     guard let stored else { return nil }
     guard let date = PartialDate(meerkat: stored) else { throw SnapshotFormatError() }
+    return date
+}
+
+private func parseJobDate(_ stored: String?) throws -> JobDate? {
+    guard let stored else { return nil }
+    guard let date = JobDate(meerkat: stored) else { throw SnapshotFormatError() }
     return date
 }

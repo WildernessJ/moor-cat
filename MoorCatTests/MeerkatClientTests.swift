@@ -110,6 +110,12 @@ import Testing
             "gender": "female", "anniversary": "--07-08", "is_deceased": true, "deceased_date": "1852-11-27",
             "how_we_met": "Babbage's salon", "food_preference": "Tea", "contact_information": "By post",
             "custom_fields": ["Shirt size": "S"],
+            "employment_histories": [
+                Fixture.job(40, owner: 7, organization: "Babbage & Co", end: "after the Engine"),
+                Fixture.job(41, owner: 7, organization: "Analytical Society", department: "Notes",
+                            jobTitle: "Mathematician", role: "Author", start: "1842-10", notes: "Note G"),
+                Fixture.job(42, owner: 7, jobTitle: "Tutor", start: "1833-06-05", end: "1835"),
+            ],
         ])
         let body = Fixture.page([contact], total: 1)
         let server = StubServer { _ in .init(status: 200, body: body) }
