@@ -85,4 +85,5 @@ struct ContactDetails: Hashable, Sendable {
     var foodPreference = ""
     var contactInformation = ""
     var customFields: [String: String] = [:]
+    var employment = EmploymentHistory.empty
 }

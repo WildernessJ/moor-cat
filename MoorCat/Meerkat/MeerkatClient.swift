@@ -134,7 +134,7 @@ struct MeerkatClient: Sendable {
                 URLQueryItem(name: "sort", value: "id"),
                 URLQueryItem(name: "order", value: "asc"),
                 URLQueryItem(name: "include_archived", value: "true"),
-                URLQueryItem(name: "includes", value: "relationships"),
+                URLQueryItem(name: "includes", value: "relationships,employment_history"),
                 URLQueryItem(name: "fields", value: Self.contactFields),
             ], as: WireContactPage.self)
             let batch = result.contacts ?? []
@@ -243,6 +243,7 @@ private struct WireContact: Decodable {
     let contact_information: String
     let custom_fields: [String: String]?
     let relationships: [WireRelationship]?
+    let employment_histories: [WireJob]?
 }
 
 private struct WireValue: Decodable {
@@ -266,6 +267,17 @@ private struct WireRelationship: Decodable {
     let birthday: String
     let contact_id: UInt
     let related_contact_id: UInt?
+}
+
+private struct WireJob: Decodable {
+    let ID: UInt
+    let organization: String
+    let department: String
+    let job_title: String
+    let role: String
+    let start_date: String
+    let end_date: String
+    let notes: String
 }
 
 private struct WireMe: Decodable {
@@ -318,7 +330,8 @@ private extension Person {
                 howWeMet: wire.how_we_met,
                 foodPreference: wire.food_preference,
                 contactInformation: wire.contact_information,
-                customFields: wire.custom_fields ?? [:]
+                customFields: wire.custom_fields ?? [:],
+                employment: EmploymentHistory((wire.employment_histories ?? []).map(Job.init(wire:)))
             )
         )
     }
@@ -326,6 +339,14 @@ private extension Person {
 
 private extension LabeledValue {
     init(wire: WireValue) { self.init(label: wire.type, value: wire.value) }
+}
+
+private extension Job {
+    init(wire: WireJob) {
+        self.init(id: wire.ID, organization: wire.organization, department: wire.department,
+                  jobTitle: wire.job_title, role: wire.role, start: JobDate(meerkat: wire.start_date),
+                  end: JobEnd(meerkat: wire.end_date), notes: wire.notes)
+    }
 }
 
 private extension RelationshipRow {
