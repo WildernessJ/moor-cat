@@ -18,11 +18,12 @@ _Last updated: 2026-12-04_
   - With no network, the saved contacts and the age banner showed after a failed refresh. They
     also showed at launch after a force-quit in Airplane Mode (PR #9).
 
+- Dev Meerkat server (#32), seeded by `make seed-dev` (#33) with 1,008 made-up contacts, 302
+  activities, 151 reminders and notes. Use it for live checks; its access is in `CLAUDE.local.md`.
+
 ## Next up
 Plan to 1.0, approved by Jason 2026-12-04: the snapshot holds contact details (#11), TestFlight
 starts after group 3, and password sign-in is in 1.0.
-1. Dev server: **Decide first** `[session]` #32 dev Meerkat server (Jason sets it up), then
-   `[session]` #33 seed script.
 2. Contact page: `[pstack]` #12 all fields, `[pstack]` #13 employment, `[pstack]` #14 pictures.
 3. History: `[pstack]` #15 notes, `[pstack]` #16 activities, `[pstack]` #17 reminders.
 4. TestFlight: **Decide first** `[session]` #19 export compliance, then `[session]` #18 first build.
