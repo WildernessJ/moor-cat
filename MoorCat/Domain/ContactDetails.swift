@@ -1,0 +1,88 @@
+import Foundation
+
+/// The contact fields Meerkat's web UI can switch on and off (`CONTACT_FIELDS` in its frontend),
+/// in its order. Raw values are Meerkat's keys.
+enum ContactField: String, CaseIterable, Sendable {
+    case emails, phones, addresses, urls, impps
+    case prefix, middleName = "middle_name", suffix, nickname
+    case organization, department, jobTitle = "job_title", role, workInformation = "work_information"
+    case gender, birthday, anniversary, isDeceased = "is_deceased"
+    case howWeMet = "how_we_met", foodPreference = "food_preference", contactInformation = "contact_information"
+
+    var group: DetailGroup {
+        switch self {
+        case .emails, .phones, .addresses, .urls, .impps: .communication
+        case .prefix, .middleName, .suffix, .nickname: .name
+        case .organization, .department, .jobTitle, .role, .workInformation: .work
+        case .gender, .birthday, .anniversary, .isDeceased: .personal
+        case .howWeMet, .foodPreference, .contactInformation: .about
+        }
+    }
+}
+
+enum DetailGroup: Hashable, Sendable {
+    case communication, name, work, personal, about, custom
+}
+
+/// The account's field choices from `GET /users/me`.
+struct FieldSettings: Hashable, Sendable {
+    let enabled: Set<ContactField>
+    /// Custom fields are never switched off; this is their display order.
+    let customFieldNames: [String]
+
+    /// Meerkat's default for an account that never chose: all but `role` and `work_information`.
+    static let `default` = FieldSettings(enabled: Set(ContactField.allCases).subtracting([.role, .workInformation]),
+                                         customFieldNames: [])
+
+    init(enabled: Set<ContactField>, customFieldNames: [String]) {
+        self.enabled = enabled
+        self.customFieldNames = customFieldNames
+    }
+
+    /// `nil` enabled keys mean the default; keys Moor Cat doesn't know are dropped, as the web UI does.
+    init(meerkatEnabled: [String]?, customFieldNames: [String]?) {
+        enabled = meerkatEnabled.map { Set($0.compactMap(ContactField.init(rawValue:))) } ?? Self.default.enabled
+        self.customFieldNames = customFieldNames ?? []
+    }
+}
+
+/// One value of a typed multi-value field. `label` is Meerkat's `type` (`home`, `cell`, a service
+/// name for IMPP), and may be empty.
+struct LabeledValue: Hashable, Sendable {
+    let label: String
+    let value: String
+}
+
+struct PostalAddress: Hashable, Sendable {
+    let label: String
+    let street: String
+    let city: String
+    let region: String
+    let postal: String
+    let country: String
+}
+
+/// Everything on a contact beyond the names, birthday and picture that `Person` holds itself.
+struct ContactDetails: Hashable, Sendable {
+    var emails: [LabeledValue] = []
+    var phones: [LabeledValue] = []
+    var addresses: [PostalAddress] = []
+    var urls: [LabeledValue] = []
+    var impps: [LabeledValue] = []
+    var prefix = ""
+    var middleName = ""
+    var suffix = ""
+    var organization = ""
+    var department = ""
+    var jobTitle = ""
+    var role = ""
+    var workInformation = ""
+    var gender = ""
+    var anniversary: PartialDate?
+    var isDeceased = false
+    var deceasedDate: PartialDate?
+    var howWeMet = ""
+    var foodPreference = ""
+    var contactInformation = ""
+    var customFields: [String: String] = [:]
+}

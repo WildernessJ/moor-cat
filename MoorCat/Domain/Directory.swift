@@ -79,8 +79,7 @@ struct Person: Identifiable, Hashable, Sendable {
     let birthday: PartialDate?
     let isArchived: Bool
     let thumbnailJPEG: Data?
-    let emails: [String]
-    let phones: [String]
+    let details: ContactDetails
 
     var displayName: String {
         let given = nickname.isEmpty ? firstName : nickname
@@ -189,7 +188,8 @@ struct Directory: Sendable {
             .mapValues { $0.map(\.name) }
         searchKeys = peopleByID.mapValues { person in
             let fields = [person.firstName, person.lastName, person.nickname]
-                + person.emails + person.phones + (unlinkedNames[person.id] ?? [])
+                + person.details.emails.map(\.value) + person.details.phones.map(\.value)
+                + (unlinkedNames[person.id] ?? [])
             return Self.fold(fields.joined(separator: "\n"))
         }
     }
@@ -236,9 +236,10 @@ struct Directory: Sendable {
     }
 }
 
-/// One account's contacts and when the server sent them. `fetchedAt` is saved with the data, so
-/// after a relaunch it still says how old the contacts are.
+/// One account's contacts, its field choices, and when the server sent them. `fetchedAt` is saved
+/// with the data, so after a relaunch it still says how old the contacts are.
 struct Snapshot: Sendable {
     let directory: Directory
+    let fieldSettings: FieldSettings
     let fetchedAt: Date
 }

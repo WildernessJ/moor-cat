@@ -119,6 +119,11 @@ struct MeerkatClient: Sendable {
         _ = try await get("users/me", query: [], as: WireMe.self)
     }
 
+    func fieldSettings() async throws(MeerkatError) -> FieldSettings {
+        let me = try await get("users/me", query: [], as: WireMe.self)
+        return FieldSettings(meerkatEnabled: me.enabled_contact_fields, customFieldNames: me.custom_field_names)
+    }
+
     func directory() async throws(MeerkatError) -> Directory {
         var contacts: [WireContact] = []
         var page = 1
@@ -144,8 +149,12 @@ struct MeerkatClient: Sendable {
     }
 
     private static let pageSize = 100
-    private static let contactFields =
-        "ID,firstname,lastname,nickname,birthday,archived,photo_thumbnail,emails,phones"
+    private static let contactFields = [
+        "ID", "firstname", "lastname", "nickname", "birthday", "archived", "photo_thumbnail",
+        "emails", "phones", "addresses", "urls", "impps", "prefix", "middle_name", "suffix",
+        "organization", "department", "job_title", "role", "work_information", "gender", "anniversary",
+        "is_deceased", "deceased_date", "how_we_met", "food_preference", "contact_information", "custom_fields",
+    ].joined(separator: ",")
 
     private func get<T: Decodable>(_ path: String, query: [URLQueryItem], as _: T.Type)
         async throws(MeerkatError) -> T {
@@ -214,10 +223,41 @@ private struct WireContact: Decodable {
     let photo_thumbnail: String?
     let emails: [WireValue]?
     let phones: [WireValue]?
+    let addresses: [WireAddress]?
+    let urls: [WireValue]?
+    let impps: [WireValue]?
+    let prefix: String
+    let middle_name: String
+    let suffix: String
+    let organization: String
+    let department: String
+    let job_title: String
+    let role: String
+    let work_information: String
+    let gender: String
+    let anniversary: String
+    let is_deceased: Bool
+    let deceased_date: String
+    let how_we_met: String
+    let food_preference: String
+    let contact_information: String
+    let custom_fields: [String: String]?
     let relationships: [WireRelationship]?
 }
 
-private struct WireValue: Decodable { let value: String }
+private struct WireValue: Decodable {
+    let type: String
+    let value: String
+}
+
+private struct WireAddress: Decodable {
+    let type: String
+    let street: String
+    let city: String
+    let region: String
+    let postal: String
+    let country: String
+}
 
 private struct WireRelationship: Decodable {
     let ID: UInt
@@ -228,7 +268,11 @@ private struct WireRelationship: Decodable {
     let related_contact_id: UInt?
 }
 
-private struct WireMe: Decodable { let username: String }
+private struct WireMe: Decodable {
+    let username: String
+    let custom_field_names: [String]?
+    let enabled_contact_fields: [String]?
+}
 
 private struct WireErrorEnvelope: Decodable {
     struct Body: Decodable {
@@ -250,10 +294,38 @@ private extension Person {
             thumbnailJPEG: wire.photo_thumbnail.flatMap { dataURL in
                 dataURL.split(separator: ",", maxSplits: 1).last.flatMap { Data(base64Encoded: String($0)) }
             },
-            emails: (wire.emails ?? []).map(\.value),
-            phones: (wire.phones ?? []).map(\.value)
+            details: ContactDetails(
+                emails: (wire.emails ?? []).map(LabeledValue.init(wire:)),
+                phones: (wire.phones ?? []).map(LabeledValue.init(wire:)),
+                addresses: (wire.addresses ?? []).map {
+                    PostalAddress(label: $0.type, street: $0.street, city: $0.city, region: $0.region,
+                                  postal: $0.postal, country: $0.country)
+                },
+                urls: (wire.urls ?? []).map(LabeledValue.init(wire:)),
+                impps: (wire.impps ?? []).map(LabeledValue.init(wire:)),
+                prefix: wire.prefix,
+                middleName: wire.middle_name,
+                suffix: wire.suffix,
+                organization: wire.organization,
+                department: wire.department,
+                jobTitle: wire.job_title,
+                role: wire.role,
+                workInformation: wire.work_information,
+                gender: wire.gender,
+                anniversary: PartialDate(meerkat: wire.anniversary),
+                isDeceased: wire.is_deceased,
+                deceasedDate: PartialDate(meerkat: wire.deceased_date),
+                howWeMet: wire.how_we_met,
+                foodPreference: wire.food_preference,
+                contactInformation: wire.contact_information,
+                customFields: wire.custom_fields ?? [:]
+            )
         )
     }
+}
+
+private extension LabeledValue {
+    init(wire: WireValue) { self.init(label: wire.type, value: wire.value) }
 }
 
 private extension RelationshipRow {

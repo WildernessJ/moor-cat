@@ -53,7 +53,7 @@ struct SnapshotFile: Sendable {
     // The header is the authenticated data, so an edited header fails like any other damage.
     // Bump the version when a Stored type changes shape (convention, not enforced: a new optional
     // field would read old files without complaint).
-    private static let formatVersion: UInt16 = 1
+    private static let formatVersion: UInt16 = 2
     private static let header = Data("MCSNAP".utf8) + withUnsafeBytes(of: formatVersion.bigEndian) { Data($0) }
 
     static func seal(_ snapshot: Snapshot, key: SnapshotKey) throws -> Data {
@@ -80,16 +80,26 @@ private struct StoredSnapshot: Codable {
     let fetchedAt: Date
     let people: [StoredPerson]
     let rows: [StoredRow]
+    let enabledFields: [String]
+    let customFieldNames: [String]
 
     init(_ snapshot: Snapshot) {
         fetchedAt = snapshot.fetchedAt
         people = snapshot.directory.people.map(StoredPerson.init)
         rows = snapshot.directory.rows.map(StoredRow.init)
+        enabledFields = snapshot.fieldSettings.enabled.map(\.rawValue).sorted()
+        customFieldNames = snapshot.fieldSettings.customFieldNames
     }
 
     func snapshot() throws -> Snapshot {
         let directory = Directory(people: try people.map { try $0.person() }, rows: try rows.map { try $0.row() })
-        return Snapshot(directory: directory, fetchedAt: fetchedAt)
+        let enabled = try enabledFields.map { key in
+            guard let field = ContactField(rawValue: key) else { throw SnapshotFormatError() }
+            return field
+        }
+        return Snapshot(directory: directory,
+                        fieldSettings: FieldSettings(enabled: Set(enabled), customFieldNames: customFieldNames),
+                        fetchedAt: fetchedAt)
     }
 }
 
@@ -101,8 +111,7 @@ private struct StoredPerson: Codable {
     let birthday: String?
     let isArchived: Bool
     let thumbnailJPEG: Data?
-    let emails: [String]
-    let phones: [String]
+    let details: StoredDetails
 
     init(_ person: Person) {
         id = person.id.rawValue
@@ -112,14 +121,78 @@ private struct StoredPerson: Codable {
         birthday = person.birthday?.meerkatString
         isArchived = person.isArchived
         thumbnailJPEG = person.thumbnailJPEG
-        emails = person.emails
-        phones = person.phones
+        details = StoredDetails(person.details)
     }
 
     func person() throws -> Person {
         Person(id: ContactID(rawValue: id), firstName: firstName, lastName: lastName, nickname: nickname,
                birthday: try parse(birthday), isArchived: isArchived, thumbnailJPEG: thumbnailJPEG,
-               emails: emails, phones: phones)
+               details: try details.details())
+    }
+}
+
+private struct StoredDetails: Codable {
+    struct Value: Codable {
+        let label: String
+        let value: String
+    }
+
+    struct Address: Codable {
+        let label, street, city, region, postal, country: String
+    }
+
+    let emails, phones, urls, impps: [Value]
+    let addresses: [Address]
+    let prefix, middleName, suffix, organization, department, jobTitle, role, workInformation, gender: String
+    let anniversary: String?
+    let isDeceased: Bool
+    let deceasedDate: String?
+    let howWeMet, foodPreference, contactInformation: String
+    let customFields: [String: String]
+
+    init(_ d: ContactDetails) {
+        func values(_ list: [LabeledValue]) -> [Value] { list.map { Value(label: $0.label, value: $0.value) } }
+        emails = values(d.emails)
+        phones = values(d.phones)
+        urls = values(d.urls)
+        impps = values(d.impps)
+        addresses = d.addresses.map {
+            Address(label: $0.label, street: $0.street, city: $0.city, region: $0.region, postal: $0.postal,
+                    country: $0.country)
+        }
+        prefix = d.prefix
+        middleName = d.middleName
+        suffix = d.suffix
+        organization = d.organization
+        department = d.department
+        jobTitle = d.jobTitle
+        role = d.role
+        workInformation = d.workInformation
+        gender = d.gender
+        anniversary = d.anniversary?.meerkatString
+        isDeceased = d.isDeceased
+        deceasedDate = d.deceasedDate?.meerkatString
+        howWeMet = d.howWeMet
+        foodPreference = d.foodPreference
+        contactInformation = d.contactInformation
+        customFields = d.customFields
+    }
+
+    func details() throws -> ContactDetails {
+        func values(_ list: [Value]) -> [LabeledValue] { list.map { LabeledValue(label: $0.label, value: $0.value) } }
+        return ContactDetails(
+            emails: values(emails), phones: values(phones),
+            addresses: addresses.map {
+                PostalAddress(label: $0.label, street: $0.street, city: $0.city, region: $0.region,
+                              postal: $0.postal, country: $0.country)
+            },
+            urls: values(urls), impps: values(impps),
+            prefix: prefix, middleName: middleName, suffix: suffix, organization: organization,
+            department: department, jobTitle: jobTitle, role: role, workInformation: workInformation,
+            gender: gender, anniversary: try parse(anniversary), isDeceased: isDeceased,
+            deceasedDate: try parse(deceasedDate), howWeMet: howWeMet, foodPreference: foodPreference,
+            contactInformation: contactInformation, customFields: customFields
+        )
     }
 }
 
@@ -146,9 +219,9 @@ private struct StoredRow: Codable {
     }
 }
 
-/// Birthdays go back through `init?(meerkat:)`, so the file can't hold a date the app couldn't.
-private func parse(_ birthday: String?) throws -> PartialDate? {
-    guard let birthday else { return nil }
-    guard let date = PartialDate(meerkat: birthday) else { throw SnapshotFormatError() }
+/// Dates go back through `init?(meerkat:)`, so the file can't hold a date the app couldn't.
+private func parse(_ stored: String?) throws -> PartialDate? {
+    guard let stored else { return nil }
+    guard let date = PartialDate(meerkat: stored) else { throw SnapshotFormatError() }
     return date
 }

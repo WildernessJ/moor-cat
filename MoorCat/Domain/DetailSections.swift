@@ -1,0 +1,160 @@
+import Foundation
+
+struct DetailSection: Hashable, Sendable {
+    let group: DetailGroup
+    let title: String
+    let rows: [DetailRow]
+}
+
+struct DetailRow: Hashable, Sendable {
+    let label: String
+    let value: String
+    let action: DetailAction?
+}
+
+enum DetailAction: Hashable, Sendable {
+    case call(String)
+    case mail(String)
+    case map(String)
+    case open(String)
+
+    /// Nil when the value can't make a safe link: a phone with no digits, a website that isn't
+    /// http or https.
+    var url: URL? {
+        switch self {
+        case .call(let number):
+            let dialable = number.filter { $0.isASCII && ($0.isNumber || "+*#".contains($0)) }
+            guard dialable.contains(where: \.isNumber) else { return nil }
+            var parts = URLComponents()
+            parts.scheme = "tel"
+            parts.path = dialable
+            return parts.url
+        case .mail(let address):
+            guard address.contains("@") else { return nil }
+            var parts = URLComponents()
+            parts.scheme = "mailto"
+            parts.path = address
+            return parts.url
+        case .map(let oneLine):
+            guard let query = oneLine.addingPercentEncoding(withAllowedCharacters: Self.unreserved) else { return nil }
+            return URL(string: "https://maps.apple.com/?q=\(query)")
+        case .open(let website):
+            return Self.webURL(website)
+        }
+    }
+
+    private static let unreserved = CharacterSet(charactersIn:
+        "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~")
+
+    private static func webURL(_ text: String) -> URL? {
+        // `mailto:x`, `javascript:x`: another scheme, not a bare host. `host:8080` is a bare host.
+        let otherScheme = /^[A-Za-z][A-Za-z0-9+.\-]*:(?![0-9])/
+        let candidate: String
+        if text.contains(where: \.isWhitespace) {
+            return nil
+        } else if text.contains("://") {
+            candidate = text
+        } else if text.firstMatch(of: otherScheme) != nil {
+            return nil
+        } else {
+            candidate = "https://" + text
+        }
+        guard let parts = URLComponents(string: candidate),
+              let scheme = parts.scheme?.lowercased(), scheme == "http" || scheme == "https",
+              let host = parts.host, !host.isEmpty
+        else { return nil }
+        return parts.url
+    }
+}
+
+/// What the contact page shows below its header, in order. The only place that decides which
+/// fields show: a field shows when the account enables it and it holds more than whitespace.
+func detailSections(for person: Person, settings: FieldSettings) -> [DetailSection] {
+    let groups: [(DetailGroup, String)] = [
+        (.communication, "Communication"), (.name, "Name"), (.work, "Work"), (.personal, "Personal"),
+        (.about, "About"),
+    ]
+    var sections = groups.map { group, title in
+        let fieldRows = ContactField.allCases
+            .filter { $0.group == group && settings.enabled.contains($0) }
+            .flatMap { rows(for: $0, of: person) }
+        let extra = group == .name ? fullNameRow(person, settings: settings) : []
+        return DetailSection(group: group, title: title, rows: extra + fieldRows)
+    }
+    let custom = settings.customFieldNames.flatMap { name in
+        textRow(name, person.details.customFields[name] ?? "")
+    }
+    sections.append(DetailSection(group: .custom, title: "Custom Fields", rows: custom))
+    return sections.filter { !$0.rows.isEmpty }
+}
+
+private func rows(for field: ContactField, of person: Person) -> [DetailRow] {
+    let details = person.details
+    switch field {
+    case .emails: return details.emails.flatMap { typedRow($0, fallback: "Email", action: DetailAction.mail) }
+    case .phones: return details.phones.flatMap { typedRow($0, fallback: "Phone", action: DetailAction.call) }
+    case .addresses: return details.addresses.flatMap(addressRow)
+    case .urls: return details.urls.flatMap { typedRow($0, fallback: "Website", action: DetailAction.open) }
+    case .impps: return details.impps.flatMap { typedRow($0, fallback: "Messaging", action: nil) }
+    case .prefix, .middleName, .suffix: return [] // Parts of the Full Name row.
+    case .nickname: return textRow("Nickname", person.nickname)
+    case .organization: return textRow("Organization", details.organization)
+    case .department: return textRow("Department", details.department)
+    case .jobTitle: return textRow("Job Title", details.jobTitle)
+    case .role: return textRow("Role", details.role)
+    case .workInformation: return textRow("Work Information", details.workInformation)
+    case .gender: return textRow("Gender", genderLabels[details.gender] ?? details.gender)
+    case .birthday: return [] // The header shows it.
+    case .anniversary: return textRow("Anniversary", details.anniversary?.formattedDate() ?? "")
+    case .isDeceased:
+        guard details.isDeceased else { return [] }
+        return textRow("Deceased", details.deceasedDate?.formattedDate() ?? "Yes")
+    case .howWeMet: return textRow("How We Met", details.howWeMet)
+    case .foodPreference: return textRow("Food Preferences", details.foodPreference)
+    case .contactInformation: return textRow("Additional Contact Information", details.contactInformation)
+    }
+}
+
+private let genderLabels = [
+    "male": "Male", "female": "Female", "other": "Other", "prefer_not_to_say": "Prefer not to say",
+]
+
+/// Shown only when it says more than the display name: a prefix, middle name or suffix, or a
+/// first name the nickname hides.
+private func fullNameRow(_ person: Person, settings: FieldSettings) -> [DetailRow] {
+    let details = person.details
+    func part(_ field: ContactField, _ value: String) -> String { settings.enabled.contains(field) ? value : "" }
+    let parts = [part(.prefix, details.prefix), person.firstName, part(.middleName, details.middleName),
+                 person.lastName, part(.suffix, details.suffix)]
+    let fullName = parts.map(trimmed).filter { !$0.isEmpty }.joined(separator: " ")
+    guard fullName != person.displayName else { return [] }
+    return textRow("Full Name", fullName)
+}
+
+private func textRow(_ label: String, _ value: String, action: DetailAction? = nil) -> [DetailRow] {
+    let value = trimmed(value)
+    guard !value.isEmpty else { return [] }
+    return [DetailRow(label: label, value: value, action: action.flatMap { $0.url == nil ? nil : $0 })]
+}
+
+private func typedRow(_ item: LabeledValue, fallback: String, action: ((String) -> DetailAction)?) -> [DetailRow] {
+    let value = trimmed(item.value)
+    return textRow(typeLabel(item.label, fallback: fallback), value, action: action?(value))
+}
+
+private func addressRow(_ address: PostalAddress) -> [DetailRow] {
+    let cityLine = [address.city, address.region, address.postal].map(trimmed).filter { !$0.isEmpty }
+    let lines = [trimmed(address.street), cityLine.joined(separator: " "), trimmed(address.country)]
+        .filter { !$0.isEmpty }
+    let oneLine = [address.street, address.city, address.region, address.postal, address.country]
+        .map(trimmed).filter { !$0.isEmpty }.joined(separator: ", ")
+    return textRow(typeLabel(address.label, fallback: "Address"), lines.joined(separator: "\n"),
+                   action: .map(oneLine))
+}
+
+private func typeLabel(_ type: String, fallback: String) -> String {
+    let type = trimmed(type)
+    return type.isEmpty ? fallback : type.capitalized
+}
+
+private func trimmed(_ s: String) -> String { s.trimmingCharacters(in: .whitespacesAndNewlines) }
