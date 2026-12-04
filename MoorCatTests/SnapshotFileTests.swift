@@ -1,10 +1,11 @@
+import CryptoKit
 import Foundation
 import Testing
 @testable import MoorCat
 
 @Suite struct SnapshotFileTests {
     @Test func roundTripKeepsSearchResultsAndContactPages() throws {
-        let original = Snapshot(directory: Sample.family, fetchedAt: Date(timeIntervalSinceReferenceDate: 812_345_678.25))
+        let original = Sample.snapshot(fetchedAt: Date(timeIntervalSinceReferenceDate: 812_345_678.25))
         let key = SnapshotKey(Sample.credentials)
 
         let restored = try SnapshotFile.open(try SnapshotFile.seal(original, key: key), key: key)
@@ -26,7 +27,7 @@ import Testing
     @Test func roundTripKeepsBirthdaysThumbnailsAndIncomingOrder() throws {
         let key = SnapshotKey(Sample.credentials)
         let restored = try SnapshotFile.open(
-            try SnapshotFile.seal(Snapshot(directory: Sample.family, fetchedAt: .now), key: key), key: key
+            try SnapshotFile.seal(Sample.snapshot(), key: key), key: key
         ).directory
 
         let alice = try #require(restored.page(for: ContactID(rawValue: 1)))
@@ -39,9 +40,57 @@ import Testing
         #expect(restored.page(for: ContactID(rawValue: 2))?.person.birthday == PartialDate(meerkat: "--12-31"))
     }
 
+    @Test func roundTripKeepsContactDetailsAndFieldSettings() throws {
+        let ada = Person(id: ContactID(rawValue: 7), firstName: "Ada", lastName: "Lovelace", nickname: "",
+                         birthday: nil, isArchived: false, thumbnailJPEG: nil, details: Sample.fullDetails)
+        let settings = FieldSettings(enabled: [.phones, .role, .isDeceased],
+                                     customFieldNames: ["Shirt size", "Allergies"])
+        let key = SnapshotKey(Sample.credentials)
+
+        let restored = try SnapshotFile.open(
+            try SnapshotFile.seal(Sample.snapshot(Directory(people: [ada], rows: []), settings: settings), key: key),
+            key: key
+        )
+
+        #expect(restored.fieldSettings == settings)
+        #expect(restored.directory.page(for: ada.id)?.person.details == Sample.fullDetails)
+    }
+
+    /// A file the previous release wrote, before contact details: the update starts without a cache.
+    @Test func versionOneFileLoadsAsNoCacheAndIsRemoved() async throws {
+        struct V1Person: Codable {
+            let id: UInt
+            let firstName, lastName, nickname: String
+            let birthday: String?
+            let isArchived: Bool
+            let thumbnailJPEG: Data?
+            let emails, phones: [String]
+        }
+        struct V1Snapshot: Codable {
+            let fetchedAt: Date
+            let people: [V1Person]
+            let rows: [String]
+        }
+        let v1 = V1Snapshot(fetchedAt: .now, people: [
+            V1Person(id: 1, firstName: "Alice", lastName: "Smith", nickname: "", birthday: "1990-04-17",
+                     isArchived: false, thumbnailJPEG: nil, emails: ["alice@example.org"], phones: []),
+        ], rows: [])
+        let encoder = PropertyListEncoder()
+        encoder.outputFormat = .binary
+        let header = Data("MCSNAP".utf8) + Data([0x00, 0x01])
+        let box = try AES.GCM.seal(try encoder.encode(v1),
+                                   using: Sample.credentials.derivedKey(info: "moorcat.snapshot.v1"),
+                                   authenticating: header)
+        let file = SnapshotFile(folder: Sample.temporaryFolder())
+        try FileManager.default.createDirectory(at: file.folder, withIntermediateDirectories: true)
+        try (header + (try #require(box.combined))).write(to: file.url)
+
+        #expect(await file.load(key: SnapshotKey(Sample.credentials)) == nil)
+        #expect(!FileManager.default.fileExists(atPath: file.url.path()))
+    }
+
     @Test func anotherKeyCannotOpenIt() throws {
-        let sealed = try SnapshotFile.seal(Snapshot(directory: Sample.family, fetchedAt: .now),
-                                           key: SnapshotKey(Sample.credentials))
+        let sealed = try SnapshotFile.seal(Sample.snapshot(), key: SnapshotKey(Sample.credentials))
         for other in [Sample.otherServer, Sample.otherToken] {
             #expect(throws: (any Error).self) { try SnapshotFile.open(sealed, key: SnapshotKey(other)) }
         }
@@ -60,7 +109,7 @@ import Testing
     func damagedFileLoadsAsNoCacheAndIsRemoved(_ damage: Damage) async throws {
         let file = SnapshotFile(folder: Sample.temporaryFolder())
         let key = SnapshotKey(Sample.credentials)
-        try await file.save(Snapshot(directory: Sample.family, fetchedAt: .now), key: key)
+        try await file.save(Sample.snapshot(), key: key)
         let valid = try Data(contentsOf: file.url)
         try damage.apply(to: valid).write(to: file.url)
 
@@ -88,11 +137,10 @@ enum Damage: CaseIterable, Sendable {
             return data
         case .otherFormatVersion:
             var data = valid
-            data.replaceSubrange(6..<8, with: [0x00, 0x02])
+            data.replaceSubrange(6..<8, with: [0x00, 0x03])
             return data
         case .otherAccount:
-            return try SnapshotFile.seal(Snapshot(directory: Sample.family, fetchedAt: .now),
-                                         key: SnapshotKey(Sample.otherToken))
+            return try SnapshotFile.seal(Sample.snapshot(), key: SnapshotKey(Sample.otherToken))
         }
     }
 }
@@ -104,6 +152,25 @@ enum Sample {
                                          token: credentials.token)
     static let otherToken = Credentials(server: credentials.server,
                                         token: APIToken(userInput: "meerkat_OTHER0123456789")!)
+
+    static let fullDetails = ContactDetails(
+        emails: [LabeledValue(label: "home", value: "ada@example.org")],
+        phones: [LabeledValue(label: "cell", value: "+44 20 7946 0000")],
+        addresses: [PostalAddress(label: "work", street: "1 Main St", city: "London", region: "",
+                                  postal: "N1 9GU", country: "UK")],
+        urls: [LabeledValue(label: "", value: "https://example.org/ada")],
+        impps: [LabeledValue(label: "matrix", value: "@ada:example.org")],
+        prefix: "Countess", middleName: "King", suffix: "FRS", organization: "Analytical Society",
+        department: "Notes", jobTitle: "Mathematician", role: "Author", workInformation: "Note G",
+        gender: "female", anniversary: PartialDate(meerkat: "--07-08"), isDeceased: true,
+        deceasedDate: PartialDate(meerkat: "1852-11-27"), howWeMet: "Babbage's salon",
+        foodPreference: "Tea", contactInformation: "By post", customFields: ["Shirt size": "S"]
+    )
+
+    static func snapshot(_ directory: Directory = family, settings: FieldSettings = .default,
+                         fetchedAt: Date = .now) -> Snapshot {
+        Snapshot(directory: directory, fieldSettings: settings, fetchedAt: fetchedAt)
+    }
 
     static func temporaryFolder() -> URL {
         URL.temporaryDirectory.appending(path: "MoorCatTests-\(UUID().uuidString)", directoryHint: .isDirectory)
@@ -137,7 +204,8 @@ enum Sample {
     ) -> Person {
         Person(id: ContactID(rawValue: raw), firstName: first, lastName: "Smith", nickname: nickname,
                birthday: PartialDate(meerkat: birthday), isArchived: archived, thumbnailJPEG: thumbnail,
-               emails: emails, phones: phones)
+               details: ContactDetails(emails: emails.map { LabeledValue(label: "", value: $0) },
+                                       phones: phones.map { LabeledValue(label: "", value: $0) }))
     }
 
     static func row(
