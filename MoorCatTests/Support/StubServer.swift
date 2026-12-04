@@ -19,6 +19,13 @@ final class StubServer: Sendable {
         StubProtocol.register(self)
     }
 
+    /// A server whose `GET /users/me` answers `me`; `contacts` answers every other request.
+    convenience init(me: Data = Fixture.me, contacts: @escaping Handler) {
+        self.init { request in
+            request.url?.path().hasSuffix("/users/me") == true ? Reply(status: 200, body: me) : try contacts(request)
+        }
+    }
+
     var requests: [URLRequest] { state.withLock { $0.requests } }
 
     var credentials: Credentials {

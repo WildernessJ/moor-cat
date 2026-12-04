@@ -85,9 +85,10 @@ final class AppModel {
             snapshot = saved
         }
         do throws(MeerkatError) {
+            let fieldSettings = try await client.fieldSettings()
             let directory = try await client.directory()
             guard !Task.isCancelled else { return }
-            let fresh = Snapshot(directory: directory, fetchedAt: .now)
+            let fresh = Snapshot(directory: directory, fieldSettings: fieldSettings, fetchedAt: .now)
             snapshot = fresh
             refreshError = nil
             do {

@@ -97,6 +97,59 @@ import Testing
         #expect(bob.outgoing.isEmpty)
     }
 
+    @Test func decodesEveryContactField() async throws {
+        let contact = Fixture.contact(7, "Ada", last: "Lovelace", details: [
+            "emails": [["type": "home", "value": "ada@example.org"]],
+            "phones": [["type": "cell", "value": "+44 20 7946 0000"]],
+            "addresses": [["type": "work", "street": "1 Main St", "city": "London", "region": "",
+                           "postal": "N1 9GU", "country": "UK"]],
+            "urls": [["type": "", "value": "https://example.org/ada"]],
+            "impps": [["type": "matrix", "value": "@ada:example.org"]],
+            "prefix": "Countess", "middle_name": "King", "suffix": "FRS", "organization": "Analytical Society",
+            "department": "Notes", "job_title": "Mathematician", "role": "Author", "work_information": "Note G",
+            "gender": "female", "anniversary": "--07-08", "is_deceased": true, "deceased_date": "1852-11-27",
+            "how_we_met": "Babbage's salon", "food_preference": "Tea", "contact_information": "By post",
+            "custom_fields": ["Shirt size": "S"],
+        ])
+        let body = Fixture.page([contact], total: 1)
+        let server = StubServer { _ in .init(status: 200, body: body) }
+        let directory = try await server.client().directory()
+
+        #expect(directory.page(for: ContactID(rawValue: 7))?.person.details == Sample.fullDetails)
+        let asked = Set((query(try #require(server.requests.first))["fields"] ?? "").split(separator: ","))
+        #expect(asked.isSuperset(of: [
+            "emails", "phones", "addresses", "urls", "impps", "prefix", "middle_name", "suffix", "organization",
+            "department", "job_title", "role", "work_information", "gender", "anniversary", "is_deceased",
+            "deceased_date", "how_we_met", "food_preference", "contact_information", "custom_fields",
+        ]))
+    }
+
+    @Test func nullListsAndCustomFieldsDecodeAsEmpty() async throws {
+        let body = Fixture.page([Fixture.contact(1, "Alice")], total: 1)
+        let server = StubServer { _ in .init(status: 200, body: body) }
+        let directory = try await server.client().directory()
+        #expect(directory.page(for: ContactID(rawValue: 1))?.person.details == ContactDetails())
+    }
+
+    @Test func nullFieldSettingsAreMeerkatsDefault() async throws {
+        let server = StubServer { _ in .init(status: 200, body: Fixture.me) }
+        let settings = try await server.client().fieldSettings()
+
+        #expect(server.requests.first?.url?.path() == "/api/v1/users/me")
+        #expect(settings.enabled == Set(ContactField.allCases).subtracting([.role, .workInformation]))
+        #expect(settings.customFieldNames.isEmpty)
+    }
+
+    @Test func fieldSettingsKeepTheChosenFieldsAndCustomFieldOrder() async throws {
+        let body = Fixture.user(enabledFields: ["phones", "role", "shoe_size"],
+                                customFieldNames: ["Shirt size", "Allergies"])
+        let server = StubServer { _ in .init(status: 200, body: body) }
+        let settings = try await server.client().fieldSettings()
+
+        #expect(settings.enabled == [.phones, .role])
+        #expect(settings.customFieldNames == ["Shirt size", "Allergies"])
+    }
+
     @Test func nullContactsSliceIsAnEmptyDirectory() async throws {
         let server = StubServer { _ in .init(status: 200, body: Fixture.page(nil, total: 0)) }
         let directory = try await server.client().directory()

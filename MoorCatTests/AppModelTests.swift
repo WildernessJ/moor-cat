@@ -46,7 +46,7 @@ import Testing
 
     @Test func refreshLoadsTheSnapshot() async {
         let body = Fixture.page([Fixture.contact(1, "Alice")], total: 1)
-        let server = StubServer { _ in .init(status: 200, body: body) }
+        let server = StubServer(contacts: { _ in .init(status: 200, body: body) })
         let model = makeModel(InMemoryCredentialStore(server.credentials))
 
         await model.refresh()
@@ -55,6 +55,32 @@ import Testing
         #expect(model.snapshot != nil)
         #expect(model.refreshError == nil)
         #expect(!model.isRefreshing)
+    }
+
+    @Test func refreshKeepsTheAccountsFieldSettings() async {
+        let me = Fixture.user(enabledFields: ["phones"], customFieldNames: ["Allergies"])
+        let body = Fixture.page([Fixture.contact(1, "Alice")], total: 1)
+        let server = StubServer(me: me, contacts: { _ in .init(status: 200, body: body) })
+        let model = makeModel(InMemoryCredentialStore(server.credentials))
+
+        await model.refresh()
+
+        #expect(model.snapshot?.fieldSettings == FieldSettings(enabled: [.phones], customFieldNames: ["Allergies"]))
+    }
+
+    @Test func failedUsersMeFailsTheWholeRefresh() async {
+        let body = Fixture.page([Fixture.contact(1, "Alice")], total: 1)
+        let server = StubServer { request in
+            request.url?.path().hasSuffix("/users/me") == true
+                ? .init(status: 500, body: Fixture.error("INTERNAL_ERROR", "boom"))
+                : .init(status: 200, body: body)
+        }
+        let model = makeModel(InMemoryCredentialStore(server.credentials))
+
+        await model.refresh()
+
+        #expect(model.snapshot == nil)
+        #expect(model.refreshError == .server(code: "INTERNAL_ERROR", message: "boom"))
     }
 
     @Test func tokenRejectedDuringRefreshSignsOutAndDeletesStoredToken() async {
@@ -72,11 +98,11 @@ import Testing
     @Test func failedRefreshKeepsPreviousSnapshot() async {
         let calls = Counter()
         let body = Fixture.page([Fixture.contact(1, "Alice")], total: 1)
-        let server = StubServer { _ in
+        let server = StubServer(contacts: { _ in
             calls.next() == 1
                 ? .init(status: 200, body: body)
                 : .init(status: 500, body: Fixture.error("INTERNAL_ERROR", "boom"))
-        }
+        })
         let model = makeModel(InMemoryCredentialStore(server.credentials))
 
         await model.refresh()
@@ -89,11 +115,11 @@ import Testing
 
     @Test func failedFirstLoadIsDistinctFromAnEmptyDirectory() async {
         let calls = Counter()
-        let server = StubServer { _ in
+        let server = StubServer(contacts: { _ in
             calls.next() == 1
                 ? .init(status: 429, body: Fixture.error("RATE_LIMIT_EXCEEDED"))
                 : .init(status: 200, body: Fixture.page([], total: 0))
-        }
+        })
         let model = makeModel(InMemoryCredentialStore(server.credentials))
 
         await model.refresh()
@@ -108,23 +134,23 @@ import Testing
 
     @Test func concurrentRefreshesShareOneRequestSet() async {
         let body = Fixture.page([Fixture.contact(1, "Alice")], total: 1)
-        let server = StubServer { _ in
+        let server = StubServer(contacts: { _ in
             Thread.sleep(forTimeInterval: 0.2)
             return .init(status: 200, body: body)
-        }
+        })
         let model = makeModel(InMemoryCredentialStore(server.credentials))
 
         async let first: Void = model.refresh()
         async let second: Void = model.refresh()
         _ = await (first, second)
 
-        #expect(server.requests.count == 1)
+        #expect(server.requests.count == 2, "one /users/me and one contacts page")
         #expect(model.directory.search("").count == 1)
     }
 
     @Test func signOutDeletesStoredCredentialsAndSnapshot() async {
         let body = Fixture.page([Fixture.contact(1, "Alice")], total: 1)
-        let server = StubServer { _ in .init(status: 200, body: body) }
+        let server = StubServer(contacts: { _ in .init(status: 200, body: body) })
         let store = InMemoryCredentialStore(server.credentials)
         let folder = Sample.temporaryFolder()
         let model = makeModel(store, folder: folder)
@@ -142,9 +168,10 @@ import Testing
     @Test func launchWhileOfflineShowsTheSavedContactsAndTheirAge() async throws {
         let offline = Mutex(false)
         let body = Fixture.page([Fixture.contact(1, "Alice")], total: 1)
-        let server = StubServer { _ in
+        let server = StubServer { request in
             if offline.withLock({ $0 }) { throw URLError(.notConnectedToInternet) }
-            return .init(status: 200, body: body)
+            let isMe = request.url?.path().hasSuffix("/users/me") == true
+            return .init(status: 200, body: isMe ? Fixture.me : body)
         }
         let store = InMemoryCredentialStore(server.credentials)
         let folder = Sample.temporaryFolder()
@@ -164,13 +191,13 @@ import Testing
 
     @Test func eachSuccessfulRefreshReplacesTheSavedContacts() async {
         let calls = Counter()
-        let server = StubServer { _ in
+        let server = StubServer(contacts: { _ in
             switch calls.next() {
             case 1: .init(status: 200, body: Fixture.page([Fixture.contact(1, "Alice")], total: 1))
             case 2: .init(status: 200, body: Fixture.page([Fixture.contact(2, "Bob")], total: 1))
             default: throw URLError(.notConnectedToInternet)
             }
-        }
+        })
         let store = InMemoryCredentialStore(server.credentials)
         let folder = Sample.temporaryFolder()
         let first = makeModel(store, folder: folder)
@@ -206,7 +233,7 @@ import Testing
         let message = await model.signIn(serverInput: newServer.host,
                                          tokenInput: sameServer ? "meerkat_ANOTHERTOKEN42" : StubServer.token)
         #expect(message == nil)
-        let late = Snapshot(directory: Directory(people: [Sample.person(1, "Alice")], rows: []), fetchedAt: .now)
+        let late = Sample.snapshot(Directory(people: [Sample.person(1, "Alice")], rows: []))
         try await SnapshotFile(folder: folder).save(late, key: SnapshotKey(oldServer.credentials))
         await model.refresh()
 
@@ -218,13 +245,13 @@ import Testing
     @Test(arguments: Damage.allCases)
     func unreadableSavedFileIsDiscardedAndTheNetworkCopyShows(_ damage: Damage) async throws {
         let calls = Counter()
-        let server = StubServer { _ in
+        let server = StubServer(contacts: { _ in
             guard calls.next() > 1 else { throw URLError(.notConnectedToInternet) }
             return .init(status: 200, body: Fixture.page([Fixture.contact(2, "Bob")], total: 1))
-        }
+        })
         let folder = Sample.temporaryFolder()
         let file = SnapshotFile(folder: folder)
-        try await file.save(Snapshot(directory: Sample.family, fetchedAt: .now), key: SnapshotKey(server.credentials))
+        try await file.save(Sample.snapshot(), key: SnapshotKey(server.credentials))
         try damage.apply(to: try Data(contentsOf: file.url)).write(to: file.url)
         let model = makeModel(InMemoryCredentialStore(server.credentials), folder: folder)
 
