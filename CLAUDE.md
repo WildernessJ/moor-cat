@@ -37,6 +37,9 @@ WildernessJ/moor-cat (private until release); MIT license (ADR-0001). Meant for 
   contacts take about an hour; while it runs, other requests to that server get 429. To reseed,
   recreate the account or the server's database.
 - **Worktrees:** `git worktree add .worktrees/<slug> -b feat/<slug>` (or `fix/`).
+- **Merge:** run `gh pr merge` as its own command. The repo allows `Bash(gh pr merge:*)`, but a
+  command that adds other steps (`--delete-branch`, `git worktree remove`, `git pull`) goes to the
+  auto-mode classifier, which can refuse it. Clean up in separate commands after the merge.
 
 ## Codebase rules
 - Never hand-edit or hand-merge `project.pbxproj`.
