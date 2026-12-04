@@ -6,10 +6,13 @@ struct ContactView: View {
 
     var body: some View {
         if let page = model.directory.page(for: id) {
+            let settings = model.snapshot?.fieldSettings ?? .default
+            let sections = detailSections(for: page.person, settings: settings)
             List {
                 Section {
-                    header(page.person)
+                    header(page.person, showsBirthday: settings.enabled.contains(.birthday))
                 }
+                ForEach(sections.filter { $0.group == .communication }, id: \.group, content: DetailSectionView.init)
                 Section("Relationships") {
                     if page.outgoing.isEmpty && page.incoming.isEmpty {
                         Text("None")
@@ -19,6 +22,7 @@ struct ContactView: View {
                         TieRow(tie: tie)
                     }
                 }
+                ForEach(sections.filter { $0.group != .communication }, id: \.group, content: DetailSectionView.init)
             }
             .navigationTitle(page.person.displayName)
             .navigationBarTitleDisplayMode(.inline)
@@ -31,13 +35,13 @@ struct ContactView: View {
         }
     }
 
-    private func header(_ person: Person) -> some View {
+    private func header(_ person: Person, showsBirthday: Bool) -> some View {
         HStack(spacing: 16) {
             Avatar(person: person, size: 64)
             VStack(alignment: .leading, spacing: 4) {
                 Text(person.displayName)
                     .font(.title2.bold())
-                if let birthday = person.birthday {
+                if showsBirthday, let birthday = person.birthday {
                     Label(birthday.formatted(), systemImage: "gift")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
@@ -50,6 +54,56 @@ struct ContactView: View {
             }
         }
         .padding(.vertical, 4)
+    }
+}
+
+private struct DetailSectionView: View {
+    let section: DetailSection
+
+    var body: some View {
+        Section(section.title) {
+            ForEach(Array(section.rows.enumerated()), id: \.offset) { _, row in
+                DetailRowView(row: row)
+            }
+        }
+    }
+}
+
+private struct DetailRowView: View {
+    let row: DetailRow
+
+    var body: some View {
+        Group {
+            if let url = row.action?.url {
+                Link(destination: url) { content }
+            } else {
+                content
+            }
+        }
+        .contextMenu {
+            Button("Copy", systemImage: "doc.on.doc") { UIPasteboard.general.string = row.value }
+        }
+        .accessibilityIdentifier(identifier)
+    }
+
+    private var content: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(row.label)
+                .font(.subheadline)
+                .foregroundStyle(Color.secondary)
+            Text(row.value)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private var identifier: String {
+        switch row.action {
+        case .call: "detail-call"
+        case .mail: "detail-mail"
+        case .map: "detail-map"
+        case .open: "detail-website"
+        case nil: "detail-text"
+        }
     }
 }
 
