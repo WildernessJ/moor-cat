@@ -29,6 +29,7 @@
 		B1CE331D57FA92F617303C89 /* SignInView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 55E1D0DCBF55CA46175273F9 /* SignInView.swift */; };
 		BB1043F27552838F19C04CC4 /* SnapshotFileTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 466B0B2A6149675BE7292379 /* SnapshotFileTests.swift */; };
 		BB6AD1D15270E87D28CA7F7A /* Fixtures.swift in Sources */ = {isa = PBXBuildFile; fileRef = 619AB3D31724982A89DFD154 /* Fixtures.swift */; };
+		C2126CEABB0F349633C8CF5B /* JobDate+Formatted.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEADB3DE6B0BAC8484749C51 /* JobDate+Formatted.swift */; };
 		C93E1FC106ED0E820DCD3E19 /* CredentialStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 28312D79ADA75F452546DBA1 /* CredentialStore.swift */; };
 		E472F52F4050392299496495 /* MoorCatApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2ACEBF3DB86D847299774DDC /* MoorCatApp.swift */; };
 		EA270CF317092467F5A3C341 /* EmploymentTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7BE12DCE16C34DB5A4BAE8D5 /* EmploymentTests.swift */; };
@@ -80,6 +81,7 @@
 		DF380F07D157970EB9DE9C12 /* MoorCat.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = MoorCat.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		F86DBF52037270E126CFD639 /* DetailSections.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DetailSections.swift; sourceTree = "<group>"; };
 		FC4C18AB9FAB0F404D42A99C /* Avatar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Avatar.swift; sourceTree = "<group>"; };
+		FEADB3DE6B0BAC8484749C51 /* JobDate+Formatted.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "JobDate+Formatted.swift"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
@@ -169,6 +171,7 @@
 				FC4C18AB9FAB0F404D42A99C /* Avatar.swift */,
 				59A4356496FCE19F61877F2A /* ContactListView.swift */,
 				2C60E86F06A361A710155E2C /* ContactView.swift */,
+				FEADB3DE6B0BAC8484749C51 /* JobDate+Formatted.swift */,
 				593F31250E7ABCBC1B394733 /* PartialDate+Formatted.swift */,
 				D3D39165FC74080F69C956A0 /* RootView.swift */,
 				55E1D0DCBF55CA46175273F9 /* SignInView.swift */,
@@ -331,6 +334,7 @@
 				306A1B86C131FC0CEAC6641C /* DetailSections.swift in Sources */,
 				10409BFEDDF0B09B8692F8A3 /* Directory.swift in Sources */,
 				01140B698FEC16453BF885A8 /* Employment.swift in Sources */,
+				C2126CEABB0F349633C8CF5B /* JobDate+Formatted.swift in Sources */,
 				5D58F1E60C9E33780D13E113 /* MeerkatClient.swift in Sources */,
 				E472F52F4050392299496495 /* MoorCatApp.swift in Sources */,
 				787BCE1CFB89C0B5071D0493 /* PartialDate+Formatted.swift in Sources */,

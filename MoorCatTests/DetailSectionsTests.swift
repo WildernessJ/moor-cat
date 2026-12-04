@@ -46,10 +46,69 @@ import Testing
     @Test func sectionsFollowMeerkatsGroupOrder() {
         let details = ContactDetails(phones: [LabeledValue(label: "", value: "555 0100")], prefix: "Dr.",
                                      organization: "Acme", gender: "female", howWeMet: "School",
-                                     customFields: ["Pet": "Cat"])
+                                     customFields: ["Pet": "Cat"],
+                                     employment: EmploymentHistory([job(1, organization: "Acme", start: "2021")]))
         let settings = FieldSettings(enabled: FieldSettings.default.enabled, customFieldNames: ["Pet"])
-        #expect(detailSections(for: person(details), settings: settings).map(\.group)
-            == [.communication, .name, .work, .personal, .about, .custom])
+        let sections = detailSections(for: person(details), settings: settings)
+        #expect(sections.map(\.group) == [.communication, .name, .work, .employment, .personal, .about, .custom])
+        #expect(sections.first { $0.group == .employment }?.title == "Employment History")
+    }
+
+    @Test func jobsShowInMeerkatsOrderWithTheCurrentJobAsCurrent() {
+        let history = EmploymentHistory([
+            job(1, organization: "Globex", start: "2012", end: "2015"),
+            job(2, organization: "Acme", start: "2021"),
+            job(3, organization: "Initech", start: "2016", end: "2019"),
+        ])
+        #expect(rows(detailSections(for: person(ContactDetails(employment: history)), settings: .default)) == [
+            Pair("2021 – Current", "Acme"), Pair("2016 – 2019", "Initech"), Pair("2012 – 2015", "Globex"),
+        ])
+    }
+
+    @Test func jobsShowWhateverTheFieldSettings() {
+        let details = ContactDetails(organization: "Acme",
+                                     employment: EmploymentHistory([job(1, organization: "Acme", start: "2021")]))
+        let none = FieldSettings(enabled: [], customFieldNames: [])
+        #expect(rows(detailSections(for: person(details), settings: none)) == [Pair("2021 – Current", "Acme")])
+    }
+
+    @Test func jobLinesFollowMeerkatsWebUI() {
+        let history = EmploymentHistory([
+            job(1, organization: "Acme", department: "Research", jobTitle: "Engineer", role: "Lead", start: "2021",
+                notes: "Badge 7\nRemote"),
+            job(2, organization: " ", department: "Sales", jobTitle: "", role: "Closer", start: "2019", end: "2020"),
+            job(3, department: " ", jobTitle: "Tutor", start: "2017", end: "2018"),
+            job(4, start: "2015", end: "2016"),
+        ])
+        #expect(rows(detailSections(for: person(ContactDetails(employment: history)), settings: .default)) == [
+            Pair("2021 – Current", "Acme\nEngineer · Research · Lead\nBadge 7\nRemote"),
+            Pair("2019 – 2020", "Sales\nCloser"),
+            Pair("2017 – 2018", "Tutor"),
+            Pair("2015 – 2016", "Job"),
+        ])
+    }
+
+    @Test func unknownOrUnreadableDatesShowUnknown() {
+        let history = EmploymentHistory([
+            job(1, organization: "Acme"),
+            job(2, organization: "Globex", start: "2015", end: "someday"),
+            job(3, organization: "Initech", start: "2015-02-30", end: "2014"),
+        ])
+        #expect(rows(detailSections(for: person(ContactDetails(employment: history)), settings: .default)).map(\.label)
+            == ["Unknown – Current", "Unknown – 2014", "2015 – Unknown"])
+    }
+
+    @Test func monthAndDayDatesNameTheMonth() throws {
+        let history = EmploymentHistory([job(1, organization: "Acme", start: "2015-03", end: "2019-11-15")])
+        let label = try #require(detailSections(for: person(ContactDetails(employment: history)), settings: .default)
+            .first?.rows.first?.label)
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.locale = .current
+        let months = calendar.monthSymbols
+        let parts = label.components(separatedBy: " – ")
+        try #require(parts.count == 2)
+        #expect(parts[0].contains(months[2]) && parts[0].contains("2015"))
+        #expect(parts[1].contains(months[10]) && parts[1].contains("15") && parts[1].contains("2019"))
     }
 
     @Test func fullNameShowsOnlyWhenItSaysMoreThanTheDisplayName() {
@@ -167,6 +226,14 @@ private func rows(_ sections: [DetailSection]) -> [Pair] {
 private func person(_ details: ContactDetails, nickname: String = "") -> Person {
     Person(id: ContactID(rawValue: 1), firstName: "Ada", lastName: "Lovelace", nickname: nickname, birthday: nil,
            isArchived: false, thumbnailJPEG: nil, details: details)
+}
+
+private func job(
+    _ id: UInt, organization: String = "", department: String = "", jobTitle: String = "", role: String = "",
+    start: String = "", end: String = "", notes: String = ""
+) -> Job {
+    Job(id: id, organization: organization, department: department, jobTitle: jobTitle, role: role,
+        start: JobDate(meerkat: start), end: JobEnd(meerkat: end), notes: notes)
 }
 
 private func link(phone: String? = nil, email: String? = nil, website: String? = nil) -> String? {
