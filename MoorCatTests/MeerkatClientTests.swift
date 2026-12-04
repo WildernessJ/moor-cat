@@ -97,6 +97,28 @@ import Testing
         #expect(bob.outgoing.isEmpty)
     }
 
+    @Test func directoryParsesPhotoFilename() async throws {
+        let contacts = [
+            Fixture.contact(1, "Alice", photo: "4f1c9a2e-0d1b-4c55-9e2a-7d3b1c0e5f6a_photo.jpg"),
+            Fixture.contact(2, "Bob", photo: ""),
+        ]
+        let body = Fixture.page(contacts, total: 2)
+        let server = StubServer { _ in .init(status: 200, body: body) }
+        let directory = try await server.client().directory()
+
+        #expect(directory.page(for: ContactID(rawValue: 1))?.person.photo?.serverName
+            == "4f1c9a2e-0d1b-4c55-9e2a-7d3b1c0e5f6a_photo.jpg")
+        let bob = try #require(directory.page(for: ContactID(rawValue: 2)))
+        #expect(bob.person.photo == nil)
+    }
+
+    @Test func directoryRequestsPhotoField() async throws {
+        let server = StubServer { _ in .init(status: 200, body: Fixture.page([], total: 0)) }
+        _ = try await server.client().directory()
+        let asked = (query(try #require(server.requests.first))["fields"] ?? "").split(separator: ",")
+        #expect(asked.contains("photo"))
+    }
+
     @Test func decodesEveryContactField() async throws {
         let contact = Fixture.contact(7, "Ada", last: "Lovelace", details: [
             "emails": [["type": "home", "value": "ada@example.org"]],

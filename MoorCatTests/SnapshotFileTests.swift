@@ -42,7 +42,8 @@ import Testing
 
     @Test func roundTripKeepsContactDetailsAndFieldSettings() throws {
         let ada = Person(id: ContactID(rawValue: 7), firstName: "Ada", lastName: "Lovelace", nickname: "",
-                         birthday: nil, isArchived: false, thumbnailJPEG: nil, details: Sample.fullDetails)
+                         birthday: nil, isArchived: false, thumbnailJPEG: nil, photo: nil,
+                         details: Sample.fullDetails)
         let settings = FieldSettings(enabled: [.phones, .role, .isDeceased],
                                      customFieldNames: ["Shirt size", "Allergies"])
         let key = SnapshotKey(Sample.credentials)
@@ -56,7 +57,20 @@ import Testing
         #expect(restored.directory.page(for: ada.id)?.person.details == Sample.fullDetails)
     }
 
-    @Test(arguments: [UInt8(1), 2])
+    @Test func photoRefRoundTripsThroughTheSealedFile() throws {
+        let people = [Sample.person(1, "Alice", photo: "a1b2_photo.jpg"), Sample.person(2, "Bob")]
+        let key = SnapshotKey(Sample.credentials)
+
+        let restored = try SnapshotFile.open(
+            try SnapshotFile.seal(Sample.snapshot(Directory(people: people, rows: [])), key: key), key: key
+        ).directory
+
+        #expect(restored.page(for: ContactID(rawValue: 1))?.person.photo == PhotoRef(meerkat: "a1b2_photo.jpg"))
+        let bob = try #require(restored.page(for: ContactID(rawValue: 2)))
+        #expect(bob.person.photo == nil)
+    }
+
+    @Test(arguments: [UInt8(1), 2, 3])
     func olderVersionFileLoadsAsNoCacheAndIsRemoved(_ version: UInt8) async throws {
         let key = Sample.credentials.derivedKey(info: "moorcat.snapshot.v1")
         let current = try SnapshotFile.seal(Sample.snapshot(), key: SnapshotKey(Sample.credentials))
@@ -121,7 +135,7 @@ enum Damage: CaseIterable, Sendable {
             return data
         case .otherFormatVersion:
             var data = valid
-            data.replaceSubrange(6..<8, with: [0x00, 0x04])
+            data.replaceSubrange(6..<8, with: [0x00, 0x05])
             return data
         case .otherAccount:
             return try SnapshotFile.seal(Sample.snapshot(), key: SnapshotKey(Sample.otherToken))
@@ -192,10 +206,12 @@ enum Sample {
 
     static func person(
         _ raw: UInt, _ first: String, nickname: String = "", birthday: String = "",
-        archived: Bool = false, thumbnail: Data? = nil, emails: [String] = [], phones: [String] = []
+        archived: Bool = false, thumbnail: Data? = nil, photo: String = "", emails: [String] = [],
+        phones: [String] = []
     ) -> Person {
         Person(id: ContactID(rawValue: raw), firstName: first, lastName: "Smith", nickname: nickname,
                birthday: PartialDate(meerkat: birthday), isArchived: archived, thumbnailJPEG: thumbnail,
+               photo: PhotoRef(meerkat: photo),
                details: ContactDetails(emails: emails.map { LabeledValue(label: "", value: $0) },
                                        phones: phones.map { LabeledValue(label: "", value: $0) }))
     }
