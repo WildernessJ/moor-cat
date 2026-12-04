@@ -1,6 +1,6 @@
 # Project State — Moor Cat
 
-_Last updated: 2026-12-03_
+_Last updated: 2026-12-04_
 
 ## Live now
 - First screen merged (PR #3): sign-in with server URL and API token (Keychain only), searchable
@@ -10,6 +10,13 @@ _Last updated: 2026-12-03_
   shown at launch, then refreshed. Design: ADR-0003.
 - Goals confirmed (`docs/GOALS.md`): public, open-source (MIT, ADR-0001), read-only first, offline
   cache.
+- First phone install on 2026-12-04 (Debug build, iPhone 17 Pro, iOS 27.2.1). Jason did the three
+  phone checks, and all three passed:
+  - With Passwords on as an AutoFill source, sign-in showed no "Save Password?" prompt. The #6
+    fix (PR #8) works on a phone.
+  - The phone reached the server over cellular through Jason's VPN to his home network.
+  - With no network, the saved contacts and the age banner showed after a failed refresh. They
+    also showed at launch after a force-quit in Airplane Mode (PR #9).
 
 ## Next up
 1. `[session]` #5 Make a typed token in a UI test fail the build.
@@ -19,12 +26,8 @@ _Last updated: 2026-12-03_
   duplicate cards). That bug is in CardDAV, not the REST API this app uses.
 
 ## Unverified
-- No build has run on a phone yet (Jason has a paid developer account; install from Xcode).
-  At the first install, low priority: sign in with AutoFill on and check that no "Save
-  Password?" prompt appears (#6, fixed in PR #8 and verified only on the simulator). Then check
-  that the phone reaches the server away from home. Then turn on Airplane Mode, open the app,
-  and check that the saved contacts and the age banner show (PR #9 tested this only through
-  `StubServer`).
+- Reaching the server away from home without the VPN is untested. If the server's name resolves
+  only inside the home network, the app needs the VPN.
 - Before App Store release: confirm the export-compliance answer for CryptoKit encryption of
   local data (PR #9).
 - The live UI test has no search step: the bottom search field took no focus in 2 of 6 runs (#4).
