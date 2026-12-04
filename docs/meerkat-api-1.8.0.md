@@ -592,3 +592,24 @@ A probe result is true for that server only. Other servers can differ.
    still accidental, so a future version can remove it. Note the keys are `CreatedAt` and
    `UpdatedAt`, not `created_at`.
 6. **OIDC cookie scrape.** Not testable on this server: OIDC is off.
+7. **Snapshot with details (issue #11).** Probed 2026-12-04. `GET /contacts?includes=relationships,notes,activities,reminders,employment_history&include_archived=true&limit=100`
+   against `includes=relationships` only, 2 pages each:
+   - Size: page 1 is 168,449 bytes of JSON against 160,830 (+5 %), 48,271 bytes on the wire
+     with gzip against 46,672. Page 2 is the same for both. Each page takes under 0.06 s.
+     Thumbnails are 67,139 bytes of the JSON (33 of 118 contacts have one).
+   - This server holds little detail: 8 notes (474 characters), 3 employment entries, no
+     activities, no reminders (`GET /activities` and `GET /reminders` are empty). The size result
+     does not hold for a server with many notes: a note can hold 5,000 characters.
+   - Empty detail lists are **absent** (`omitempty`) for `notes`, `activities`, `reminders` and
+     `employment_histories`; empty `relationships` is `[]`. No value is `null`.
+   - Activity participants: **not included.** The list preloads `Activities` only
+     (contact_controller.go:203-206, `Preload(association, …)` with no nested `Contacts`), so
+     each activity carries no `contacts`. Participants are the contacts whose `activities` hold
+     the same activity id. Read from the source; not probed, because this server has no activities.
+   - Field use on this server (contacts with a non-empty value): `phones` 70, `emails` 42,
+     `birthday` 42, `addresses` 13, `urls` 7, `organization` 3, `middle_name` 2, `gender` 1,
+     all others 0. The scalar `phone`, `email` and `address` have the same counts as the lists;
+     they are legacy copies.
+   - `GET /users/me` here: `enabled_contact_fields` is `null` and `hide_empty_contact_fields` is
+     `false`. The web UI reads `null` as every field in `CONTACT_FIELDS` except `role` and
+     `work_information` (frontend/src/contactFields.ts, `DEFAULT_ENABLED_CONTACT_FIELDS`).
