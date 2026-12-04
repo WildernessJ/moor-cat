@@ -56,34 +56,18 @@ import Testing
         #expect(restored.directory.page(for: ada.id)?.person.details == Sample.fullDetails)
     }
 
-    /// A file the previous release wrote, before contact details: the update starts without a cache.
-    @Test func versionOneFileLoadsAsNoCacheAndIsRemoved() async throws {
-        struct V1Person: Codable {
-            let id: UInt
-            let firstName, lastName, nickname: String
-            let birthday: String?
-            let isArchived: Bool
-            let thumbnailJPEG: Data?
-            let emails, phones: [String]
-        }
-        struct V1Snapshot: Codable {
-            let fetchedAt: Date
-            let people: [V1Person]
-            let rows: [String]
-        }
-        let v1 = V1Snapshot(fetchedAt: .now, people: [
-            V1Person(id: 1, firstName: "Alice", lastName: "Smith", nickname: "", birthday: "1990-04-17",
-                     isArchived: false, thumbnailJPEG: nil, emails: ["alice@example.org"], phones: []),
-        ], rows: [])
-        let encoder = PropertyListEncoder()
-        encoder.outputFormat = .binary
-        let header = Data("MCSNAP".utf8) + Data([0x00, 0x01])
-        let box = try AES.GCM.seal(try encoder.encode(v1),
-                                   using: Sample.credentials.derivedKey(info: "moorcat.snapshot.v1"),
-                                   authenticating: header)
+    @Test(arguments: [UInt8(1), 2])
+    func olderVersionFileLoadsAsNoCacheAndIsRemoved(_ version: UInt8) async throws {
+        let key = Sample.credentials.derivedKey(info: "moorcat.snapshot.v1")
+        let current = try SnapshotFile.seal(Sample.snapshot(), key: SnapshotKey(Sample.credentials))
+        let currentHeader = current.prefix(8)
+        let plaintext = try AES.GCM.open(try AES.GCM.SealedBox(combined: current.dropFirst(8)), using: key,
+                                         authenticating: currentHeader)
+        let oldHeader = Data("MCSNAP".utf8) + Data([0x00, version])
+        let box = try AES.GCM.seal(plaintext, using: key, authenticating: oldHeader)
         let file = SnapshotFile(folder: Sample.temporaryFolder())
         try FileManager.default.createDirectory(at: file.folder, withIntermediateDirectories: true)
-        try (header + (try #require(box.combined))).write(to: file.url)
+        try (oldHeader + (try #require(box.combined))).write(to: file.url)
 
         #expect(await file.load(key: SnapshotKey(Sample.credentials)) == nil)
         #expect(!FileManager.default.fileExists(atPath: file.url.path()))
@@ -137,7 +121,7 @@ enum Damage: CaseIterable, Sendable {
             return data
         case .otherFormatVersion:
             var data = valid
-            data.replaceSubrange(6..<8, with: [0x00, 0x03])
+            data.replaceSubrange(6..<8, with: [0x00, 0x04])
             return data
         case .otherAccount:
             return try SnapshotFile.seal(Sample.snapshot(), key: SnapshotKey(Sample.otherToken))
@@ -164,7 +148,15 @@ enum Sample {
         department: "Notes", jobTitle: "Mathematician", role: "Author", workInformation: "Note G",
         gender: "female", anniversary: PartialDate(meerkat: "--07-08"), isDeceased: true,
         deceasedDate: PartialDate(meerkat: "1852-11-27"), howWeMet: "Babbage's salon",
-        foodPreference: "Tea", contactInformation: "By post", customFields: ["Shirt size": "S"]
+        foodPreference: "Tea", contactInformation: "By post", customFields: ["Shirt size": "S"],
+        employment: EmploymentHistory([
+            Job(id: 41, organization: "Analytical Society", department: "Notes", jobTitle: "Mathematician",
+                role: "Author", start: .month(year: 1842, month: 10), end: .current, notes: "Note G"),
+            Job(id: 40, organization: "Babbage & Co", department: "", jobTitle: "", role: "", start: nil,
+                end: .ended(nil), notes: ""),
+            Job(id: 42, organization: "", department: "", jobTitle: "Tutor", role: "",
+                start: .day(year: 1833, month: 6, day: 5), end: .ended(.year(1835)), notes: ""),
+        ])
     )
 
     static func snapshot(_ directory: Directory = family, settings: FieldSettings = .default,

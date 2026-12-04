@@ -38,8 +38,8 @@ struct LiveCheck {
         }
 
         let ids = directory.contactIDs
-        print("contacts in snapshot: \(ids.count); checking 2 endpoints each, about \(ids.count * 13 / 10) s")
-        var outgoingRows = 0, incomingRows = 0, collapsedRows = 0, mismatches = 0
+        print("contacts in snapshot: \(ids.count); checking 3 endpoints each, about \(ids.count * 2) s")
+        var outgoingRows = 0, incomingRows = 0, collapsedRows = 0, jobs = 0, mismatches = 0
 
         for (index, id) in ids.enumerated() {
             let page = directory.page(for: id)!
@@ -47,6 +47,8 @@ struct LiveCheck {
                 .relationships ?? []
             let incoming = await fetch("contacts/\(id.rawValue)/incoming-relationships", as: IncomingReply.self)
                 .incoming_relationships ?? []
+            let endpointJobs = await fetch("contacts/\(id.rawValue)/employment-history", as: EmploymentReply.self)
+                .employment_history?.map(\.ID) ?? []
 
             let derivedOut = Set(page.outgoing.map(\.rowID)), endpointOut = Set(outgoing.map(\.ID))
             let derivedIn = Set(page.incoming.map(\.rowID)), endpointIn = Set(incoming.map(\.ID))
@@ -68,6 +70,10 @@ struct LiveCheck {
             if !derivedIn.isDisjoint(with: reciprocal) {
                 problems.append("reciprocal incoming not collapsed \(sorted(derivedIn.intersection(reciprocal)))")
             }
+            let derivedJobs = page.person.details.employment.jobs.map(\.id)
+            if derivedJobs != endpointJobs {
+                problems.append("job order derived \(derivedJobs), endpoint \(endpointJobs)")
+            }
             if !problems.isEmpty {
                 mismatches += 1
                 print("MISMATCH contact \(id.rawValue): " + problems.joined(separator: "; "))
@@ -75,6 +81,7 @@ struct LiveCheck {
             outgoingRows += endpointOut.count
             incomingRows += endpointIn.count
             collapsedRows += missing.intersection(reciprocal).count
+            jobs += endpointJobs.count
             if (index + 1) % 20 == 0 { print("checked \(index + 1)/\(ids.count)") }
         }
 
@@ -82,6 +89,7 @@ struct LiveCheck {
             contacts checked: \(ids.count)
             outgoing rows (endpoint): \(outgoingRows)
             incoming rows (endpoint): \(incomingRows), collapsed as reciprocal: \(collapsedRows)
+            jobs (endpoint): \(jobs)
             contacts with a mismatch: \(mismatches)
             """)
         if mismatches > 0 {
@@ -104,5 +112,8 @@ private struct EndpointRow: Decodable {
     let related_contact_id: UInt?
 }
 
+private struct EndpointJob: Decodable { let ID: UInt }
+
 private struct OutgoingReply: Decodable { let relationships: [EndpointRow]? }
 private struct IncomingReply: Decodable { let incoming_relationships: [EndpointRow]? }
+private struct EmploymentReply: Decodable { let employment_history: [EndpointJob]? }

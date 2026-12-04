@@ -32,6 +32,17 @@ enum Fixture {
         ]
     }
 
+    static func job(
+        _ id: Int, owner: Int, organization: String = "", department: String = "", jobTitle: String = "",
+        role: String = "", start: String = "", end: String = "", notes: String = ""
+    ) -> [String: Any] {
+        [
+            "ID": id, "CreatedAt": "2026-12-04T09:12:44.120931Z", "UpdatedAt": "2026-12-04T09:12:44.120931Z",
+            "DeletedAt": NSNull(), "contact_id": owner, "organization": organization, "department": department,
+            "job_title": jobTitle, "role": role, "start_date": start, "end_date": end, "notes": notes,
+        ]
+    }
+
     static func page(_ contacts: [[String: Any]]?, total: Int, page: Int = 1) -> Data {
         json(["contacts": contacts.map { $0 as Any } ?? NSNull(), "total": total, "page": page, "limit": 100])
     }

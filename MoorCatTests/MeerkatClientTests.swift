@@ -51,7 +51,7 @@ import Testing
         #expect(first["sort"] == "id")
         #expect(first["order"] == "asc")
         #expect(first["include_archived"] == "true")
-        #expect(first["includes"] == "relationships")
+        #expect(first["includes"] == "relationships,employment_history")
         #expect(server.requests.allSatisfy {
             $0.value(forHTTPHeaderField: "Authorization") == "Bearer \(StubServer.token)"
         })
@@ -110,6 +110,12 @@ import Testing
             "gender": "female", "anniversary": "--07-08", "is_deceased": true, "deceased_date": "1852-11-27",
             "how_we_met": "Babbage's salon", "food_preference": "Tea", "contact_information": "By post",
             "custom_fields": ["Shirt size": "S"],
+            "employment_histories": [
+                Fixture.job(40, owner: 7, organization: "Babbage & Co", end: "after the Engine"),
+                Fixture.job(41, owner: 7, organization: "Analytical Society", department: "Notes",
+                            jobTitle: "Mathematician", role: "Author", start: "1842-10", notes: "Note G"),
+                Fixture.job(42, owner: 7, jobTitle: "Tutor", start: "1833-06-05", end: "1835"),
+            ],
         ])
         let body = Fixture.page([contact], total: 1)
         let server = StubServer { _ in .init(status: 200, body: body) }
@@ -122,6 +128,30 @@ import Testing
             "department", "job_title", "role", "work_information", "gender", "anniversary", "is_deceased",
             "deceased_date", "how_we_met", "food_preference", "contact_information", "custom_fields",
         ]))
+    }
+
+    @Test func decodesJobsInMeerkatsOrder() async throws {
+        let contact = Fixture.contact(10, "Ada", details: [
+            "employment_histories": [
+                Fixture.job(31, owner: 10, organization: "Globex", jobTitle: "Analyst", start: "2012-03",
+                            end: "2015", notes: "Left for grad school"),
+                Fixture.job(32, owner: 10, organization: "Acme", department: "Research", jobTitle: "Engineer",
+                            role: "Lead", start: "2021"),
+                Fixture.job(33, owner: 10, organization: "Initech", start: "2016-01-04", end: "2019"),
+            ],
+        ])
+        let body = Fixture.page([contact], total: 1)
+        let server = StubServer { _ in .init(status: 200, body: body) }
+        let directory = try await server.client().directory()
+
+        let jobs = try #require(directory.page(for: ContactID(rawValue: 10))).person.details.employment.jobs
+        #expect(jobs.map(\.id) == [32, 33, 31])
+        #expect(jobs[0] == Job(id: 32, organization: "Acme", department: "Research", jobTitle: "Engineer",
+                               role: "Lead", start: .year(2021), end: .current, notes: ""))
+        #expect(jobs[1].start == .day(year: 2016, month: 1, day: 4))
+        #expect(jobs[2] == Job(id: 31, organization: "Globex", department: "", jobTitle: "Analyst", role: "",
+                               start: .month(year: 2012, month: 3), end: .ended(.year(2015)),
+                               notes: "Left for grad school"))
     }
 
     @Test func nullListsAndCustomFieldsDecodeAsEmpty() async throws {
