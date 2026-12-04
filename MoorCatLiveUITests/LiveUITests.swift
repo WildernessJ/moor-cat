@@ -52,6 +52,38 @@ final class LiveUITests: XCTestCase {
         XCTAssertNotEqual(app.navigationBars.firstMatch.identifier, title, "opened the related contact")
         attach("4 related contact")
 
+        // #12: phones, emails, addresses and websites open their apps; every row copies.
+        backToList(app)
+        let website = detail("detail-website", app)
+        let fields = openContactWithLinks(app, rows: rows, website: website)
+        XCTAssertTrue(fields, "a contact with a phone, an email, an address and a website")
+        if fields {
+            attach("5 contact fields")
+            app.collectionViews.firstMatch.swipeUp()
+            attach("6 contact fields, scrolled")
+            app.collectionViews.firstMatch.swipeDown()
+            scrollTo(website, app)
+            XCTAssertTrue(website.isHittable, "website row on screen")
+            website.press(forDuration: 1.2)
+            XCTAssertTrue(app.buttons["Copy"].waitForExistence(timeout: 3), "Copy in the row's context menu")
+            attach("7 copy menu")
+            app.buttons["Copy"].tap()
+            website.tap()
+            let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
+            XCTAssertTrue(safari.wait(for: .runningForeground, timeout: 15), "the website opened in Safari")
+            XCTAssertTrue(safari.webViews.firstMatch.waitForExistence(timeout: 15), "Safari shows the page")
+            attach("8 website in Safari")
+            app.activate()
+            let address = detail("detail-map", app)
+            scrollTo(address, app)
+            address.tap()
+            let maps = XCUIApplication(bundleIdentifier: "com.apple.Maps")
+            XCTAssertTrue(maps.wait(for: .runningForeground, timeout: 15), "the address opened in Maps")
+            XCTAssertTrue(maps.maps.firstMatch.waitForExistence(timeout: 15), "Maps shows a map")
+            attach("9 address in Maps")
+            app.activate()
+        }
+
         signOut(app)
         XCTAssertTrue(serverField.waitForExistence(timeout: 5), "signed out at the end")
 
@@ -61,7 +93,7 @@ final class LiveUITests: XCTestCase {
         XCTAssertTrue(signInError.waitForExistence(timeout: 30), "rejected token shows an error")
         let restored = (tokenField.value as? String) ?? ""
         XCTAssertFalse(restored.isEmpty || restored == tokenField.placeholderValue, "token restored after a failed sign-in")
-        attach("5 failed sign-in")
+        attach("10 failed sign-in")
     }
 
     /// Pastes text into a field. Never type a token: the result bundle logs the first characters
@@ -88,6 +120,50 @@ final class LiveUITests: XCTestCase {
             }
         }
         return false
+    }
+
+    @MainActor
+    private func detail(_ identifier: String, _ app: XCUIApplication) -> XCUIElement {
+        app.descendants(matching: .any).matching(identifier: identifier).firstMatch
+    }
+
+    /// Opens contacts from the top of the list, scrolling, until one has every kind of link. The
+    /// list is walked by row label, not position, so it works on any seeded server.
+    @MainActor
+    private func openContactWithLinks(_ app: XCUIApplication, rows: XCUIElementQuery, website: XCUIElement) -> Bool {
+        var tried = Set<String>()
+        for _ in 0..<8 {
+            let labels = rows.allElementsBoundByIndex.filter(\.isHittable).map(\.label)
+            for label in labels where tried.insert(label).inserted {
+                rows.matching(NSPredicate(format: "label == %@", label)).firstMatch.tap()
+                let call = detail("detail-call", app)
+                if call.waitForExistence(timeout: 3), detail("detail-mail", app).exists, detail("detail-map", app).exists {
+                    scrollTo(website, app)
+                    if website.exists {
+                        app.collectionViews.firstMatch.swipeDown()
+                        return true
+                    }
+                }
+                backToList(app)
+            }
+            app.collectionViews.firstMatch.swipeUp()
+        }
+        return false
+    }
+
+    /// Scrolls the page down until the element is on screen, up to three swipes.
+    @MainActor
+    private func scrollTo(_ element: XCUIElement, _ app: XCUIApplication) {
+        for _ in 0..<3 where !(element.exists && element.isHittable) {
+            app.collectionViews.firstMatch.swipeUp()
+        }
+    }
+
+    @MainActor
+    private func backToList(_ app: XCUIApplication) {
+        while !app.navigationBars["Contacts"].exists && app.navigationBars.buttons.firstMatch.exists {
+            app.navigationBars.buttons.element(boundBy: 0).tap()
+        }
     }
 
     @MainActor
