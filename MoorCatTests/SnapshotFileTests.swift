@@ -56,8 +56,6 @@ import Testing
         #expect(restored.directory.page(for: ada.id)?.person.details == Sample.fullDetails)
     }
 
-    /// A file an earlier release wrote: the update starts without a cache, even when the old
-    /// file's contents would still decode.
     @Test(arguments: [UInt8(1), 2])
     func olderVersionFileLoadsAsNoCacheAndIsRemoved(_ version: UInt8) async throws {
         let key = Sample.credentials.derivedKey(info: "moorcat.snapshot.v1")

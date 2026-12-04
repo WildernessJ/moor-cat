@@ -53,7 +53,6 @@ struct PartialDate: Hashable, Sendable {
     }
 }
 
-/// The value of a run of ASCII digits; nil if any byte isn't one.
 func asciiDecimal(_ bytes: ArraySlice<UInt8>) -> Int? {
     var n = 0
     for byte in bytes {
@@ -63,7 +62,6 @@ func asciiDecimal(_ bytes: ArraySlice<UInt8>) -> Int? {
     return n
 }
 
-/// Days in a Gregorian month. A nil year (a birthday without one) allows February 29.
 func daysIn(month: Int, year: Int?) -> Int {
     switch month {
     case 2:

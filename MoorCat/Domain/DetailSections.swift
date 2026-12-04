@@ -69,7 +69,6 @@ enum DetailAction: Hashable, Sendable {
 
 /// What the contact page shows below its header, in order. The only place that decides which
 /// fields show: a field shows when the account enables it and it holds more than whitespace.
-/// Jobs show whatever the account's field choices, as on Meerkat's web UI.
 func detailSections(for person: Person, settings: FieldSettings) -> [DetailSection] {
     let groups: [(DetailGroup, String)] = [
         (.communication, "Communication"), (.name, "Name"), (.work, "Work"),
@@ -136,8 +135,6 @@ private func fullNameRow(_ person: Person, settings: FieldSettings) -> [DetailRo
     return textRow("Full Name", fullName)
 }
 
-/// Lines as Meerkat's web UI builds them: the organization, or else the first of title,
-/// department and role; then the rest of those joined by " · "; then the notes.
 private func jobRow(_ job: Job) -> DetailRow {
     var details = [job.jobTitle, job.department, job.role].map(trimmed).filter { !$0.isEmpty }
     let organization = trimmed(job.organization)

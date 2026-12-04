@@ -28,7 +28,6 @@ enum JobDate: Hashable, Sendable {
         self = .day(year: year, month: month, day: day)
     }
 
-    /// The inverse of `init?(meerkat:)`.
     var meerkatString: String {
         switch self {
         case .year(let year): String(format: "%04d", year)
@@ -42,7 +41,6 @@ enum JobDate: Hashable, Sendable {
 /// the job, even one that isn't a date.
 enum JobEnd: Hashable, Sendable {
     case current
-    /// nil: the end date can't be read.
     case ended(JobDate?)
 
     init(meerkat raw: String) {
@@ -50,15 +48,12 @@ enum JobEnd: Hashable, Sendable {
     }
 }
 
-/// One employment entry. Text fields are Meerkat's as sent.
 struct Job: Identifiable, Hashable, Sendable {
-    /// Meerkat's entry `ID`.
     let id: UInt
     let organization: String
     let department: String
     let jobTitle: String
     let role: String
-    /// nil: unknown or unreadable.
     let start: JobDate?
     let end: JobEnd
     let notes: String
@@ -66,7 +61,6 @@ struct Job: Identifiable, Hashable, Sendable {
     var isCurrent: Bool { end == .current }
 }
 
-/// A contact's jobs, always in Meerkat's order: the only initializer sorts, and `jobs` is `let`.
 struct EmploymentHistory: Hashable, Sendable {
     let jobs: [Job]
 
@@ -79,10 +73,6 @@ struct EmploymentHistory: Hashable, Sendable {
     // Port of SortEmploymentHistory and sortKey from Meerkat's
     // backend/services/employment_history_service.go (v1.8.0).
     // MIT License, Copyright (c) 2024 Frederic Buchner.
-    //
-    // Meerkat breaks the last tie with a stable sort over the order the database returns, which
-    // is ID order in practice. Breaking it by ID instead makes the order depend only on the set
-    // of jobs, so sorting the snapshot's copy again on load changes nothing.
     private static func meerkatOrder(_ a: Job, _ b: Job) -> Bool {
         if a.isCurrent != b.isCurrent { return a.isCurrent }
         switch (sortKey(a), sortKey(b)) {
@@ -93,7 +83,6 @@ struct EmploymentHistory: Hashable, Sendable {
         }
     }
 
-    /// A current job sorts by the first day it started, an ended one by the last day it ended.
     private static func sortKey(_ job: Job) -> CalendarDay? {
         switch job.end {
         case .current: job.start?.firstDay
@@ -102,8 +91,6 @@ struct EmploymentHistory: Hashable, Sendable {
     }
 }
 
-/// A plain year, month and day: never a `Date`, so the phone's calendar and time zone can't
-/// move a sort key.
 private struct CalendarDay: Comparable {
     let year: Int
     let month: Int
@@ -113,7 +100,6 @@ private struct CalendarDay: Comparable {
 }
 
 private extension JobDate {
-    /// Meerkat's `PartialDateStart`.
     var firstDay: CalendarDay {
         switch self {
         case .year(let year): CalendarDay(year: year, month: 1, day: 1)
@@ -122,7 +108,6 @@ private extension JobDate {
         }
     }
 
-    /// Meerkat's `PartialDateEnd`.
     var lastDay: CalendarDay {
         switch self {
         case .year(let year): CalendarDay(year: year, month: 12, day: 31)

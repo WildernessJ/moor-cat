@@ -84,7 +84,6 @@ final class LiveUITests: XCTestCase {
             app.activate()
         }
 
-        // #13: jobs in Meerkat's order, a current one marked as current.
         backToList(app)
         let currentJob = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", " – Current")).firstMatch
         let jobs = openContact(app, rows: rows, showing: currentJob)

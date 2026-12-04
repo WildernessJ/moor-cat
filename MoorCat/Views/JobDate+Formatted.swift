@@ -1,7 +1,6 @@
 import Foundation
 
 extension JobDate {
-    /// "2019", "March 2019" or "March 15, 2019", in the phone's locale.
     func formatted() -> String {
         let components: DateComponents
         let style: Date.FormatStyle
@@ -25,7 +24,6 @@ extension JobDate {
 }
 
 extension Job {
-    /// "2019 – Current", "March 2015 – 2019", "Unknown – 2019".
     var dateRange: String {
         let end = switch end {
         case .current: "Current"

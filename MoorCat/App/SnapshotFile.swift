@@ -203,9 +203,12 @@ private struct StoredJob: Codable {
     let id: UInt
     let organization, department, jobTitle, role, notes: String
     let start: String?
-    let isCurrent: Bool
-    /// nil for a current job, and for an ended job whose end date couldn't be read.
-    let end: String?
+    let end: End
+
+    enum End: Codable {
+        case current
+        case ended(String?)
+    }
 
     init(_ job: Job) {
         id = job.id
@@ -215,19 +218,17 @@ private struct StoredJob: Codable {
         role = job.role
         notes = job.notes
         start = job.start?.meerkatString
-        switch job.end {
-        case .current:
-            isCurrent = true
-            end = nil
-        case .ended(let date):
-            isCurrent = false
-            end = date?.meerkatString
+        end = switch job.end {
+        case .current: .current
+        case .ended(let date): .ended(date?.meerkatString)
         }
     }
 
     func job() throws -> Job {
-        guard !(isCurrent && end != nil) else { throw SnapshotFormatError() }
-        let end: JobEnd = isCurrent ? .current : .ended(try parseJobDate(self.end))
+        let end: JobEnd = switch self.end {
+        case .current: .current
+        case .ended(let date): .ended(try parseJobDate(date))
+        }
         return Job(id: id, organization: organization, department: department, jobTitle: jobTitle, role: role,
                    start: try parseJobDate(start), end: end, notes: notes)
     }

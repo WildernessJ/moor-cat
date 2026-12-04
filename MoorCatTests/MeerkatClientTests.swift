@@ -130,7 +130,6 @@ import Testing
         ]))
     }
 
-    /// The list endpoint sends jobs unsorted (oldest ID first); the contact page needs Meerkat's order.
     @Test func decodesJobsInMeerkatsOrder() async throws {
         let contact = Fixture.contact(10, "Ada", details: [
             "employment_histories": [

@@ -50,7 +50,6 @@ import Testing
         #expect(history.jobs.map(\.id) == [5, 4, 2, 1, 3])
     }
 
-    /// A current job sorts by the first day of its start: "2019" is January 1.
     @Test func currentStartIsTheFirstDayOfThePeriod() {
         let history = EmploymentHistory([
             job(1, start: "2019", end: ""),
@@ -61,8 +60,6 @@ import Testing
         #expect(history.jobs.map(\.id) == [2, 1, 3, 4])
     }
 
-    /// An ended job sorts by the last day of its end: "2019" is December 31, so it ends after
-    /// "2019-06" and "2019-12-30", and ties with "2019-12-31".
     @Test func endedEndIsTheLastDayOfThePeriod() {
         let history = EmploymentHistory([
             job(1, start: "2015", end: "2019-06"),
@@ -123,7 +120,6 @@ import Testing
         }
     }
 
-    /// Dev server, contact 10: the list endpoint sent IDs 255, 256, 257 in that order.
     @Test func devServerContactWithOneCurrentJob() {
         let history = EmploymentHistory([
             job(255, start: "1989", end: "1991"),
@@ -133,8 +129,6 @@ import Testing
         #expect(history.jobs.map(\.id) == [257, 256, 255])
     }
 
-    /// Dev server, contact 13: an undated open entry backfilled from the contact's job fields
-    /// beside a dated open one.
     @Test func devServerContactWithAnUndatedOpenEntry() {
         let history = EmploymentHistory([
             job(2, start: "", end: ""),
