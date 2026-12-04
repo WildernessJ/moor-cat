@@ -3,7 +3,7 @@ PROJECT := MoorCat.xcodeproj
 SCHEME  := MoorCat
 SIM     ?= iPhone 17
 .DEFAULT_GOAL := help
-.PHONY: help build device test-build test live-check live-ui-test
+.PHONY: help build device test-build test live-check live-ui-test seed-dev
 
 help: ## List available targets
 	@grep -E '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*## "}{printf "  %-12s %s\n",$$1,$$2}'
@@ -29,6 +29,9 @@ test: ## Run the tests on a simulator (needs an iOS Simulator runtime)
 
 live-check: ## Compare derived relationships with a real server (MEERKAT_URL, MEERKAT_TOKEN)
 	scripts/live-check.sh
+
+seed-dev: ## Fill an empty account with made-up test data (MEERKAT_URL, MEERKAT_TOKEN, SEED_CONTACTS)
+	scripts/seed-dev.sh
 
 live-ui-test: ## Drive the app against a real server (MEERKAT_URL, MEERKAT_TOKEN)
 	@test -n "$$MEERKAT_URL" && test -n "$$MEERKAT_TOKEN" || \
