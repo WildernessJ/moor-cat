@@ -71,14 +71,18 @@ enum DetailAction: Hashable, Sendable {
 /// fields show: a field shows when the account enables it and it holds more than whitespace.
 func detailSections(for person: Person, settings: FieldSettings) -> [DetailSection] {
     let groups: [(DetailGroup, String)] = [
-        (.communication, "Communication"), (.name, "Name"), (.work, "Work"), (.personal, "Personal"),
-        (.about, "About"),
+        (.communication, "Communication"), (.name, "Name"), (.work, "Work"),
+        (.employment, "Employment History"), (.personal, "Personal"), (.about, "About"),
     ]
     var sections = groups.map { group, title in
         let fieldRows = ContactField.allCases
             .filter { $0.group == group && settings.enabled.contains($0) }
             .flatMap { rows(for: $0, of: person) }
-        let extra = group == .name ? fullNameRow(person, settings: settings) : []
+        let extra: [DetailRow] = switch group {
+        case .name: fullNameRow(person, settings: settings)
+        case .employment: person.details.employment.jobs.map(jobRow)
+        default: []
+        }
         return DetailSection(group: group, title: title, rows: extra + fieldRows)
     }
     let custom = settings.customFieldNames.flatMap { name in
@@ -129,6 +133,14 @@ private func fullNameRow(_ person: Person, settings: FieldSettings) -> [DetailRo
     let fullName = parts.map(trimmed).filter { !$0.isEmpty }.joined(separator: " ")
     guard fullName != person.displayName else { return [] }
     return textRow("Full Name", fullName)
+}
+
+private func jobRow(_ job: Job) -> DetailRow {
+    var details = [job.jobTitle, job.department, job.role].map(trimmed).filter { !$0.isEmpty }
+    let organization = trimmed(job.organization)
+    let title = organization.isEmpty ? (details.isEmpty ? "Job" : details.removeFirst()) : organization
+    let lines = [title, details.joined(separator: " · "), trimmed(job.notes)].filter { !$0.isEmpty }
+    return DetailRow(label: job.dateRange, value: lines.joined(separator: "\n"), action: nil)
 }
 
 private func textRow(_ label: String, _ value: String, action: DetailAction? = nil) -> [DetailRow] {

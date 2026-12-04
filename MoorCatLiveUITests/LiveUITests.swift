@@ -84,6 +84,15 @@ final class LiveUITests: XCTestCase {
             app.activate()
         }
 
+        backToList(app)
+        let currentJob = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", " – Current")).firstMatch
+        let jobs = openContact(app, rows: rows, showing: currentJob)
+        XCTAssertTrue(jobs, "a contact with a current job")
+        if jobs {
+            XCTAssertTrue(currentJob.isHittable, "current job row on screen")
+            attach("10 employment history")
+        }
+
         signOut(app)
         XCTAssertTrue(serverField.waitForExistence(timeout: 5), "signed out at the end")
 
@@ -93,7 +102,7 @@ final class LiveUITests: XCTestCase {
         XCTAssertTrue(signInError.waitForExistence(timeout: 30), "rejected token shows an error")
         let restored = (tokenField.value as? String) ?? ""
         XCTAssertFalse(restored.isEmpty || restored == tokenField.placeholderValue, "token restored after a failed sign-in")
-        attach("10 failed sign-in")
+        attach("11 failed sign-in")
     }
 
     /// Pastes text into a field. Never type a token: the result bundle logs the first characters
@@ -118,6 +127,20 @@ final class LiveUITests: XCTestCase {
             if !app.navigationBars["Contacts"].exists {
                 app.navigationBars.buttons.element(boundBy: 0).tap()
             }
+        }
+        return false
+    }
+
+    /// Opens contacts from the top of the list until one shows the element, scrolling each page
+    /// because a List builds only the rows on screen.
+    @MainActor
+    private func openContact(_ app: XCUIApplication, rows: XCUIElementQuery, showing element: XCUIElement) -> Bool {
+        for index in 0..<min(rows.count, 12) {
+            rows.element(boundBy: index).tap()
+            _ = app.navigationBars.firstMatch.waitForExistence(timeout: 2)
+            scrollTo(element, app)
+            if element.exists && element.isHittable { return true }
+            backToList(app)
         }
         return false
     }

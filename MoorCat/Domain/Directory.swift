@@ -15,14 +15,7 @@ struct PartialDate: Hashable, Sendable {
 
     init?(meerkat raw: String) {
         let s = Array(raw.trimmingCharacters(in: .whitespaces).utf8)
-        func number(_ range: Range<Int>) -> Int? {
-            var n = 0
-            for byte in s[range] {
-                guard (UInt8(ascii: "0")...UInt8(ascii: "9")).contains(byte) else { return nil }
-                n = n * 10 + Int(byte - UInt8(ascii: "0"))
-            }
-            return n
-        }
+        func number(_ range: Range<Int>) -> Int? { asciiDecimal(s[range]) }
         let dash = UInt8(ascii: "-")
         let year: Int?
         let rest: Int
@@ -37,7 +30,7 @@ struct PartialDate: Hashable, Sendable {
         }
         guard let month = number(rest..<rest + 2), let day = number(rest + 3..<rest + 5),
               (1...12).contains(month),
-              (1...Self.daysIn(month: month, year: year)).contains(day)
+              (1...daysIn(month: month, year: year)).contains(day)
         else { return nil }
         self.year = year
         self.month = month
@@ -58,16 +51,25 @@ struct PartialDate: Hashable, Sendable {
         let reached = (m, d) >= (month, day)
         return y - year - (reached ? 0 : 1)
     }
+}
 
-    private static func daysIn(month: Int, year: Int?) -> Int {
-        switch month {
-        case 2:
-            guard let year else { return 29 }
-            let leap = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0)
-            return leap ? 29 : 28
-        case 4, 6, 9, 11: return 30
-        default: return 31
-        }
+func asciiDecimal(_ bytes: ArraySlice<UInt8>) -> Int? {
+    var n = 0
+    for byte in bytes {
+        guard (UInt8(ascii: "0")...UInt8(ascii: "9")).contains(byte) else { return nil }
+        n = n * 10 + Int(byte - UInt8(ascii: "0"))
+    }
+    return n
+}
+
+func daysIn(month: Int, year: Int?) -> Int {
+    switch month {
+    case 2:
+        guard let year else { return 29 }
+        let leap = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0)
+        return leap ? 29 : 28
+    case 4, 6, 9, 11: return 30
+    default: return 31
     }
 }
 
