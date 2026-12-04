@@ -21,7 +21,6 @@ _Last updated: 2026-12-04_
 ## Next up
 Plan to 1.0, approved by Jason 2026-12-04: the snapshot holds contact details (#11), TestFlight
 starts after group 3, and password sign-in is in 1.0.
-0. Clean-up: `[session]` #5 typed-token check, `[session]` #10 `make device`.
 1. Data model: `[session]` #11 probe, then ADR-0004.
 2. Contact page: `[pstack]` #12 all fields, `[pstack]` #13 employment, `[pstack]` #14 pictures.
 3. History: `[pstack]` #15 notes, `[pstack]` #16 activities, `[pstack]` #17 reminders.

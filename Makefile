@@ -3,7 +3,7 @@ PROJECT := MoorCat.xcodeproj
 SCHEME  := MoorCat
 SIM     ?= iPhone 17
 .DEFAULT_GOAL := help
-.PHONY: help build test-build test live-check live-ui-test
+.PHONY: help build device test-build test live-check live-ui-test
 
 help: ## List available targets
 	@grep -E '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*## "}{printf "  %-12s %s\n",$$1,$$2}'
@@ -11,6 +11,9 @@ help: ## List available targets
 build: ## Build for a generic iOS device, unsigned
 	xcodebuild -project $(PROJECT) -scheme $(SCHEME) -destination 'generic/platform=iOS' \
 	  -configuration Debug build CODE_SIGNING_ALLOWED=NO
+
+device: ## Build and install on a reachable iPhone (DEVICE=<UDID or name> picks one)
+	scripts/device.sh
 
 test-build: ## Compile app, tests and the live UI check for the simulator without running them
 	scripts/check-typetext.sh
