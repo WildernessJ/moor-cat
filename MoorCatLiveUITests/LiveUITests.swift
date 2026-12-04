@@ -100,8 +100,14 @@ final class LiveUITests: XCTestCase {
         app.buttons["sign-out-button"].tap()
     }
 
+    /// The only place a test may type (`scripts/check-typetext.sh` fails the build otherwise).
+    /// It refuses secure fields, so a token is never typed into the result bundle (#5).
     @MainActor
     private func replaceText(in field: XCUIElement, with text: String) {
+        guard field.elementType != .secureTextField else {
+            XCTFail("Never type into a secure field: the result bundle logs typed text. Use paste.")
+            return
+        }
         // A plain tap can land the cursor mid-text, and the deletes below then leave a tail behind.
         field.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.5)).tap()
         let old = (field.value as? String) ?? ""

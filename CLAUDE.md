@@ -21,7 +21,9 @@ WildernessJ/moor-cat (private until release); MIT license (ADR-0001). Meant for 
 - **Test:** `make test` runs the suite on the iPhone 17 simulator (`SIM=` picks another), signed
   ad hoc: an unsigned simulator app gets no Keychain. Tests talk to `StubServer`, and the app
   shows nothing while it hosts them (convention, not enforced: an unstubbed client would go out).
-  `make test-build` compiles the tests and the live UI check without running them.
+  `make test-build` compiles the tests and the live UI check without running them. It first runs
+  `scripts/check-typetext.sh`, which fails when a UI test types outside `replaceText(in:with:)`;
+  that helper refuses secure fields, so tests paste tokens (#5).
 - **Live checks** (real server; `MEERKAT_URL` and `MEERKAT_TOKEN` in the environment, never as
   arguments): `make live-check` compares derived relationships with Meerkat's per-contact
   endpoints; `make live-ui-test` drives the app on the simulator and saves screenshots to

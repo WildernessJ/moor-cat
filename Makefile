@@ -13,6 +13,7 @@ build: ## Build for a generic iOS device, unsigned
 	  -configuration Debug build CODE_SIGNING_ALLOWED=NO
 
 test-build: ## Compile app, tests and the live UI check for the simulator without running them
+	scripts/check-typetext.sh
 	xcodebuild -project $(PROJECT) -scheme $(SCHEME) -destination 'generic/platform=iOS Simulator' \
 	  build-for-testing CODE_SIGNING_ALLOWED=NO
 	xcodebuild -project $(PROJECT) -scheme MoorCatLiveUI -destination 'generic/platform=iOS Simulator' \
@@ -29,6 +30,7 @@ live-check: ## Compare derived relationships with a real server (MEERKAT_URL, ME
 live-ui-test: ## Drive the app against a real server (MEERKAT_URL, MEERKAT_TOKEN)
 	@test -n "$$MEERKAT_URL" && test -n "$$MEERKAT_TOKEN" || \
 	  { echo "live-ui-test: set MEERKAT_URL and MEERKAT_TOKEN in the environment" >&2; exit 2; }
+	scripts/check-typetext.sh
 	TEST_RUNNER_MEERKAT_URL="$$MEERKAT_URL" TEST_RUNNER_MEERKAT_TOKEN="$$MEERKAT_TOKEN" \
 	  xcodebuild -project $(PROJECT) -scheme MoorCatLiveUI -destination 'platform=iOS Simulator,name=$(SIM)' \
 	  -resultBundlePath build/LiveUI-$$(date +%Y%m%d-%H%M%S).xcresult test CODE_SIGN_IDENTITY=-
