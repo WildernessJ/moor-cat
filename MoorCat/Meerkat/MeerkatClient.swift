@@ -156,13 +156,35 @@ struct MeerkatClient: Sendable {
         "is_deceased", "deceased_date", "how_we_met", "food_preference", "contact_information", "custom_fields",
     ].joined(separator: ",")
 
+    /// `GET /contacts/:id/profile_picture`: 404 is `.notFound`.
+    func profilePicture(of id: ContactID) async throws(MeerkatError) -> PhotoJPEG {
+        let (data, _) = try await send("contacts/\(id.rawValue)/profile_picture", query: [], accept: "image/jpeg")
+        guard let jpeg = PhotoJPEG(data) else { throw .unexpectedResponse(context: "profile_picture") }
+        return jpeg
+    }
+
     private func get<T: Decodable>(_ path: String, query: [URLQueryItem], as _: T.Type)
         async throws(MeerkatError) -> T {
+        let (data, status) = try await send(path, query: query, accept: "application/json")
+        do {
+            return try JSONDecoder().decode(T.self, from: data)
+        } catch DecodingError.dataCorrupted(let context) where context.codingPath.isEmpty {
+            throw .notMeerkat(httpStatus: status)
+        } catch let error as DecodingError {
+            throw .unexpectedResponse(context: Self.codingPath(of: error))
+        } catch {
+            throw .unexpectedResponse(context: "")
+        }
+    }
+
+    /// A 2xx body and its status; anything else as a `MeerkatError`.
+    private func send(_ path: String, query: [URLQueryItem], accept: String)
+        async throws(MeerkatError) -> (Data, status: Int) {
         var url = credentials.server.url.appending(path: "api/v1/\(path)")
         if !query.isEmpty { url.append(queryItems: query) }
         var request = URLRequest(url: url)
         request.setValue("Bearer \(credentials.token.secret)", forHTTPHeaderField: "Authorization")
-        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        request.setValue(accept, forHTTPHeaderField: "Accept")
 
         let data: Data
         let response: URLResponse
@@ -186,15 +208,7 @@ struct MeerkatClient: Sendable {
             default: throw .server(code: envelope.error.code, message: envelope.error.message)
             }
         }
-        do {
-            return try JSONDecoder().decode(T.self, from: data)
-        } catch DecodingError.dataCorrupted(let context) where context.codingPath.isEmpty {
-            throw .notMeerkat(httpStatus: status)
-        } catch let error as DecodingError {
-            throw .unexpectedResponse(context: Self.codingPath(of: error))
-        } catch {
-            throw .unexpectedResponse(context: "")
-        }
+        return (data, status)
     }
 
     private static func codingPath(of error: DecodingError) -> String {

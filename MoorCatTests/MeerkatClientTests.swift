@@ -176,6 +176,35 @@ import Testing
                                notes: "Left for grad school"))
     }
 
+    @Test func profilePictureReturnsJPEGBytes() async throws {
+        let server = StubServer { _ in .jpeg(Fixture.jpeg(7)) }
+        let photo = try await server.client().profilePicture(of: ContactID(rawValue: 7))
+
+        #expect(photo.data == Fixture.jpeg(7))
+        let request = try #require(server.requests.first)
+        #expect(request.url?.path() == "/api/v1/contacts/7/profile_picture")
+        #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer \(StubServer.token)")
+    }
+
+    @Test func profilePictureMissingIsNotFound() async {
+        let server = StubServer { _ in .init(status: 404, body: Fixture.error("NOT_FOUND", "Photo not found")) }
+        await #expect(throws: MeerkatError.notFound) {
+            try await server.client().profilePicture(of: ContactID(rawValue: 7))
+        }
+    }
+
+    @Test(arguments: [
+        Data("<html>Sign in</html>".utf8),
+        Data(),
+        Fixture.jpeg() + Data(count: PhotoJPEG.maxBytes),
+    ])
+    func profilePictureRejectsNonJPEGBody(_ body: Data) async {
+        let server = StubServer { _ in .jpeg(body) }
+        await #expect(throws: MeerkatError.unexpectedResponse(context: "profile_picture")) {
+            try await server.client().profilePicture(of: ContactID(rawValue: 7))
+        }
+    }
+
     @Test func nullListsAndCustomFieldsDecodeAsEmpty() async throws {
         let body = Fixture.page([Fixture.contact(1, "Alice")], total: 1)
         let server = StubServer { _ in .init(status: 200, body: body) }

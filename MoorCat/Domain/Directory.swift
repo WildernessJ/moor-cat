@@ -86,6 +86,19 @@ struct PhotoRef: Hashable, Sendable {
     }
 }
 
+/// Bytes that start like a JPEG and fit the size cap, so a proxy's error page or a runaway body
+/// is never saved or shown as a photo. Meerkat sends at most 400×400 pixels.
+struct PhotoJPEG: Hashable, Sendable {
+    static let maxBytes = 2 * 1024 * 1024
+
+    let data: Data
+
+    init?(_ data: Data) {
+        guard data.count <= Self.maxBytes, data.starts(with: [0xFF, 0xD8, 0xFF]) else { return nil }
+        self.data = data
+    }
+}
+
 struct Person: Identifiable, Hashable, Sendable {
     let id: ContactID
     let firstName: String
