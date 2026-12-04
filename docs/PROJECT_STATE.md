@@ -6,20 +6,19 @@ _Last updated: 2026-12-04_
 - Nothing is released; the GitHub repo is still private. Goals: `docs/GOALS.md` (public,
   open-source under MIT per ADR-0001, read-only first, offline cache).
 - The app signs in with a server URL and API token (Keychain only), searches contacts and shows
-  outgoing and incoming relationships (PR #3, ADR-0002). It saves the last download as an
-  encrypted file and shows it offline (PR #9, ADR-0003).
-- Installed on Jason's iPhone 17 Pro (iOS 27.2.1) with `make device`. Phone checks passed on
-  2026-12-04: no "Save Password?" prompt (#6), server reached over cellular through Jason's VPN,
-  saved contacts shown in Airplane Mode.
-- Dev Meerkat server (#32), seeded by `make seed-dev` (#33): 1,008 made-up contacts, 302
-  activities, 151 reminders, notes, jobs and pictures. Use it for live checks; its access is in
-  `CLAUDE.local.md`. `make live-check` on it: 0 mismatches.
-- ADR-0004 (accepted): the snapshot will hold each contact's details; edits never start from it.
+  outgoing and incoming relationships (ADR-0002). It saves the last download as an encrypted file
+  and shows it offline (ADR-0003). The contact page shows every contact field the account enables,
+  from the snapshot (#12, PR #35, ADR-0004); snapshot file format version 2.
+- Installed on Jason's iPhone 17 Pro with `make device` (build from PR #35). Jason checked it on
+  2026-12-04 with his real contacts: call, mail and Maps links work, empty fields are hidden.
+- Dev Meerkat server (#32), seeded by `make seed-dev` (#33): 1,008 made-up contacts. Use it for
+  live checks; its access is in `CLAUDE.local.md`.
 
 ## Next up
 Plan to 1.0, approved by Jason 2026-12-04: the snapshot holds contact details (ADR-0004),
 TestFlight starts after group 3, and password sign-in is in 1.0.
-2. Contact page: `[pstack]` #12 all fields, `[pstack]` #13 employment, `[pstack]` #14 pictures.
+2. Contact page: `[pstack]` #13 employment, `[pstack]` #14 pictures, `[session]` #36 Message and
+   FaceTime in the phone row menu.
 3. History: `[pstack]` #15 notes, `[pstack]` #16 activities, `[pstack]` #17 reminders.
 4. TestFlight: **Decide first** `[session]` #19 export compliance, then `[session]` #18 first build.
 5. Screens: `[pstack]` #20 birthdays, `[pstack]` #21 upcoming reminders, `[session]` #22 circle
@@ -34,12 +33,12 @@ TestFlight starts after group 3, and password sign-in is in 1.0.
   duplicate cards). That bug is in CardDAV, not the REST API this app uses.
 
 ## Unverified
+- ADR-0004 follows `enabled_contact_fields` and always hides empty fields. PR #35 does both;
+  Jason has not confirmed the two calls.
 - ADR-0004 derives activity participants by grouping activity ids across contacts. Read from
   Meerkat's source only; the first check against real activities is #16, on the dev server.
-- ADR-0004 shows fields per `enabled_contact_fields` and always hides empty ones. Jason has not
-  confirmed these two calls.
-- Reaching the server away from home without the VPN is untested. If the server's name resolves
-  only inside the home network, the app needs the VPN.
+- The refresh needs every Meerkat 1.8.0 contact key; an older server fails it. #25 covers this.
+- Reaching the server away from home without the VPN is untested.
 - `make device`: the Developer Mode message and the several-phones case are untested.
 - The live UI test has no search step: the bottom search field took no focus in 2 of 6 runs (#4).
 - The unit-test host hides the app UI by checking `XCTestConfigurationFilePath` (convention, not
