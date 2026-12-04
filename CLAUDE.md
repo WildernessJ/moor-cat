@@ -31,6 +31,10 @@ WildernessJ/moor-cat (private until release); MIT license (ADR-0001). Meant for 
   arguments): `make live-check` compares derived relationships with Meerkat's per-contact
   endpoints; `make live-ui-test` drives the app on the simulator and saves screenshots to
   `build/LiveUI-*.xcresult`.
+- **Test data:** `make seed-dev` fills an empty Meerkat account with made-up contacts, links,
+  notes, activities, reminders, jobs and pictures (`SEED_CONTACTS`, default 1000). It refuses an
+  account that holds data. The same seed gives the same data. At Meerkat's rate limit, 1,000
+  contacts take about an hour. To reseed, recreate the account or the server's database.
 - **Worktrees:** `git worktree add .worktrees/<slug> -b feat/<slug>` (or `fix/`).
 
 ## Codebase rules
