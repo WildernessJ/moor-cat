@@ -150,7 +150,7 @@ struct MeerkatClient: Sendable {
 
     private static let pageSize = 100
     private static let contactFields = [
-        "ID", "firstname", "lastname", "nickname", "birthday", "archived", "photo_thumbnail",
+        "ID", "firstname", "lastname", "nickname", "birthday", "archived", "photo", "photo_thumbnail",
         "emails", "phones", "addresses", "urls", "impps", "prefix", "middle_name", "suffix",
         "organization", "department", "job_title", "role", "work_information", "gender", "anniversary",
         "is_deceased", "deceased_date", "how_we_met", "food_preference", "contact_information", "custom_fields",
@@ -220,6 +220,7 @@ private struct WireContact: Decodable {
     let nickname: String
     let birthday: String
     let archived: Bool
+    let photo: String?
     let photo_thumbnail: String?
     let emails: [WireValue]?
     let phones: [WireValue]?
@@ -306,6 +307,7 @@ private extension Person {
             thumbnailJPEG: wire.photo_thumbnail.flatMap { dataURL in
                 dataURL.split(separator: ",", maxSplits: 1).last.flatMap { Data(base64Encoded: String($0)) }
             },
+            photo: wire.photo.flatMap(PhotoRef.init(meerkat:)),
             details: ContactDetails(
                 emails: (wire.emails ?? []).map(LabeledValue.init(wire:)),
                 phones: (wire.phones ?? []).map(LabeledValue.init(wire:)),

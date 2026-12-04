@@ -73,6 +73,19 @@ func daysIn(month: Int, year: Int?) -> Int {
     }
 }
 
+/// The server's name for a contact's current full photo, such as `<uuid>_photo.jpg`. Meerkat
+/// makes a new one on every upload, so equal refs mean the same picture. Never used as a path.
+struct PhotoRef: Hashable, Sendable {
+    let serverName: String
+
+    /// Nil for "", Meerkat's value for no photo.
+    init?(meerkat raw: String) {
+        let name = raw.trimmingCharacters(in: .whitespaces)
+        guard !name.isEmpty else { return nil }
+        serverName = name
+    }
+}
+
 struct Person: Identifiable, Hashable, Sendable {
     let id: ContactID
     let firstName: String
@@ -81,6 +94,7 @@ struct Person: Identifiable, Hashable, Sendable {
     let birthday: PartialDate?
     let isArchived: Bool
     let thumbnailJPEG: Data?
+    let photo: PhotoRef?
     let details: ContactDetails
 
     var displayName: String {

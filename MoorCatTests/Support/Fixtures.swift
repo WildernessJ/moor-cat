@@ -3,13 +3,13 @@ import Foundation
 enum Fixture {
     static func contact(
         _ id: Int, _ first: String, last: String = "Smith", birthday: String = "",
-        archived: Bool = false, thumbnail: String = "", relationships: [[String: Any]]? = [],
-        details: [String: Any] = [:]
+        archived: Bool = false, thumbnail: String = "", photo: String = "",
+        relationships: [[String: Any]]? = [], details: [String: Any] = [:]
     ) -> [String: Any] {
         let base: [String: Any] = [
             "ID": id, "CreatedAt": "0001-01-01T00:00:00Z", "UpdatedAt": "0001-01-01T00:00:00Z",
             "DeletedAt": NSNull(), "firstname": first, "lastname": last, "nickname": "",
-            "gender": "", "email": "", "phone": "", "birthday": birthday, "photo": "",
+            "gender": "", "email": "", "phone": "", "birthday": birthday, "photo": photo,
             "address": "", "archived": archived, "photo_thumbnail": thumbnail,
             "emails": NSNull(), "phones": NSNull(), "circles": NSNull(),
             "relationships": relationships.map { $0 as Any } ?? NSNull(),
