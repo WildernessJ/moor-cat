@@ -73,6 +73,32 @@ func daysIn(month: Int, year: Int?) -> Int {
     }
 }
 
+/// The server's name for a contact's current full photo, such as `<uuid>_photo.jpg`. Meerkat
+/// makes a new one on every upload, so equal refs mean the same picture. Never used as a path.
+struct PhotoRef: Hashable, Sendable {
+    let serverName: String
+
+    /// Nil for "", Meerkat's value for no photo.
+    init?(meerkat raw: String) {
+        let name = raw.trimmingCharacters(in: .whitespaces)
+        guard !name.isEmpty else { return nil }
+        serverName = name
+    }
+}
+
+/// Bytes that start like a JPEG and fit the size cap, so a proxy's error page or a runaway body
+/// is never saved or shown as a photo. Meerkat sends at most 400×400 pixels.
+struct PhotoJPEG: Hashable, Sendable {
+    static let maxBytes = 2 * 1024 * 1024
+
+    let data: Data
+
+    init?(_ data: Data) {
+        guard data.count <= Self.maxBytes, data.starts(with: [0xFF, 0xD8, 0xFF]) else { return nil }
+        self.data = data
+    }
+}
+
 struct Person: Identifiable, Hashable, Sendable {
     let id: ContactID
     let firstName: String
@@ -81,6 +107,7 @@ struct Person: Identifiable, Hashable, Sendable {
     let birthday: PartialDate?
     let isArchived: Bool
     let thumbnailJPEG: Data?
+    let photo: PhotoRef?
     let details: ContactDetails
 
     var displayName: String {

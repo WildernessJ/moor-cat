@@ -20,8 +20,7 @@ final class AppModel {
     private let store: any CredentialStore
     private let file: SnapshotFile
     private let stubProtocols: [AnyClass]
-    /// Client and key together, so a refresh task reads and writes only its own account's file.
-    private var account: (client: MeerkatClient, key: SnapshotKey)?
+    private var account: Account?
     private var inFlight: Task<Void, Never>?
     private static let log = Logger(subsystem: "org.holdy.moorcat", category: "snapshot")
 
@@ -32,7 +31,8 @@ final class AppModel {
         file = SnapshotFile(folder: snapshotFolder)
         self.stubProtocols = stubProtocols
         if let credentials = try? store.load() {
-            account = (MeerkatClient(credentials: credentials, stubProtocols: stubProtocols), SnapshotKey(credentials))
+            let client = MeerkatClient(credentials: credentials, stubProtocols: stubProtocols)
+            account = Account(credentials, client: client, snapshotFolder: snapshotFolder)
             phase = .signedIn(server: credentials.server)
         } else {
             phase = .signedOut(server: nil, notice: nil)
@@ -59,7 +59,7 @@ final class AppModel {
             return "Moor Cat couldn't save the token in the Keychain."
         }
         resetSession()
-        account = (candidate, SnapshotKey(credentials))
+        account = Account(credentials, client: candidate, snapshotFolder: file.folder)
         phase = .signedIn(server: server)
         return nil
     }
@@ -71,32 +71,38 @@ final class AppModel {
     func refresh() async {
         if let inFlight { return await inFlight.value }
         guard let account else { return }
-        let task = Task { await sync(account.client, key: account.key) }
+        let task = Task { await sync(account) }
         inFlight = task
         await task.value
         if inFlight == task { inFlight = nil }
     }
 
+    /// The current account's full photo of the person; nil when signed out or when there is none.
+    func fullPhoto(for person: Person) async -> PhotoJPEG? {
+        await account?.photos.photo(for: person)
+    }
+
     /// Reads the saved copy before the network, in the same task, so the copy can never replace
     /// fresher contacts and a sign-out's cancel stops both steps.
-    private func sync(_ client: MeerkatClient, key: SnapshotKey) async {
-        if snapshot == nil, let saved = await file.load(key: key) {
+    private func sync(_ account: Account) async {
+        if snapshot == nil, let saved = await file.load(key: account.key) {
             guard !Task.isCancelled else { return }
             snapshot = saved
         }
         do throws(MeerkatError) {
-            let fieldSettings = try await client.fieldSettings()
-            let directory = try await client.directory()
+            let fieldSettings = try await account.client.fieldSettings()
+            let directory = try await account.client.directory()
             guard !Task.isCancelled else { return }
             let fresh = Snapshot(directory: directory, fieldSettings: fieldSettings, fetchedAt: .now)
             snapshot = fresh
             refreshError = nil
             do {
-                try await file.save(fresh, key: key)
+                try await file.save(fresh, key: account.key)
             } catch {
                 let error = error as NSError
                 Self.log.error("Snapshot not saved: \(error.domain, privacy: .public) \(error.code, privacy: .public)")
             }
+            await account.photos.retain(directory)
         } catch .tokenRejected {
             guard !Task.isCancelled else { return }
             forgetCredentials(notice: Self.message(for: .tokenRejected))
@@ -122,6 +128,7 @@ final class AppModel {
     }
 
     private func resetSession() {
+        account?.photos.close()
         inFlight?.cancel()
         inFlight = nil
         account = nil
@@ -130,6 +137,7 @@ final class AppModel {
         // Tidiness only: a file this misses, or a save that lands after it, is sealed with a key
         // the next account can't derive.
         file.remove()
+        PhotoStore.erase(in: file.folder)
     }
 
     static func message(for error: MeerkatError) -> String {
@@ -153,5 +161,19 @@ final class AppModel {
         case .unexpectedResponse(let context):
             "The server's reply couldn't be read (\(context)). Moor Cat supports Meerkat 1.8."
         }
+    }
+}
+
+/// Everything one account owns, built in one place, so a refresh or a photo request reads and
+/// writes only its own account's files.
+private struct Account: Sendable {
+    let client: MeerkatClient
+    let key: SnapshotKey
+    let photos: PhotoStore
+
+    init(_ credentials: Credentials, client: MeerkatClient, snapshotFolder: URL) {
+        self.client = client
+        key = SnapshotKey(credentials)
+        photos = PhotoStore(snapshotFolder: snapshotFolder, credentials: credentials, client: client)
     }
 }

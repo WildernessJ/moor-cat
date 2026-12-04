@@ -53,7 +53,7 @@ struct SnapshotFile: Sendable {
     // The header is the authenticated data, so an edited header fails like any other damage.
     // Bump the version when a Stored type changes shape (convention, not enforced: a new optional
     // field would read old files without complaint).
-    private static let formatVersion: UInt16 = 3
+    private static let formatVersion: UInt16 = 4
     private static let header = Data("MCSNAP".utf8) + withUnsafeBytes(of: formatVersion.bigEndian) { Data($0) }
 
     static func seal(_ snapshot: Snapshot, key: SnapshotKey) throws -> Data {
@@ -111,6 +111,7 @@ private struct StoredPerson: Codable {
     let birthday: String?
     let isArchived: Bool
     let thumbnailJPEG: Data?
+    let photo: String?
     let details: StoredDetails
 
     init(_ person: Person) {
@@ -121,13 +122,18 @@ private struct StoredPerson: Codable {
         birthday = person.birthday?.meerkatString
         isArchived = person.isArchived
         thumbnailJPEG = person.thumbnailJPEG
+        photo = person.photo?.serverName
         details = StoredDetails(person.details)
     }
 
     func person() throws -> Person {
-        Person(id: ContactID(rawValue: id), firstName: firstName, lastName: lastName, nickname: nickname,
-               birthday: try parse(birthday), isArchived: isArchived, thumbnailJPEG: thumbnailJPEG,
-               details: try details.details())
+        let photo = try photo.map { stored in
+            guard let ref = PhotoRef(meerkat: stored) else { throw SnapshotFormatError() }
+            return ref
+        }
+        return Person(id: ContactID(rawValue: id), firstName: firstName, lastName: lastName, nickname: nickname,
+                      birthday: try parse(birthday), isArchived: isArchived, thumbnailJPEG: thumbnailJPEG,
+                      photo: photo, details: try details.details())
     }
 }
 

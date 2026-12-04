@@ -97,6 +97,28 @@ import Testing
         #expect(bob.outgoing.isEmpty)
     }
 
+    @Test func directoryParsesPhotoFilename() async throws {
+        let contacts = [
+            Fixture.contact(1, "Alice", photo: "4f1c9a2e-0d1b-4c55-9e2a-7d3b1c0e5f6a_photo.jpg"),
+            Fixture.contact(2, "Bob", photo: ""),
+        ]
+        let body = Fixture.page(contacts, total: 2)
+        let server = StubServer { _ in .init(status: 200, body: body) }
+        let directory = try await server.client().directory()
+
+        #expect(directory.page(for: ContactID(rawValue: 1))?.person.photo?.serverName
+            == "4f1c9a2e-0d1b-4c55-9e2a-7d3b1c0e5f6a_photo.jpg")
+        let bob = try #require(directory.page(for: ContactID(rawValue: 2)))
+        #expect(bob.person.photo == nil)
+    }
+
+    @Test func directoryRequestsPhotoField() async throws {
+        let server = StubServer { _ in .init(status: 200, body: Fixture.page([], total: 0)) }
+        _ = try await server.client().directory()
+        let asked = (query(try #require(server.requests.first))["fields"] ?? "").split(separator: ",")
+        #expect(asked.contains("photo"))
+    }
+
     @Test func decodesEveryContactField() async throws {
         let contact = Fixture.contact(7, "Ada", last: "Lovelace", details: [
             "emails": [["type": "home", "value": "ada@example.org"]],
@@ -152,6 +174,35 @@ import Testing
         #expect(jobs[2] == Job(id: 31, organization: "Globex", department: "", jobTitle: "Analyst", role: "",
                                start: .month(year: 2012, month: 3), end: .ended(.year(2015)),
                                notes: "Left for grad school"))
+    }
+
+    @Test func profilePictureReturnsJPEGBytes() async throws {
+        let server = StubServer { _ in .jpeg(Fixture.jpeg(7)) }
+        let photo = try await server.client().profilePicture(of: ContactID(rawValue: 7))
+
+        #expect(photo.data == Fixture.jpeg(7))
+        let request = try #require(server.requests.first)
+        #expect(request.url?.path() == "/api/v1/contacts/7/profile_picture")
+        #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer \(StubServer.token)")
+    }
+
+    @Test func profilePictureMissingIsNotFound() async {
+        let server = StubServer { _ in .init(status: 404, body: Fixture.error("NOT_FOUND", "Photo not found")) }
+        await #expect(throws: MeerkatError.notFound) {
+            try await server.client().profilePicture(of: ContactID(rawValue: 7))
+        }
+    }
+
+    @Test(arguments: [
+        Data("<html>Sign in</html>".utf8),
+        Data(),
+        Fixture.jpeg() + Data(count: PhotoJPEG.maxBytes),
+    ])
+    func profilePictureRejectsNonJPEGBody(_ body: Data) async {
+        let server = StubServer { _ in .jpeg(body) }
+        await #expect(throws: MeerkatError.unexpectedResponse(context: "profile_picture")) {
+            try await server.client().profilePicture(of: ContactID(rawValue: 7))
+        }
     }
 
     @Test func nullListsAndCustomFieldsDecodeAsEmpty() async throws {

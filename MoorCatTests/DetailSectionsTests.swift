@@ -131,7 +131,7 @@ import Testing
     @Test func birthdayHasNoRow() {
         let ada = Person(id: ContactID(rawValue: 1), firstName: "Ada", lastName: "Lovelace", nickname: "",
                          birthday: PartialDate(meerkat: "1815-12-10"), isArchived: false, thumbnailJPEG: nil,
-                         details: ContactDetails())
+                         photo: nil, details: ContactDetails())
         #expect(detailSections(for: ada, settings: .default).isEmpty)
     }
 
@@ -225,7 +225,7 @@ private func rows(_ sections: [DetailSection]) -> [Pair] {
 
 private func person(_ details: ContactDetails, nickname: String = "") -> Person {
     Person(id: ContactID(rawValue: 1), firstName: "Ada", lastName: "Lovelace", nickname: nickname, birthday: nil,
-           isArchived: false, thumbnailJPEG: nil, details: details)
+           isArchived: false, thumbnailJPEG: nil, photo: nil, details: details)
 }
 
 private func job(

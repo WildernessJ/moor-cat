@@ -3,13 +3,13 @@ import Foundation
 enum Fixture {
     static func contact(
         _ id: Int, _ first: String, last: String = "Smith", birthday: String = "",
-        archived: Bool = false, thumbnail: String = "", relationships: [[String: Any]]? = [],
-        details: [String: Any] = [:]
+        archived: Bool = false, thumbnail: String = "", photo: String = "",
+        relationships: [[String: Any]]? = [], details: [String: Any] = [:]
     ) -> [String: Any] {
         let base: [String: Any] = [
             "ID": id, "CreatedAt": "0001-01-01T00:00:00Z", "UpdatedAt": "0001-01-01T00:00:00Z",
             "DeletedAt": NSNull(), "firstname": first, "lastname": last, "nickname": "",
-            "gender": "", "email": "", "phone": "", "birthday": birthday, "photo": "",
+            "gender": "", "email": "", "phone": "", "birthday": birthday, "photo": photo,
             "address": "", "archived": archived, "photo_thumbnail": thumbnail,
             "emails": NSNull(), "phones": NSNull(), "circles": NSNull(),
             "relationships": relationships.map { $0 as Any } ?? NSNull(),
@@ -56,6 +56,11 @@ enum Fixture {
             "enabled_contact_fields": enabledFields.map { $0 as Any } ?? NSNull(),
             "hide_empty_contact_fields": false,
         ])
+    }
+
+    /// Starts like a JPEG; `tag` tells photos apart.
+    static func jpeg(_ tag: UInt8 = 0) -> Data {
+        Data([0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10, tag, 0xFF, 0xD9])
     }
 
     static func error(_ code: String, _ message: String = "message") -> Data {
