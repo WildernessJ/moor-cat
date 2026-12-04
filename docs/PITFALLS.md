@@ -17,9 +17,4 @@ The first install to a phone failed three times before it worked. Fix each cause
   xcrun devicectl device install app --device <UDID> \
     build/device/Build/Products/Debug-iphoneos/MoorCat.app
   ```
-Candidate for a `make device` target.
-
-## A "Save Password?" check passes only if Passwords is an AutoFill source (2026-12-04)
-iOS offers to save to Passwords only when Passwords is on in Settings › General › AutoFill &
-Passwords. With only a third-party manager on, no prompt appears whether the #6 fix works or not.
-Turn Passwords on for the check.
+#10 replaces this entry with a `make device` target.

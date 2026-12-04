@@ -19,7 +19,19 @@ _Last updated: 2026-12-04_
     also showed at launch after a force-quit in Airplane Mode (PR #9).
 
 ## Next up
-1. `[session]` #5 Make a typed token in a UI test fail the build.
+Plan to 1.0, approved by Jason 2026-12-04: the snapshot holds contact details (#11), TestFlight
+starts after group 3, and password sign-in is in 1.0.
+0. Clean-up: `[session]` #5 typed-token check, `[session]` #10 `make device`.
+1. Data model: `[session]` #11 probe, then ADR-0004.
+2. Contact page: `[pstack]` #12 all fields, `[pstack]` #13 employment, `[pstack]` #14 pictures.
+3. History: `[pstack]` #15 notes, `[pstack]` #16 activities, `[pstack]` #17 reminders.
+4. TestFlight: **Decide first** `[session]` #19 export compliance, then `[session]` #18 first build.
+5. Screens: `[pstack]` #20 birthdays, `[pstack]` #21 upcoming reminders, `[session]` #22 circle
+   filter, `[pstack]` #23 journal.
+6. Sign-in and errors: **Decide first** `[pstack]` #24 password sign-in, `[session]` #25 feature
+   detection, `[session]` #26 rate limit and unreachable messages.
+7. Release: `[session]` #27 privacy manifest, **Decide first** `[session]` #28 icon and listing,
+   **Decide first** `[session]` #29 public repo and submission.
 
 ## Holds
 - Jason's own Meerkat use is still on trial; it waits on meerkat-crm#345 (Mac CardDAV edits
@@ -28,13 +40,9 @@ _Last updated: 2026-12-04_
 ## Unverified
 - Reaching the server away from home without the VPN is untested. If the server's name resolves
   only inside the home network, the app needs the VPN.
-- Before App Store release: confirm the export-compliance answer for CryptoKit encryption of
-  local data (PR #9).
 - The live UI test has no search step: the bottom search field took no focus in 2 of 6 runs (#4).
 - The unit-test host hides the app UI by checking `XCTestConfigurationFilePath` (convention, not
   enforced). A test-only credential store would remove the check.
 - API facts the 2026-12-03 probe left open (section 9 of `docs/meerkat-api-1.8.0.md`): the
   server timezone (probably UTC), whether all clients share one rate-limit bucket, and
   `/contacts/circles` with no circles.
-- Password sign-in that creates an API token (`POST /login`, then `POST /api-tokens` with the
-  session cookie) is read from the source, not tested.
