@@ -264,6 +264,107 @@ import Testing
         #expect(model.directory.search("").map(\.firstName) == ["Bob"])
         #expect(model.refreshError == nil)
     }
+
+    @Test func signOutRemovesSavedPhotos() async throws {
+        let server = photoServer { _ in [Fixture.contact(1, "Alice", photo: "a1_photo.jpg")] }
+        let folder = Sample.temporaryFolder()
+        let model = makeModel(InMemoryCredentialStore(server.credentials), folder: folder)
+        await model.refresh()
+        let alice = try #require(model.directory.people.first)
+        #expect(await model.fullPhoto(for: alice)?.data == Fixture.jpeg(1))
+        #expect(savedFiles(folder).count == 1)
+
+        model.signOut()
+
+        #expect(!FileManager.default.fileExists(atPath: PhotoStore.folder(in: folder).path()))
+    }
+
+    @Test func signedOutModelReturnsNoPhoto() async throws {
+        let server = photoServer { _ in [Fixture.contact(1, "Alice", photo: "a1_photo.jpg")] }
+        let model = makeModel(InMemoryCredentialStore(server.credentials))
+        await model.refresh()
+        let alice = try #require(model.directory.people.first)
+
+        model.signOut()
+
+        #expect(await model.fullPhoto(for: alice) == nil)
+        #expect(server.requests.filter(isPhotoRequest).isEmpty)
+    }
+
+    @Test func rejectedPhotoRequestKeepsTheSession() async throws {
+        let contacts = Fixture.page([Fixture.contact(1, "Alice", photo: "a1_photo.jpg")], total: 1)
+        let server = StubServer(contacts: { request in
+            isPhotoRequest(request)
+                ? .init(status: 401, body: Fixture.error("TOKEN_INVALID"))
+                : .init(status: 200, body: contacts)
+        })
+        let store = InMemoryCredentialStore(server.credentials)
+        let model = makeModel(store)
+        await model.refresh()
+        let alice = try #require(model.directory.people.first)
+
+        #expect(await model.fullPhoto(for: alice) == nil)
+        #expect(model.phase == .signedIn(server: server.credentials.server))
+        #expect(store.stored == server.credentials)
+    }
+
+    @Test func refreshPrunesPhotosOfChangedContacts() async throws {
+        let refreshes = Counter()
+        let server = photoServer { _ in
+            [Fixture.contact(1, "Alice", photo: refreshes.next() == 1 ? "a1_photo.jpg" : "a2_photo.jpg")]
+        }
+        let folder = Sample.temporaryFolder()
+        let model = makeModel(InMemoryCredentialStore(server.credentials), folder: folder)
+        await model.refresh()
+        _ = await model.fullPhoto(for: try #require(model.directory.people.first))
+        #expect(savedFiles(folder).count == 1)
+
+        await model.refresh()
+
+        #expect(model.directory.people.first?.photo == PhotoRef(meerkat: "a2_photo.jpg"))
+        #expect(savedFiles(folder).isEmpty)
+    }
+
+    @Test func damagedSnapshotKeepsPhotos() async throws {
+        let offline = Mutex(false)
+        let server = photoServer { _ in
+            if offline.withLock({ $0 }) { throw URLError(.notConnectedToInternet) }
+            return [Fixture.contact(1, "Alice", photo: "a1_photo.jpg")]
+        }
+        let store = InMemoryCredentialStore(server.credentials)
+        let folder = Sample.temporaryFolder()
+        let first = makeModel(store, folder: folder)
+        await first.refresh()
+        let alice = try #require(first.directory.people.first)
+        _ = await first.fullPhoto(for: alice)
+        let file = SnapshotFile(folder: folder)
+        try Damage.flippedByte.apply(to: try Data(contentsOf: file.url)).write(to: file.url)
+
+        offline.withLock { $0 = true }
+        let relaunched = makeModel(store, folder: folder)
+        await relaunched.refresh()
+
+        #expect(relaunched.snapshot == nil)
+        #expect(!FileManager.default.fileExists(atPath: file.url.path()))
+        #expect(await relaunched.fullPhoto(for: alice)?.data == Fixture.jpeg(1))
+        #expect(server.requests.filter(isPhotoRequest).count == 1, "the photo came from disk")
+    }
+}
+
+/// A server that answers `contacts` with one page of what `contacts` returns, and every photo
+/// request with `Fixture.jpeg(1)`.
+private func photoServer(
+    contacts: @escaping @Sendable (URLRequest) throws -> [[String: Any]]
+) -> StubServer {
+    StubServer(contacts: { request in
+        if isPhotoRequest(request) { return .jpeg(Fixture.jpeg(1)) }
+        let page = try contacts(request)
+        return .init(status: 200, body: Fixture.page(page, total: page.count))
+    })
+}
+
+private func isPhotoRequest(_ request: URLRequest) -> Bool {
+    request.url?.path().hasSuffix("/profile_picture") == true
 }
 
 @MainActor private func makeModel(_ store: InMemoryCredentialStore, folder: URL = Sample.temporaryFolder()) -> AppModel {
