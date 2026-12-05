@@ -82,6 +82,12 @@ private struct DetailRowView: View {
         }
         .contextMenu {
             Button("Copy", systemImage: "doc.on.doc") { UIPasteboard.general.string = row.value }
+            ForEach(row.action?.menuLinks ?? [], id: \.self) { link in
+                switch link.kind {
+                case .message: Link(destination: link.url) { Label("Message", systemImage: "message") }
+                case .faceTime: Link(destination: link.url) { Label("FaceTime", systemImage: "video") }
+                }
+            }
         }
         .accessibilityIdentifier(identifier)
     }
