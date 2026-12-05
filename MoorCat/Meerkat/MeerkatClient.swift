@@ -134,7 +134,7 @@ struct MeerkatClient: Sendable {
                 URLQueryItem(name: "sort", value: "id"),
                 URLQueryItem(name: "order", value: "asc"),
                 URLQueryItem(name: "include_archived", value: "true"),
-                URLQueryItem(name: "includes", value: "relationships,employment_history"),
+                URLQueryItem(name: "includes", value: "relationships,employment_history,notes"),
                 URLQueryItem(name: "fields", value: Self.contactFields),
             ], as: WireContactPage.self)
             let batch = result.contacts ?? []
@@ -259,6 +259,7 @@ private struct WireContact: Decodable {
     let custom_fields: [String: String]?
     let relationships: [WireRelationship]?
     let employment_histories: [WireJob]?
+    let notes: [WireNote]?
 }
 
 private struct WireValue: Decodable {
@@ -293,6 +294,30 @@ private struct WireJob: Decodable {
     let start_date: String
     let end_date: String
     let notes: String
+}
+
+private struct WireNote: Decodable {
+    let ID: UInt
+    let content: String
+    let date: WireTime
+}
+
+/// Go's `time.Time` in JSON: RFC 3339, with fractional seconds only when they aren't zero. Go
+/// always writes a valid time, so anything else is a malformed response.
+private struct WireTime: Decodable {
+    let date: Date
+
+    init(from decoder: any Decoder) throws {
+        let container = try decoder.singleValueContainer()
+        let raw = try container.decode(String.self)
+        guard let date = (try? Self.fractional.parse(raw)) ?? (try? Self.whole.parse(raw)) else {
+            throw DecodingError.dataCorruptedError(in: container, debugDescription: "not an RFC 3339 time")
+        }
+        self.date = date
+    }
+
+    private static let fractional = Date.ISO8601FormatStyle(includingFractionalSeconds: true)
+    private static let whole = Date.ISO8601FormatStyle()
 }
 
 private struct WireMe: Decodable {
@@ -347,7 +372,8 @@ private extension Person {
                 foodPreference: wire.food_preference,
                 contactInformation: wire.contact_information,
                 customFields: wire.custom_fields ?? [:],
-                employment: EmploymentHistory((wire.employment_histories ?? []).map(Job.init(wire:)))
+                employment: EmploymentHistory((wire.employment_histories ?? []).map(Job.init(wire:))),
+                notes: ContactNotes((wire.notes ?? []).map { Note(id: $0.ID, date: $0.date.date, content: $0.content) })
             )
         )
     }

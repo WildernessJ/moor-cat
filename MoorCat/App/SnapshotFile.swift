@@ -53,7 +53,7 @@ struct SnapshotFile: Sendable {
     // The header is the authenticated data, so an edited header fails like any other damage.
     // Bump the version when a Stored type changes shape (convention, not enforced: a new optional
     // field would read old files without complaint).
-    private static let formatVersion: UInt16 = 4
+    private static let formatVersion: UInt16 = 5
     private static let header = Data("MCSNAP".utf8) + withUnsafeBytes(of: formatVersion.bigEndian) { Data($0) }
 
     static func seal(_ snapshot: Snapshot, key: SnapshotKey) throws -> Data {
@@ -156,6 +156,7 @@ private struct StoredDetails: Codable {
     let howWeMet, foodPreference, contactInformation: String
     let customFields: [String: String]
     let employment: [StoredJob]
+    let notes: [StoredNote]
 
     init(_ d: ContactDetails) {
         func values(_ list: [LabeledValue]) -> [Value] { list.map { Value(label: $0.label, value: $0.value) } }
@@ -184,6 +185,7 @@ private struct StoredDetails: Codable {
         contactInformation = d.contactInformation
         customFields = d.customFields
         employment = d.employment.jobs.map(StoredJob.init)
+        notes = d.notes.notes.map { StoredNote(id: $0.id, date: $0.date, content: $0.content) }
     }
 
     func details() throws -> ContactDetails {
@@ -200,7 +202,8 @@ private struct StoredDetails: Codable {
             gender: gender, anniversary: try parse(anniversary), isDeceased: isDeceased,
             deceasedDate: try parse(deceasedDate), howWeMet: howWeMet, foodPreference: foodPreference,
             contactInformation: contactInformation, customFields: customFields,
-            employment: EmploymentHistory(try employment.map { try $0.job() })
+            employment: EmploymentHistory(try employment.map { try $0.job() }),
+            notes: ContactNotes(notes.map { Note(id: $0.id, date: $0.date, content: $0.content) })
         )
     }
 }
@@ -238,6 +241,12 @@ private struct StoredJob: Codable {
         return Job(id: id, organization: organization, department: department, jobTitle: jobTitle, role: role,
                    start: try parseJobDate(start), end: end, notes: notes)
     }
+}
+
+private struct StoredNote: Codable {
+    let id: UInt
+    let date: Date
+    let content: String
 }
 
 private struct StoredRow: Codable {

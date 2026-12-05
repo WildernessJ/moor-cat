@@ -21,7 +21,7 @@ enum ContactField: String, CaseIterable, Sendable {
 }
 
 enum DetailGroup: Hashable, Sendable {
-    case communication, name, work, employment, personal, about, custom
+    case communication, name, work, employment, personal, about, custom, notes
 }
 
 /// The account's field choices from `GET /users/me`.
@@ -86,4 +86,5 @@ struct ContactDetails: Hashable, Sendable {
     var contactInformation = ""
     var customFields: [String: String] = [:]
     var employment = EmploymentHistory.empty
+    var notes = ContactNotes.empty
 }

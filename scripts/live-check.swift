@@ -37,9 +37,20 @@ struct LiveCheck {
             }
         }
 
+        // Another parser than the app's, so a parsing slip shows up as a mismatch.
+        let wholeSeconds = ISO8601DateFormatter()
+        let fractional = ISO8601DateFormatter()
+        fractional.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        func time(_ raw: String) -> Date {
+            guard let date = fractional.date(from: raw) ?? wholeSeconds.date(from: raw) else {
+                exit("note date \(raw) is not RFC 3339.", 2)
+            }
+            return date
+        }
+
         let ids = directory.contactIDs
-        print("contacts in snapshot: \(ids.count); checking 3 endpoints each, about \(ids.count * 2) s")
-        var outgoingRows = 0, incomingRows = 0, collapsedRows = 0, jobs = 0, mismatches = 0
+        print("contacts in snapshot: \(ids.count); checking 4 endpoints each, about \(ids.count * 27 / 10) s")
+        var outgoingRows = 0, incomingRows = 0, collapsedRows = 0, jobs = 0, notes = 0, mismatches = 0
 
         for (index, id) in ids.enumerated() {
             let page = directory.page(for: id)!
@@ -49,6 +60,9 @@ struct LiveCheck {
                 .incoming_relationships ?? []
             let endpointJobs = await fetch("contacts/\(id.rawValue)/employment-history", as: EmploymentReply.self)
                 .employment_history?.map(\.ID) ?? []
+            let endpointNotes = (await fetch("contacts/\(id.rawValue)/notes", as: NotesReply.self).notes ?? [])
+                .map { (id: $0.ID, date: time($0.date), content: $0.content) }
+                .sorted { a, b in a.date != b.date ? a.date > b.date : a.id > b.id }
 
             let derivedOut = Set(page.outgoing.map(\.rowID)), endpointOut = Set(outgoing.map(\.ID))
             let derivedIn = Set(page.incoming.map(\.rowID)), endpointIn = Set(incoming.map(\.ID))
@@ -74,6 +88,19 @@ struct LiveCheck {
             if derivedJobs != endpointJobs {
                 problems.append("job order derived \(derivedJobs), endpoint \(endpointJobs)")
             }
+            let derivedNotes = page.person.details.notes.notes
+            if derivedNotes.map(\.id) != endpointNotes.map(\.id) {
+                problems.append("note order derived \(derivedNotes.map(\.id)), endpoint \(endpointNotes.map(\.id))")
+            } else {
+                for (derived, endpoint) in zip(derivedNotes, endpointNotes) {
+                    if abs(derived.date.timeIntervalSince(endpoint.date)) >= 0.001 {
+                        problems.append("note \(derived.id) date derived \(derived.date), endpoint \(endpoint.date)")
+                    }
+                    if derived.content != endpoint.content {
+                        problems.append("note \(derived.id) content differs")
+                    }
+                }
+            }
             if !problems.isEmpty {
                 mismatches += 1
                 print("MISMATCH contact \(id.rawValue): " + problems.joined(separator: "; "))
@@ -82,6 +109,7 @@ struct LiveCheck {
             incomingRows += endpointIn.count
             collapsedRows += missing.intersection(reciprocal).count
             jobs += endpointJobs.count
+            notes += endpointNotes.count
             if (index + 1) % 20 == 0 { print("checked \(index + 1)/\(ids.count)") }
         }
 
@@ -90,6 +118,7 @@ struct LiveCheck {
             outgoing rows (endpoint): \(outgoingRows)
             incoming rows (endpoint): \(incomingRows), collapsed as reciprocal: \(collapsedRows)
             jobs (endpoint): \(jobs)
+            notes (endpoint): \(notes)
             contacts with a mismatch: \(mismatches)
             """)
         if mismatches > 0 {
@@ -116,4 +145,11 @@ private struct EndpointJob: Decodable { let ID: UInt }
 
 private struct OutgoingReply: Decodable { let relationships: [EndpointRow]? }
 private struct IncomingReply: Decodable { let incoming_relationships: [EndpointRow]? }
+private struct EndpointNote: Decodable {
+    let ID: UInt
+    let date: String
+    let content: String
+}
+
+private struct NotesReply: Decodable { let notes: [EndpointNote]? }
 private struct EmploymentReply: Decodable { let employment_history: [EndpointJob]? }
