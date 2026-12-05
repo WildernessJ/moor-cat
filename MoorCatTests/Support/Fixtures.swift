@@ -43,6 +43,15 @@ enum Fixture {
         ]
     }
 
+    /// `contact` is the zero Contact Meerkat always sends with a note.
+    static func note(_ id: Int, owner: Int, date: String, content: String) -> [String: Any] {
+        [
+            "ID": id, "CreatedAt": "2026-12-04T16:08:01.442161126Z", "UpdatedAt": "2026-12-04T16:08:01.442161126Z",
+            "DeletedAt": NSNull(), "date": date, "content": content, "contact_id": owner,
+            "contact": contact(0, "", last: "", relationships: nil),
+        ]
+    }
+
     static func page(_ contacts: [[String: Any]]?, total: Int, page: Int = 1) -> Data {
         json(["contacts": contacts.map { $0 as Any } ?? NSNull(), "total": total, "page": page, "limit": 100])
     }
