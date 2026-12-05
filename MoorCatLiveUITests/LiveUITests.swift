@@ -121,12 +121,36 @@ final class LiveUITests: XCTestCase {
             attach("11b long note, end")
         }
 
+        // #16: an activity lists the other participants, and a tap on one opens that contact.
+        backToList(app)
+        let participant = detail("activity-participant", app)
+        let activities = openContactByLabel(app, rows: rows, showing: participant)
+        XCTAssertTrue(activities, "a contact with an activity shared with another contact")
+        if activities {
+            for _ in 0..<4 where !participant.isHittable { app.collectionViews.firstMatch.swipeUp(velocity: .slow) }
+            XCTAssertTrue(participant.isHittable, "participant row on screen")
+            // Swipes leave the row at the bottom edge; a short drag inside the list brings the activity
+            // above it into view. A drag that starts at the edge opens the app switcher instead.
+            let list = app.collectionViews.firstMatch
+            if participant.frame.minY > app.windows.firstMatch.frame.height * 0.6 {
+                let target = list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45))
+                list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8)).press(forDuration: 0.1, thenDragTo: target)
+            }
+            XCTAssertTrue(participant.isHittable, "participant row still on screen")
+            XCTAssertTrue(detail("activity-row", app).exists, "activity row built")
+            attach("12 activities")
+            let name = participant.label
+            participant.tap()
+            XCTAssertTrue(app.navigationBars[name].waitForExistence(timeout: 3), "opened \(name)")
+            attach("12b participant")
+        }
+
         // #14: the contact page swaps the thumbnail for the full photo.
         backToList(app)
         let photo = detail("contact-photo-full", app)
         let photoShown = openFirstContact(app, rows: rows, showing: photo)
         XCTAssertTrue(photoShown, "a contact with a full photo among the first rows")
-        if photoShown { attach("12 full photo") }
+        if photoShown { attach("13 full photo") }
 
         signOut(app)
         XCTAssertTrue(serverField.waitForExistence(timeout: 5), "signed out at the end")
@@ -137,7 +161,7 @@ final class LiveUITests: XCTestCase {
         XCTAssertTrue(signInError.waitForExistence(timeout: 30), "rejected token shows an error")
         let restored = (tokenField.value as? String) ?? ""
         XCTAssertFalse(restored.isEmpty || restored == tokenField.placeholderValue, "token restored after a failed sign-in")
-        attach("13 failed sign-in")
+        attach("14 failed sign-in")
     }
 
     /// Pastes text into a field. Never type a token: the result bundle logs the first characters
