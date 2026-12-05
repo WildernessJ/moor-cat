@@ -145,10 +145,10 @@ import Testing
             ],
             "reminders": [
                 Fixture.reminder(61, owner: 7, message: "Send a card", remindAt: "2026-12-05T00:00:00Z",
-                                 recurrence: "yearly"),
-                Fixture.reminder(62, owner: 7, message: "Tea", remindAt: "2025-12-01T00:00:00Z"),
+                                 recurrence: "yearly", byMail: true, reoccurFromCompletion: true),
+                Fixture.reminder(62, owner: 7, message: "Tea", remindAt: "2025-12-01T00:00:00Z", byMail: NSNull()),
                 Fixture.reminder(60, owner: 7, message: "Ask about the Engine", remindAt: "2026-12-05T00:00:00Z",
-                                 recurrence: "fortnightly"),
+                                 recurrence: "fortnightly", reoccurFromCompletion: false),
             ],
         ])
         let body = Fixture.page([contact], total: 1)

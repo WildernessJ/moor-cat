@@ -54,12 +54,13 @@ enum Fixture {
 
     /// `contact` is the zero Contact Meerkat always sends with a reminder.
     static func reminder(
-        _ id: Int, owner: Int, message: String, remindAt: String, recurrence: String = "once"
+        _ id: Int, owner: Int, message: String, remindAt: String, recurrence: String = "once",
+        byMail: Any = false, reoccurFromCompletion: Any = NSNull()
     ) -> [String: Any] {
         [
             "ID": id, "CreatedAt": "2026-12-04T16:27:15.235473101Z", "UpdatedAt": "2026-12-04T16:27:15.235473101Z",
-            "DeletedAt": NSNull(), "message": message, "by_mail": false, "remind_at": remindAt,
-            "recurrence": recurrence, "reoccur_from_completion": NSNull(), "completed": false, "email_sent": false,
+            "DeletedAt": NSNull(), "message": message, "by_mail": byMail, "remind_at": remindAt,
+            "recurrence": recurrence, "reoccur_from_completion": reoccurFromCompletion, "completed": false, "email_sent": false,
             "last_sent": NSNull(), "contact_id": owner, "contact": contact(0, "", last: "", relationships: nil),
         ]
     }
