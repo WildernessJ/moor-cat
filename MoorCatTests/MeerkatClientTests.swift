@@ -51,7 +51,7 @@ import Testing
         #expect(first["sort"] == "id")
         #expect(first["order"] == "asc")
         #expect(first["include_archived"] == "true")
-        #expect(first["includes"] == "relationships,employment_history")
+        #expect(first["includes"] == "relationships,employment_history,notes")
         #expect(server.requests.allSatisfy {
             $0.value(forHTTPHeaderField: "Authorization") == "Bearer \(StubServer.token)"
         })
@@ -174,6 +174,42 @@ import Testing
         #expect(jobs[2] == Job(id: 31, organization: "Globex", department: "", jobTitle: "Analyst", role: "",
                                start: .month(year: 2012, month: 3), end: .ended(.year(2015)),
                                notes: "Left for grad school"))
+    }
+
+    @Test func decodesNotesNewestFirstWithEveryTimeForm() async throws {
+        let long = String(repeating: "Lorem ipsum dolor sit amet.\n", count: 178) + "End of the note."
+        let contacts = [
+            Fixture.contact(10, "Ada", details: ["notes": [
+                Fixture.note(1, owner: 10, date: "2024-11-09T14:00:00Z", content: "Whole seconds"),
+                Fixture.note(2, owner: 10, date: "2026-12-01T20:40:57.746Z", content: "Milliseconds"),
+                Fixture.note(3, owner: 10, date: "2026-12-04T16:08:01.442161126Z", content: long),
+                Fixture.note(4, owner: 10, date: "2026-12-01T20:40:57-05:00", content: "Offset"),
+            ]]),
+            Fixture.contact(11, "Bob"),
+        ]
+        let body = Fixture.page(contacts, total: 2)
+        let server = StubServer { _ in .init(status: 200, body: body) }
+        let directory = try await server.client().directory()
+
+        let notes = try #require(directory.page(for: ContactID(rawValue: 10))).person.details.notes.notes
+        #expect(notes.map(\.id) == [3, 4, 2, 1])
+        #expect(notes.map { ($0.date.timeIntervalSince1970 * 1000).rounded() }
+            == [1_796_400_481_442, 1_796_175_657_000, 1_796_157_657_746, 1_731_160_800_000])
+        #expect(notes[0].content == long)
+        #expect(long.count == 5_000)
+        #expect(directory.page(for: ContactID(rawValue: 11))?.person.details.notes == .empty)
+    }
+
+    @Test(arguments: ["2026-12-01", "2026-12-01 20:40:57Z", "2026-12-01T20:40:57", ""])
+    func unreadableNoteDateFailsTheRefresh(_ date: String) async {
+        let contact = Fixture.contact(1, "Alice", details: ["notes": [
+            Fixture.note(5, owner: 1, date: date, content: "Hi"),
+        ]])
+        let body = Fixture.page([contact], total: 1)
+        let server = StubServer { _ in .init(status: 200, body: body) }
+        await #expect(throws: MeerkatError.unexpectedResponse(context: "contacts.0.notes.0.date")) {
+            try await server.client().directory()
+        }
     }
 
     @Test func profilePictureReturnsJPEGBytes() async throws {
