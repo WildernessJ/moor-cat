@@ -225,7 +225,9 @@ struct Directory: Sendable {
         self.activities = activities
         var activitiesByParticipant: [ContactID: [Activity]] = [:]
         for activity in activities {
-            for participant in activity.participants { activitiesByParticipant[participant, default: []].append(activity) }
+            for participant in activity.participants {
+                activitiesByParticipant[participant, default: []].append(activity)
+            }
         }
         self.activitiesByParticipant = activitiesByParticipant
         let sortedIDs = peopleByID.values.sorted { a, b in
