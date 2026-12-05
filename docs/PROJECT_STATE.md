@@ -9,24 +9,26 @@ _Last updated: 2026-12-04_
   outgoing and incoming relationships (ADR-0002). It saves the last download as an encrypted file
   and shows it offline (ADR-0003). The contact page shows every contact field the account enables
   (ADR-0004), Employment History in Meerkat's order, the full photo (sealed on disk, ADR-0005),
-  and the contact's notes, newest first, with the UTC day as Meerkat's web UI shows it (#15,
-  PR #46). Phone rows offer Message and FaceTime in the long-press menu. Snapshot file format
-  version 5.
+  the contact's activities with the other participants as links (#16, PR #48), and the
+  contact's notes (#15, PR #46). Activities and notes are newest first, each with the UTC day
+  as Meerkat's web UI shows it. Phone rows offer Message and FaceTime in the long-press menu. Snapshot file format
+  version 6.
 - Export compliance is settled (ADR-0006, PR #45): `ITSAppUsesNonExemptEncryption = NO`, no App
   Store in France for now, no BIS annual report.
-- Installed on Jason's iPhone 17 Pro with `make device` (build of PR #41). The notes build is not
-  on the phone yet.
+- Installed on Jason's iPhone 17 Pro with `make device` (build of PR #41). The notes and
+  activities builds are not on the phone yet.
 - Dev Meerkat server (#32), seeded by `make seed-dev` (#33): 1,008 made-up contacts, 1,447
-  contact notes. Use it for live checks; its access is in `CLAUDE.local.md`. `make live-check`
+  contact notes, 302 activities. Use it for live checks; its access is in `CLAUDE.local.md`. `make live-check`
   takes about 45 minutes there (4 requests per contact at the rate limit).
 
 ## Next up
 Plan to 1.0, approved by Jason 2026-12-04: the snapshot holds contact details (ADR-0004),
 TestFlight starts after group 3, and password sign-in is in 1.0.
-3. History: `[pstack]` #16 activities, `[pstack]` #17 reminders.
+3. History: `[pstack]` #17 reminders.
 4. TestFlight: `[session]` #44 FaceTime from an email row, then `[session]` #18 first build. Leave France out of App Store availability (ADR-0006).
 5. Screens: `[pstack]` #20 birthdays, `[pstack]` #21 upcoming reminders, `[session]` #22 circle
-   filter, `[pstack]` #23 journal, `[pstack]` #42 settings with the maps app choice.
+   filter, `[pstack]` #23 journal, `[pstack]` #42 settings with the maps app choice,
+   `[pstack]` #47 setting to merge notes and activities into one timeline (off by default).
 6. Sign-in and errors: **Decide first** `[pstack]` #24 password sign-in, `[session]` #25 feature
    detection, `[session]` #26 rate limit and unreachable messages.
 7. Release: `[session]` #27 privacy manifest, **Decide first** `[session]` #28 icon and listing,
@@ -38,8 +40,10 @@ Not yet placed: `[session]` #39 live-check output when stdout is a file.
   duplicate cards). That bug is in CardDAV, not the REST API this app uses.
 
 ## Unverified
-- Needs Jason: on the phone, the Notes section on his real contacts, and that each day matches the
-  web UI (install with `make device`). He will test it later.
+- Needs Jason: on the phone, the Notes and Activities sections on his real contacts, and that each
+  day matches the web UI (install with `make device`). He will test it later.
+- Activity location and a long description were never seen on screen; unit tests and live-check
+  cover the data. The final `live-check` build was not rerun after a message-text change.
 - A web-made note (midnight UTC) has never been seen in the app; only a unit test covers the UTC
   day. The dev server's seeded notes are at 09:00 to 18:00 UTC.
 - Same-day notes: the app orders ties by id, newest first. Meerkat's web timeline keeps fetch
@@ -51,8 +55,6 @@ Not yet placed: `[session]` #39 live-check output when stdout is a file.
 - The live UI photo step finds no photo in the first 12 rows about 1.4% of the time (estimate).
 - With two current jobs, Meerkat copies the one with the latest start into the Work fields. That
   this is the first job under Employment History is read from the source, not seen on data.
-- ADR-0004 derives activity participants by grouping activity ids across contacts. Read from
-  Meerkat's source only; the first check against real activities is #16, on the dev server.
 - The refresh needs every Meerkat 1.8.0 contact key; an older server fails it. #25 covers this.
 - Reaching the server away from home without the VPN is untested.
 - `make device`: the Developer Mode message and the several-phones case are untested.
