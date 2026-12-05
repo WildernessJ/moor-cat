@@ -116,7 +116,8 @@ struct LiveCheck {
         for id in directory.contactIDs {
             let derived = directory.page(for: id)!.person.details.reminders.reminders
             let endpoint = (remindersByContact[id.rawValue] ?? [])
-                .map { (id: $0.ID, at: time($0.remind_at), message: $0.message, recurrence: $0.recurrence) }
+                .map { (id: $0.ID, at: time($0.remind_at), message: $0.message, recurrence: $0.recurrence,
+                         byMail: $0.by_mail ?? false, reoccurs: $0.reoccur_from_completion ?? false) }
                 .sorted { a, b in a.at != b.at ? a.at < b.at : a.id < b.id }
             overdue += derived.filter { $0.isOverdue(now: now, timeZone: .current) }.count
             guard derived.map(\.id) == endpoint.map(\.id) else {
@@ -129,6 +130,8 @@ struct LiveCheck {
                 if derived.message != endpoint.message { differs.append("message") }
                 if abs(derived.remindAt.timeIntervalSince(endpoint.at)) >= 0.001 { differs.append("remind_at") }
                 if derived.recurrence.meerkatValue != endpoint.recurrence { differs.append("recurrence") }
+                if derived.byMail != endpoint.byMail { differs.append("by_mail") }
+                if derived.reoccursFromCompletion != endpoint.reoccurs { differs.append("reoccur_from_completion") }
                 if !differs.isEmpty {
                     reminderProblems.append("reminder \(derived.id): " + differs.joined(separator: ", "))
                 }
@@ -270,6 +273,8 @@ private struct EndpointReminder: Decodable {
     let message: String
     let remind_at: String
     let recurrence: String
+    let by_mail: Bool?
+    let reoccur_from_completion: Bool?
     let completed: Bool
     let contact_id: UInt
 }

@@ -142,6 +142,19 @@ private struct ReminderRowView: View {
                 VStack(alignment: .leading, spacing: 2) { due; recurrence }
             }
             .font(.subheadline)
+            if row.byMail || row.isFlexible {
+                HStack(spacing: 12) {
+                    if row.byMail { Label("Email", systemImage: "envelope") }
+                    if row.isFlexible { Label("Flexible", systemImage: "arrow.uturn.forward") }
+                }
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+            }
+            if row.isFlexible {
+                Text("When completed, the next reminder counts from the completion date.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
         }
         .accessibilityElement(children: .combine)
         .contextMenu {

@@ -162,12 +162,28 @@ import Testing
         let rows = reminderRows(for: person(details), now: utc("2026-12-05T18:00:00Z"), timeZone: .gmt)
         #expect(rows == [
             ReminderRow(id: 1, message: "Call Ada\nabout the Engine", day: day("2026-11-30"), recurrence: nil,
-                        isOverdue: true),
-            ReminderRow(id: 2, message: "Send a card", day: day("2026-12-05"), recurrence: "Yearly", isOverdue: false),
+                        isOverdue: true, byMail: false, isFlexible: false),
+            ReminderRow(id: 2, message: "Send a card", day: day("2026-12-05"), recurrence: "Yearly",
+                        isOverdue: false, byMail: false, isFlexible: false),
             ReminderRow(id: 3, message: "Plan a visit", day: day("2027-01-10"), recurrence: "Quarterly",
-                        isOverdue: false),
-            ReminderRow(id: 4, message: "Later", day: day("2027-02-01"), recurrence: "fortnightly", isOverdue: false),
+                        isOverdue: false, byMail: false, isFlexible: false),
+            ReminderRow(id: 4, message: "Later", day: day("2027-02-01"), recurrence: "fortnightly",
+                        isOverdue: false, byMail: false, isFlexible: false),
         ])
+    }
+
+    /// Meerkat's web UI shows "Flexible" only on a reminder that repeats, and "Email" on any.
+    @Test func reminderShowsEmailAndFlexibleAsTheWebDoes() {
+        let details = ContactDetails(reminders: ContactReminders([
+            Reminder(id: 1, message: "Call", remindAt: utc("2026-12-01T00:00:00Z"), recurrence: .once,
+                     byMail: true, reoccursFromCompletion: true),
+            Reminder(id: 2, message: "Visit", remindAt: utc("2026-12-02T00:00:00Z"), recurrence: .monthly,
+                     reoccursFromCompletion: true),
+            Reminder(id: 3, message: "Card", remindAt: utc("2026-12-03T00:00:00Z"), recurrence: .yearly),
+        ]))
+        let rows = reminderRows(for: person(details), now: utc("2026-11-01T00:00:00Z"), timeZone: .gmt)
+        #expect(rows.map(\.byMail) == [true, false, false])
+        #expect(rows.map(\.isFlexible) == [false, true, false])
     }
 
     @Test func noRemindersNoSection() {
