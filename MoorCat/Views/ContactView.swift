@@ -22,7 +22,10 @@ struct ContactView: View {
                         TieRow(tie: tie)
                     }
                 }
-                ForEach(sections.filter { $0.group != .communication }, id: \.group, content: DetailSectionView.init)
+                ForEach(sections.filter { $0.group != .communication && $0.group != .notes }, id: \.group,
+                        content: DetailSectionView.init)
+                ActivitySections(activities: page.activities)
+                ForEach(sections.filter { $0.group == .notes }, id: \.group, content: DetailSectionView.init)
             }
             .navigationTitle(page.person.displayName)
             .navigationBarTitleDisplayMode(.inline)
@@ -110,6 +113,55 @@ private struct DetailRowView: View {
         case .open: "detail-website"
         case nil: "detail-text"
         }
+    }
+}
+
+/// One section per activity, so its participants stay with it; only the first carries the
+/// header. No activities, no sections.
+private struct ActivitySections: View {
+    let activities: [ContactActivity]
+
+    var body: some View {
+        ForEach(Array(activities.enumerated()), id: \.element.id) { index, item in
+            Section {
+                ActivityRow(activity: item.activity)
+                ForEach(item.others) { person in
+                    NavigationLink(value: person.id) {
+                        Label(person.displayName, systemImage: "person")
+                    }
+                    .accessibilityIdentifier("activity-participant")
+                }
+            } header: {
+                if index == 0 { Text("Activities") }
+            }
+        }
+    }
+}
+
+private struct ActivityRow: View {
+    let activity: Activity
+
+    var body: some View {
+        let location = activity.location.trimmingCharacters(in: .whitespacesAndNewlines)
+        let description = activity.description.trimmingCharacters(in: .whitespacesAndNewlines)
+        VStack(alignment: .leading, spacing: 4) {
+            Text(activity.title)
+                .font(.headline)
+            Text(activity.date.formattedMeerkatDay)
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+            if !location.isEmpty {
+                Label(location, systemImage: "mappin.and.ellipse")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+            if !description.isEmpty {
+                Text(description)
+                    .padding(.top, 2)
+            }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("activity-row")
     }
 }
 
