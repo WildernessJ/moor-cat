@@ -101,12 +101,32 @@ final class LiveUITests: XCTestCase {
             attach("10 employment history")
         }
 
+        // #15: notes newest first under their day, and a note near Meerkat's 5,000-character limit
+        // reads to its end.
+        backToList(app)
+        let longNote = app.descendants(matching: .any).matching(identifier: "detail-text")
+            .matching(NSPredicate(format: "label MATCHES %@", "(?s).{4000,}")).firstMatch
+        let notes = openContactByLabel(app, rows: rows, showing: longNote)
+        XCTAssertTrue(notes, "a contact with a note over 4,000 characters")
+        if notes {
+            let header = app.staticTexts["Notes"]
+            for _ in 0..<6 where !header.isHittable { app.collectionViews.firstMatch.swipeDown() }
+            XCTAssertTrue(header.isHittable, "Notes header on screen")
+            attach("11 notes")
+            let window = app.windows.firstMatch.frame
+            // The List drops rows that scroll away, so the row may not exist until it comes back.
+            func endOnScreen() -> Bool { longNote.exists && longNote.frame.maxY < window.maxY - 40 }
+            for _ in 0..<15 where !endOnScreen() { app.collectionViews.firstMatch.swipeUp(velocity: .slow) }
+            XCTAssertTrue(endOnScreen(), "the long note's end on screen")
+            attach("11b long note, end")
+        }
+
         // #14: the contact page swaps the thumbnail for the full photo.
         backToList(app)
         let photo = detail("contact-photo-full", app)
         let photoShown = openFirstContact(app, rows: rows, showing: photo)
         XCTAssertTrue(photoShown, "a contact with a full photo among the first rows")
-        if photoShown { attach("11 full photo") }
+        if photoShown { attach("12 full photo") }
 
         signOut(app)
         XCTAssertTrue(serverField.waitForExistence(timeout: 5), "signed out at the end")
@@ -117,7 +137,7 @@ final class LiveUITests: XCTestCase {
         XCTAssertTrue(signInError.waitForExistence(timeout: 30), "rejected token shows an error")
         let restored = (tokenField.value as? String) ?? ""
         XCTAssertFalse(restored.isEmpty || restored == tokenField.placeholderValue, "token restored after a failed sign-in")
-        attach("12 failed sign-in")
+        attach("13 failed sign-in")
     }
 
     /// Pastes text into a field. Never type a token: the result bundle logs the first characters
@@ -157,6 +177,30 @@ final class LiveUITests: XCTestCase {
             scrollTo(element, app)
             if element.exists && element.isHittable { return true }
             backToList(app)
+        }
+        return false
+    }
+
+    /// Opens contacts down the list, by row label, until one builds the element somewhere on its
+    /// page. A List builds only the rows on screen, so each page is swiped through.
+    @MainActor
+    private func openContactByLabel(_ app: XCUIApplication, rows: XCUIElementQuery,
+                                    showing element: XCUIElement) -> Bool {
+        var tried = Set<String>()
+        for _ in 0..<15 {
+            let labels = rows.allElementsBoundByIndex.filter(\.isHittable).map(\.label)
+            for label in labels where !tried.contains(label) {
+                // Coming back from a contact can shift the list, so a label read earlier may be gone.
+                let row = rows.matching(NSPredicate(format: "label == %@", label)).firstMatch
+                guard row.exists && row.isHittable else { continue }
+                tried.insert(label)
+                row.tap()
+                _ = app.navigationBars.firstMatch.waitForExistence(timeout: 2)
+                for _ in 0..<5 where !element.exists { app.collectionViews.firstMatch.swipeUp() }
+                if element.exists { return true }
+                backToList(app)
+            }
+            app.collectionViews.firstMatch.swipeUp()
         }
         return false
     }
