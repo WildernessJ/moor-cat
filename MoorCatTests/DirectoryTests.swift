@@ -181,6 +181,54 @@ import Testing
         #expect(tie.other == .contact(person(2, "Gran", archived: true)))
     }
 
+    @Test func activityShowsOnEachParticipantsPageWithTheOthers() throws {
+        let directory = Directory(
+            people: [person(1, "Carol"), person(2, "Alice"), person(3, "Bob"), person(4, "Dave")],
+            rows: [],
+            activities: [activity(10, "2026-11-15T00:00:00Z", with: [1, 2, 3])]
+        )
+        for (page, others) in [(1, ["Alice", "Bob"]), (2, ["Bob", "Carol"]), (3, ["Alice", "Carol"])] {
+            let shown = try #require(directory.page(for: id(UInt(page)))).activities
+            #expect(shown.map(\.id) == [10])
+            #expect(shown.first?.others.map(\.firstName) == others, "page \(page)")
+        }
+        #expect(directory.page(for: id(4))?.activities.isEmpty == true)
+    }
+
+    @Test func activityWithOnlyThisContactShowsNoOthers() throws {
+        let directory = Directory(people: [person(1, "Alice")], rows: [],
+                                  activities: [activity(10, "2026-11-15T00:00:00Z", with: [1])])
+        let shown = try #require(directory.page(for: id(1))).activities
+        #expect(shown.map(\.id) == [10])
+        #expect(shown.first?.others == [])
+    }
+
+    @Test func archivedParticipantIsAmongTheOthers() throws {
+        let directory = Directory(people: [person(1, "Alice"), person(2, "Gran", archived: true)], rows: [],
+                                  activities: [activity(10, "2026-11-15T00:00:00Z", with: [1, 2])])
+        #expect(directory.page(for: id(1))?.activities.first?.others == [person(2, "Gran", archived: true)])
+    }
+
+    @Test func activitiesShowNewestFirstThenHigherIdFirst() {
+        let directory = Directory(people: [person(1, "Alice")], rows: [], activities: [
+            activity(1, "2024-03-01T00:00:00Z", with: [1]),
+            activity(2, "2027-01-20T00:00:00Z", with: [1]),
+            activity(3, "2025-06-15T00:00:00Z", with: [1]),
+            activity(5, "2025-06-15T00:00:00Z", with: [1]),
+            activity(4, "2025-06-15T00:00:00Z", with: [1]),
+        ])
+        #expect(directory.page(for: id(1))?.activities.map(\.id) == [2, 5, 4, 3, 1])
+    }
+
+    @Test func duplicateActivityIdKeepsTheLastCopy() {
+        let directory = Directory(people: [person(1, "Alice"), person(2, "Bob")], rows: [], activities: [
+            activity(10, "2026-11-15T00:00:00Z", with: [1], title: "Old"),
+            activity(10, "2026-11-15T00:00:00Z", with: [1, 2], title: "New"),
+        ])
+        #expect(directory.page(for: id(1))?.activities.map(\.activity.title) == ["New"])
+        #expect(directory.page(for: id(2))?.activities.map(\.activity.title) == ["New"])
+    }
+
     @Test func displayNamePrefersNicknameAndNeverEmpty() {
         #expect(person(1, "Robert", nickname: "Bob").displayName == "Bob Smith")
         #expect(person(1, "", last: "").displayName == "Unnamed")
@@ -205,4 +253,9 @@ private func row(
 ) -> RelationshipRow {
     RelationshipRow(id: rowID, owner: id(owner), label: label, linked: linked.map(id),
                     name: name, birthday: PartialDate(meerkat: birthday))
+}
+
+private func activity(_ raw: UInt, _ date: String, with participants: [UInt], title: String = "Dinner") -> Activity {
+    Activity(id: raw, title: title, date: try! Date.ISO8601FormatStyle().parse(date), location: "",
+             description: "", participants: Set(participants.map(id)))
 }
