@@ -174,6 +174,17 @@ import Testing
         #expect(link(phone: "ask her") == nil)
     }
 
+    @Test func phoneMenuOffersMessageAndFaceTimeWithDigitsOnly() {
+        #expect(menu(phone: "+1 (555) 010-0100") == ["message sms:+15550100100", "faceTime facetime:+15550100100"])
+        #expect(menu(phone: "*31#555") == ["message sms:31555", "faceTime facetime:31555"])
+        #expect(menu(phone: "ask her") == [])
+    }
+
+    @Test func emailMenuOffersFaceTime() {
+        #expect(menu(email: "ada@example.org") == ["faceTime facetime:ada@example.org"])
+        #expect(menu(website: "example.org") == [])
+    }
+
     @Test func emailOpensMail() {
         #expect(link(email: " ada@example.org ") == "mailto:ada@example.org")
     }
@@ -241,4 +252,12 @@ private func link(phone: String? = nil, email: String? = nil, website: String? =
                                  phones: phone.map { [LabeledValue(label: "", value: $0)] } ?? [],
                                  urls: website.map { [LabeledValue(label: "", value: $0)] } ?? [])
     return detailSections(for: person(details), settings: .default).first?.rows.first?.action?.url?.absoluteString
+}
+
+private func menu(phone: String? = nil, email: String? = nil, website: String? = nil) -> [String] {
+    let details = ContactDetails(emails: email.map { [LabeledValue(label: "", value: $0)] } ?? [],
+                                 phones: phone.map { [LabeledValue(label: "", value: $0)] } ?? [],
+                                 urls: website.map { [LabeledValue(label: "", value: $0)] } ?? [])
+    let action = detailSections(for: person(details), settings: .default).first?.rows.first?.action
+    return (action?.menuLinks ?? []).map { "\($0.kind) \($0.url.absoluteString)" }
 }

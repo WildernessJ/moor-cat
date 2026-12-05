@@ -12,6 +12,15 @@ struct DetailRow: Hashable, Sendable {
     let action: DetailAction?
 }
 
+struct MenuLink: Hashable, Sendable {
+    enum Kind: Hashable, Sendable {
+        case message, faceTime
+    }
+
+    let kind: Kind
+    let url: URL
+}
+
 enum DetailAction: Hashable, Sendable {
     case call(String)
     case mail(String)
@@ -23,24 +32,47 @@ enum DetailAction: Hashable, Sendable {
     var url: URL? {
         switch self {
         case .call(let number):
-            let dialable = number.filter { $0.isASCII && ($0.isNumber || "+*#".contains($0)) }
-            guard dialable.contains(where: \.isNumber) else { return nil }
-            var parts = URLComponents()
-            parts.scheme = "tel"
-            parts.path = dialable
-            return parts.url
+            return Self.phoneURL("tel", number, keeping: "+*#")
         case .mail(let address):
-            guard address.contains("@") else { return nil }
-            var parts = URLComponents()
-            parts.scheme = "mailto"
-            parts.path = address
-            return parts.url
+            return Self.mailURL("mailto", address)
         case .map(let oneLine):
             guard let query = oneLine.addingPercentEncoding(withAllowedCharacters: Self.unreserved) else { return nil }
             return URL(string: "https://maps.apple.com/?q=\(query)")
         case .open(let website):
             return Self.webURL(website)
         }
+    }
+
+    /// The links a row's long-press menu offers beside Copy. Service codes such as `*31#` only
+    /// make sense to dial, so Message and FaceTime keep just the digits and `+`.
+    var menuLinks: [MenuLink] {
+        let links: [(MenuLink.Kind, URL?)] = switch self {
+        case .call(let number):
+            [(.message, Self.phoneURL("sms", number, keeping: "+")),
+             (.faceTime, Self.phoneURL("facetime", number, keeping: "+"))]
+        case .mail(let address):
+            [(.faceTime, Self.mailURL("facetime", address))]
+        case .map, .open:
+            []
+        }
+        return links.compactMap { kind, url in url.map { MenuLink(kind: kind, url: $0) } }
+    }
+
+    private static func phoneURL(_ scheme: String, _ number: String, keeping symbols: String) -> URL? {
+        let dialable = number.filter { $0.isASCII && ($0.isNumber || symbols.contains($0)) }
+        guard dialable.contains(where: \.isNumber) else { return nil }
+        var parts = URLComponents()
+        parts.scheme = scheme
+        parts.path = dialable
+        return parts.url
+    }
+
+    private static func mailURL(_ scheme: String, _ address: String) -> URL? {
+        guard address.contains("@") else { return nil }
+        var parts = URLComponents()
+        parts.scheme = scheme
+        parts.path = address
+        return parts.url
     }
 
     private static let unreserved = CharacterSet(charactersIn:
