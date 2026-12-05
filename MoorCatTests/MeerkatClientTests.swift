@@ -138,6 +138,11 @@ import Testing
                             jobTitle: "Mathematician", role: "Author", start: "1842-10", notes: "Note G"),
                 Fixture.job(42, owner: 7, jobTitle: "Tutor", start: "1833-06-05", end: "1835"),
             ],
+            "notes": [
+                Fixture.note(52, owner: 7, date: "2024-11-09T14:00:00Z", content: "Tea"),
+                Fixture.note(51, owner: 7, date: "2026-12-01T20:40:57.746Z",
+                             content: "Met at the salon.\n\nAsk about Note G."),
+            ],
         ])
         let body = Fixture.page([contact], total: 1)
         let server = StubServer { _ in .init(status: 200, body: body) }
