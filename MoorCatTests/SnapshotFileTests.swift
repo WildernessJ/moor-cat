@@ -20,6 +20,7 @@ import Testing
             #expect(after.person == before.person)
             #expect(after.outgoing == before.outgoing)
             #expect(after.incoming == before.incoming)
+            #expect(after.activities == before.activities)
         }
         #expect(restored.directory.contactIDs == original.directory.contactIDs)
     }
@@ -57,6 +58,18 @@ import Testing
         #expect(restored.directory.page(for: ada.id)?.person.details == Sample.fullDetails)
     }
 
+    @Test func roundTripKeepsActivitiesAndTheirParticipants() throws {
+        let key = SnapshotKey(Sample.credentials)
+        let restored = try SnapshotFile.open(try SnapshotFile.seal(Sample.snapshot(), key: key), key: key).directory
+
+        let alice = try #require(restored.page(for: ContactID(rawValue: 1))).activities
+        #expect(alice.map(\.id) == [31, 30])
+        #expect(alice[0].activity == Sample.family.activities[0])
+        #expect(alice[0].others.map(\.firstName) == ["Anna", "Bob"])
+        #expect(alice[1].others.isEmpty)
+        #expect(restored.activities == Sample.family.activities)
+    }
+
     @Test func photoRefRoundTripsThroughTheSealedFile() throws {
         let people = [Sample.person(1, "Alice", photo: "a1b2_photo.jpg"), Sample.person(2, "Bob")]
         let key = SnapshotKey(Sample.credentials)
@@ -70,7 +83,7 @@ import Testing
         #expect(bob.person.photo == nil)
     }
 
-    @Test(arguments: [UInt8(1), 2, 3, 4])
+    @Test(arguments: [UInt8(1), 2, 3, 4, 5])
     func olderVersionFileLoadsAsNoCacheAndIsRemoved(_ version: UInt8) async throws {
         let key = Sample.credentials.derivedKey(info: "moorcat.snapshot.v1")
         let current = try SnapshotFile.seal(Sample.snapshot(), key: SnapshotKey(Sample.credentials))
@@ -135,7 +148,7 @@ enum Damage: CaseIterable, Sendable {
             return data
         case .otherFormatVersion:
             var data = valid
-            data.replaceSubrange(6..<8, with: [0x00, 0x06])
+            data.replaceSubrange(6..<8, with: [0x00, 0x07])
             return data
         case .otherAccount:
             return try SnapshotFile.seal(Sample.snapshot(), key: SnapshotKey(Sample.otherToken))
@@ -205,6 +218,13 @@ enum Sample {
             row(22, owner: 2, "Child", linked: 99, name: "Gone", birthday: "2015-06-01"),
             row(23, owner: 4, "Sister", linked: 5, name: "Annie (old)"),
             row(23, owner: 4, "Sister", linked: 5, name: "Annie"),
+        ],
+        activities: [
+            Activity(id: 30, title: "Walk", date: Date(timeIntervalSince1970: 1_731_110_400), location: "",
+                     description: "", participants: [ContactID(rawValue: 1)]),
+            Activity(id: 31, title: "Dinner", date: Date(timeIntervalSince1970: 1_796_157_657.746),
+                     location: "Luigi's", description: "Birthday dinner.\n\nBring a card.",
+                     participants: [ContactID(rawValue: 1), ContactID(rawValue: 2), ContactID(rawValue: 4)]),
         ]
     )
 

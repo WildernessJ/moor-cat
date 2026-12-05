@@ -175,24 +175,39 @@ struct Tie: Identifiable, Hashable, Sendable {
     }
 }
 
+/// An activity as one participant's page shows it: the other participants, in display order.
+struct ContactActivity: Identifiable, Hashable, Sendable {
+    let activity: Activity
+    let others: [Person]
+
+    var id: UInt { activity.id }
+}
+
 struct ContactPage: Sendable {
     let person: Person
     let outgoing: [Tie]
     let incoming: [Tie]
+    /// Newest first.
+    let activities: [ContactActivity]
 }
 
 struct Directory: Sendable {
     /// De-duplicated, in input order: incoming ties follow this order, so a copy rebuilt with
     /// `Directory(people:rows:)` needs it as it is.
     let rows: [RelationshipRow]
+    /// Each activity once, newest first.
+    let activities: [Activity]
     private let peopleByID: [ContactID: Person]
     private let outgoingByOwner: [ContactID: [RelationshipRow]]
     private let incomingByTarget: [ContactID: [RelationshipRow]]
+    private let activitiesByParticipant: [ContactID: [Activity]]
     private let sortedIDs: [ContactID]
+    private let displayRank: [ContactID: Int]
     private let searchKeys: [ContactID: String]
 
-    /// Later duplicates of a contact or row id win: offset paging can repeat one during a refresh.
-    init(people: [Person], rows: [RelationshipRow]) {
+    /// Later duplicates of a contact, row or activity id win: offset paging can repeat one during
+    /// a refresh.
+    init(people: [Person], rows: [RelationshipRow], activities: [Activity] = []) {
         let peopleByID = Dictionary(people.map { ($0.id, $0) }, uniquingKeysWith: { _, last in last })
         var seenRows = Set<UInt>()
         let rows = Array(rows.reversed().filter { seenRows.insert($0.id).inserted }.reversed())
@@ -205,13 +220,25 @@ struct Directory: Sendable {
             if let target = row.linked { incomingByTarget[target, default: []].append(row) }
         }
         self.incomingByTarget = incomingByTarget
-        sortedIDs = peopleByID.values.sorted { a, b in
+        let activities = Dictionary(activities.map { ($0.id, $0) }, uniquingKeysWith: { _, last in last })
+            .values.newestFirst()
+        self.activities = activities
+        var activitiesByParticipant: [ContactID: [Activity]] = [:]
+        for activity in activities {
+            for participant in activity.participants {
+                activitiesByParticipant[participant, default: []].append(activity)
+            }
+        }
+        self.activitiesByParticipant = activitiesByParticipant
+        let sortedIDs = peopleByID.values.sorted { a, b in
             switch a.displayName.localizedStandardCompare(b.displayName) {
             case .orderedAscending: true
             case .orderedDescending: false
             case .orderedSame: a.id < b.id
             }
         }.map(\.id)
+        self.sortedIDs = sortedIDs
+        displayRank = Dictionary(uniqueKeysWithValues: sortedIDs.enumerated().map { ($1, $0) })
 
         let unlinkedNames = Dictionary(grouping: rows.filter { $0.linked == nil }, by: \.owner)
             .mapValues { $0.map(\.name) }
@@ -252,7 +279,14 @@ struct Directory: Sendable {
             .map { row in
                 Tie(rowID: row.id, direction: .incoming, label: row.label, other: resolve(row.owner, row))
             }
-        return ContactPage(person: person, outgoing: outgoing, incoming: incoming)
+        let activities = (activitiesByParticipant[id] ?? []).map { activity in
+            ContactActivity(
+                activity: activity,
+                others: activity.participants.subtracting([id]).compactMap { peopleByID[$0] }
+                    .sorted { (displayRank[$0.id] ?? 0) < (displayRank[$1.id] ?? 0) }
+            )
+        }
+        return ContactPage(person: person, outgoing: outgoing, incoming: incoming, activities: activities)
     }
 
     private func resolve(_ id: ContactID?, _ row: RelationshipRow) -> RelatedPerson {

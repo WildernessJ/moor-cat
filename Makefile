@@ -27,7 +27,7 @@ test: ## Run the tests on a simulator (needs an iOS Simulator runtime)
 	xcodebuild -project $(PROJECT) -scheme $(SCHEME) -destination 'platform=iOS Simulator,name=$(SIM)' \
 	  test CODE_SIGN_IDENTITY=-
 
-live-check: ## Compare derived relationships, job order and notes with a real server (MEERKAT_URL, MEERKAT_TOKEN)
+live-check: ## Compare derived relationships, job order, notes and activities with a real server (MEERKAT_URL, MEERKAT_TOKEN)
 	scripts/live-check.sh
 
 seed-dev: ## Fill an empty account with made-up test data (MEERKAT_URL, MEERKAT_TOKEN, SEED_CONTACTS)
