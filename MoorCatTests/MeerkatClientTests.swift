@@ -143,6 +143,13 @@ import Testing
                 Fixture.note(51, owner: 7, date: "2026-12-01T20:40:57.746Z",
                              content: "Met at the salon.\n\nAsk about Note G."),
             ],
+            "reminders": [
+                Fixture.reminder(61, owner: 7, message: "Send a card", remindAt: "2026-12-05T00:00:00Z",
+                                 recurrence: "yearly"),
+                Fixture.reminder(62, owner: 7, message: "Tea", remindAt: "2025-12-01T00:00:00Z"),
+                Fixture.reminder(60, owner: 7, message: "Ask about the Engine", remindAt: "2026-12-05T00:00:00Z",
+                                 recurrence: "fortnightly"),
+            ],
         ])
         let body = Fixture.page([contact], total: 1)
         let server = StubServer { _ in .init(status: 200, body: body) }
