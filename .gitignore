@@ -1,5 +1,7 @@
 # Xcode / build
-build/
+# build/ exists in every checkout (build/.gitkeep), so `make test > build/test.log` works.
+build/*
+!build/.gitkeep
 DerivedData/
 *.xcuserstate
 xcuserdata/
