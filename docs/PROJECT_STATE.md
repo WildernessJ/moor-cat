@@ -1,6 +1,6 @@
 # Project State — Moor Cat
 
-_Last updated: 2026-12-04_
+_Last updated: 2026-12-05_
 
 ## Live now
 - Nothing is released; the GitHub repo is still private. Goals: `docs/GOALS.md` (public,
@@ -34,6 +34,7 @@ TestFlight starts after group 3, and password sign-in is in 1.0.
    detection, `[session]` #26 rate limit and unreachable messages.
 7. Release: `[session]` #27 privacy manifest, **Decide first** `[session]` #28 icon and listing,
    **Decide first** `[session]` #29 public repo and submission.
+Next session first: `[session]` #52 `make test-build` compiles live-check (Jason, 2026-12-05).
 Not yet placed: `[session]` #39 live-check output when stdout is a file.
 
 ## Holds
@@ -62,6 +63,7 @@ Not yet placed: `[session]` #39 live-check output when stdout is a file.
   this is the first job under Employment History is read from the source, not seen on data.
 - The refresh needs every Meerkat 1.8.0 contact key; an older server fails it. #25 covers this.
 - Reaching the server away from home without the VPN is untested.
+- `make device` over Jason's VPN, away from home: the phone was not reachable (2026-12-05).
 - `make device`: the Developer Mode message and the several-phones case are untested.
 - The live UI test has no search step: the bottom search field took no focus in 2 of 6 runs (#4).
 - The unit-test host hides the app UI by checking `XCTestConfigurationFilePath` (convention, not
