@@ -51,7 +51,7 @@ import Testing
         #expect(first["sort"] == "id")
         #expect(first["order"] == "asc")
         #expect(first["include_archived"] == "true")
-        #expect(first["includes"] == "relationships,employment_history,notes,activities")
+        #expect(first["includes"] == "relationships,employment_history,notes,activities,reminders")
         #expect(server.requests.allSatisfy {
             $0.value(forHTTPHeaderField: "Authorization") == "Bearer \(StubServer.token)"
         })
@@ -213,6 +213,46 @@ import Testing
         let body = Fixture.page([contact], total: 1)
         let server = StubServer { _ in .init(status: 200, body: body) }
         await #expect(throws: MeerkatError.unexpectedResponse(context: "contacts.0.notes.0.date")) {
+            try await server.client().directory()
+        }
+    }
+
+    @Test func decodesRemindersSoonestFirstWithEveryRecurrence() async throws {
+        let values = ["once", "weekly", "monthly", "quarterly", "six-months", "yearly", "fortnightly"]
+        let reminders = values.enumerated().map { index, recurrence in
+            Fixture.reminder(70 - index, owner: 10, message: "Call \(recurrence)",
+                             remindAt: "2026-12-\(String(format: "%02d", 10 - index))T00:00:00Z", recurrence: recurrence)
+        }
+        let contacts = [
+            Fixture.contact(10, "Ada", details: ["reminders": reminders + [
+                Fixture.reminder(71, owner: 10, message: "Same day, higher id", remindAt: "2026-12-04T00:00:00Z"),
+                Fixture.reminder(62, owner: 10, message: "Fractional", remindAt: "2026-12-20T00:00:00.5Z"),
+            ]]),
+            Fixture.contact(11, "Bob"),
+        ]
+        let body = Fixture.page(contacts, total: 2)
+        let server = StubServer { _ in .init(status: 200, body: body) }
+        let directory = try await server.client().directory()
+
+        let ada = try #require(directory.page(for: ContactID(rawValue: 10))).person.details.reminders.reminders
+        #expect(ada.map(\.id) == [64, 71, 65, 66, 67, 68, 69, 70, 62])
+        #expect(ada.map(\.recurrence) == [
+            .other("fortnightly"), .once, .yearly, .sixMonths, .quarterly, .monthly, .weekly, .once, .once,
+        ])
+        #expect(ada[0].message == "Call fortnightly")
+        #expect(ada[0].remindAt == Date(timeIntervalSince1970: 1_796_342_400))
+        #expect(ada[8].remindAt == Date(timeIntervalSince1970: 1_797_724_800.5))
+        #expect(directory.page(for: ContactID(rawValue: 11))?.person.details.reminders == .empty)
+    }
+
+    @Test(arguments: ["2026-12-05", "2026-12-05 00:00:00Z", ""])
+    func unreadableReminderDateFailsTheRefresh(_ date: String) async {
+        let contact = Fixture.contact(1, "Alice", details: ["reminders": [
+            Fixture.reminder(5, owner: 1, message: "Call", remindAt: date),
+        ]])
+        let body = Fixture.page([contact], total: 1)
+        let server = StubServer { _ in .init(status: 200, body: body) }
+        await #expect(throws: MeerkatError.unexpectedResponse(context: "contacts.0.reminders.0.remind_at")) {
             try await server.client().directory()
         }
     }
