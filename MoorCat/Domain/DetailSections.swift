@@ -51,7 +51,7 @@ enum DetailAction: Hashable, Sendable {
             [(.message, Self.phoneURL("sms", number, keeping: "+")),
              (.faceTime, Self.phoneURL("facetime", number, keeping: "+"))]
         case .mail(let address):
-            [(.faceTime, Self.mailURL("facetime", address))]
+            [(.faceTime, Self.faceTimeURL(address))]
         case .map, .open:
             []
         }
@@ -73,6 +73,16 @@ enum DetailAction: Hashable, Sendable {
         parts.scheme = scheme
         parts.path = address
         return parts.url
+    }
+
+    /// Apple's FaceTime link reference gives `facetime:user@example.com` for web pages and
+    /// `facetime://user@example.com` for apps. From an app, the web form shows iOS's call prompt and
+    /// then starts no call to an email address (#44).
+    private static func faceTimeURL(_ address: String) -> URL? {
+        guard address.contains("@"),
+              let encoded = address.addingPercentEncoding(withAllowedCharacters: unreserved.union(["@", "+"]))
+        else { return nil }
+        return URL(string: "facetime://" + encoded)
     }
 
     private static let unreserved = CharacterSet(charactersIn:
