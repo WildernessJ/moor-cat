@@ -145,12 +145,38 @@ final class LiveUITests: XCTestCase {
             attach("12b participant")
         }
 
+        // #17: a contact's reminders, an overdue one marked in words, and a repeating one still to come.
+        backToList(app)
+        let overdue = detail("reminder-overdue", app)
+        let upcoming = app.descendants(matching: .any).matching(identifier: "reminder-row")
+            .matching(NSPredicate(format: "label MATCHES %@", "(?s).*(Weekly|Monthly|Quarterly|Every 6 months|Yearly)$"))
+            .firstMatch
+        let reminders = openContactByLabel(app, rows: rows, showing: overdue)
+        XCTAssertTrue(reminders, "a contact with an overdue reminder")
+        if reminders {
+            for _ in 0..<4 where !overdue.isHittable { app.collectionViews.firstMatch.swipeUp(velocity: .slow) }
+            XCTAssertTrue(overdue.isHittable, "overdue reminder on screen")
+            XCTAssertTrue(overdue.label.contains("Overdue"), "overdue said in words: \(overdue.label)")
+            XCTAssertTrue(app.staticTexts["Reminders"].exists, "Reminders header built")
+            attach("13 overdue reminder")
+            if !upcoming.exists {
+                backToList(app)
+                let found = openContactByLabel(app, rows: rows, showing: upcoming)
+                XCTAssertTrue(found, "a contact with a repeating reminder still to come")
+                if found {
+                    for _ in 0..<4 where !upcoming.isHittable { app.collectionViews.firstMatch.swipeUp(velocity: .slow) }
+                    XCTAssertFalse(upcoming.label.contains("Overdue"), "upcoming not marked: \(upcoming.label)")
+                    attach("13b upcoming reminder")
+                }
+            }
+        }
+
         // #14: the contact page swaps the thumbnail for the full photo.
         backToList(app)
         let photo = detail("contact-photo-full", app)
         let photoShown = openFirstContact(app, rows: rows, showing: photo)
         XCTAssertTrue(photoShown, "a contact with a full photo among the first rows")
-        if photoShown { attach("13 full photo") }
+        if photoShown { attach("14 full photo") }
 
         signOut(app)
         XCTAssertTrue(serverField.waitForExistence(timeout: 5), "signed out at the end")
@@ -161,7 +187,7 @@ final class LiveUITests: XCTestCase {
         XCTAssertTrue(signInError.waitForExistence(timeout: 30), "rejected token shows an error")
         let restored = (tokenField.value as? String) ?? ""
         XCTAssertFalse(restored.isEmpty || restored == tokenField.placeholderValue, "token restored after a failed sign-in")
-        attach("14 failed sign-in")
+        attach("15 failed sign-in")
     }
 
     /// Pastes text into a field. Never type a token: the result bundle logs the first characters
