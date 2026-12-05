@@ -13,7 +13,8 @@ _Last updated: 2026-12-04_
   for offline use (#14, PR #40, ADR-0005). A phone row's long-press menu offers Message and
   FaceTime beside Copy, and an email row's offers FaceTime (#36, PR #41). Snapshot file format version 4. Jason chose on 2026-12-04 to
   keep the Work section, although it repeats the current job's organization and title.
-- Installed on Jason's iPhone 17 Pro with `make device` (build of PR #41, 2026-12-04). Jason looked
+- Installed on Jason's iPhone 17 Pro with `make device` (build of PR #41, 2026-12-04). On it Jason
+  confirmed full photos, also offline, and Message and FaceTime from phone and email rows. He looked
   at Employment History on the PR #38 build. On the #12 build he checked his real contacts: call, mail and Maps
   links work, empty fields are hidden.
 - Dev Meerkat server (#32), seeded by `make seed-dev` (#33): 1,008 made-up contacts. Use it for
@@ -36,10 +37,6 @@ TestFlight starts after group 3, and password sign-in is in 1.0.
   duplicate cards). That bug is in CardDAV, not the REST API this app uses.
 
 ## Unverified
-- Full photos on the phone (PR #40): a contact page with a picture shows the full photo, and after
-  airplane mode the same page still shows it. Seen only on the simulator against the dev server.
-- Message and FaceTime on the phone (PR #41): each opens its app with the right number or address.
-  The simulator test checks only that the menu shows them.
 - No test tells PhotoStore's write gate apart from download cancellation: removing the gate still
   passes `noWriteAfterClose`. The gate covers the short window between a finished download and
   its write.
