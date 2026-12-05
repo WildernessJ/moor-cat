@@ -24,6 +24,7 @@ struct ContactView: View {
                 }
                 ForEach(sections.filter { $0.group != .communication && $0.group != .notes }, id: \.group,
                         content: DetailSectionView.init)
+                ReminderSection(rows: reminderRows(for: page.person, now: .now, timeZone: .current))
                 ActivitySections(activities: page.activities)
                 ForEach(sections.filter { $0.group == .notes }, id: \.group, content: DetailSectionView.init)
             }
@@ -112,6 +113,60 @@ private struct DetailRowView: View {
         case .map: "detail-map"
         case .open: "detail-website"
         case nil: "detail-text"
+        }
+    }
+}
+
+/// No reminders, no section.
+private struct ReminderSection: View {
+    let rows: [ReminderRow]
+
+    var body: some View {
+        if !rows.isEmpty {
+            Section("Reminders") {
+                ForEach(rows) { ReminderRowView(row: $0) }
+            }
+        }
+    }
+}
+
+/// Overdue is said in words beside the red date, not by colour alone.
+private struct ReminderRowView: View {
+    let row: ReminderRow
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(row.message)
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 12) { due; recurrence }
+                VStack(alignment: .leading, spacing: 2) { due; recurrence }
+            }
+            .font(.subheadline)
+        }
+        .accessibilityElement(children: .combine)
+        .contextMenu {
+            Button("Copy", systemImage: "doc.on.doc") { UIPasteboard.general.string = row.message }
+        }
+        .accessibilityIdentifier(row.isOverdue ? "reminder-overdue" : "reminder-row")
+    }
+
+    private var due: some View {
+        Label {
+            if row.isOverdue {
+                Text("\(Text("Overdue").bold()) \(row.day)")
+            } else {
+                Text(row.day)
+            }
+        } icon: {
+            Image(systemName: row.isOverdue ? "exclamationmark.circle.fill" : "calendar")
+        }
+        .foregroundStyle(row.isOverdue ? Color.red : Color.secondary)
+    }
+
+    @ViewBuilder private var recurrence: some View {
+        if let recurrence = row.recurrence {
+            Label(recurrence, systemImage: "repeat")
+                .foregroundStyle(.secondary)
         }
     }
 }
