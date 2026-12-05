@@ -100,6 +100,48 @@ struct LiveCheck {
         print("activities (endpoint): \(listed.count), with participants: \(shared.count), "
             + "participants: \(participants), activity mismatches: \(activityProblems.count)")
 
+        // GET /reminders sends every reminder of the account in one request, remind_at ascending.
+        let endpointReminders = await fetch("reminders", as: RemindersReply.self).reminders ?? []
+        var reminderProblems: [String] = []
+        let endpointDates = endpointReminders.map { time($0.remind_at) }
+        if zip(endpointDates, endpointDates.dropFirst()).contains(where: { $0 > $1 }) {
+            reminderProblems.append("GET /reminders is not in remind_at order")
+        }
+        let snapshotIDs = Set(directory.contactIDs.map(\.rawValue))
+        let orphans = Set(endpointReminders.filter { !snapshotIDs.contains($0.contact_id) }.map(\.ID))
+        if !orphans.isEmpty { reminderProblems.append("reminders on no snapshot contact \(sorted(orphans))") }
+        let remindersByContact = Dictionary(grouping: endpointReminders, by: \.contact_id)
+        let now = Date.now
+        var overdue = 0
+        for id in directory.contactIDs {
+            let derived = directory.page(for: id)!.person.details.reminders.reminders
+            let endpoint = (remindersByContact[id.rawValue] ?? [])
+                .map { (id: $0.ID, at: time($0.remind_at), message: $0.message, recurrence: $0.recurrence) }
+                .sorted { a, b in a.at != b.at ? a.at < b.at : a.id < b.id }
+            overdue += derived.filter { $0.isOverdue(now: now, timeZone: .current) }.count
+            guard derived.map(\.id) == endpoint.map(\.id) else {
+                reminderProblems.append("contact \(id.rawValue): reminder order derived \(derived.map(\.id)), "
+                    + "endpoint \(endpoint.map(\.id))")
+                continue
+            }
+            for (derived, endpoint) in zip(derived, endpoint) {
+                var differs: [String] = []
+                if derived.message != endpoint.message { differs.append("message") }
+                if abs(derived.remindAt.timeIntervalSince(endpoint.at)) >= 0.001 { differs.append("remind_at") }
+                if derived.recurrence.meerkatValue != endpoint.recurrence { differs.append("recurrence") }
+                if !differs.isEmpty {
+                    reminderProblems.append("reminder \(derived.id): " + differs.joined(separator: ", "))
+                }
+            }
+        }
+        let recurrences = Dictionary(grouping: endpointReminders, by: \.recurrence).mapValues(\.count)
+            .sorted { $0.key < $1.key }.map { "\($0.key) \($0.value)" }.joined(separator: ", ")
+        let completed = endpointReminders.filter(\.completed).count
+        for problem in reminderProblems { print("MISMATCH \(problem)") }
+        print("reminders (endpoint): \(endpointReminders.count), on \(remindersByContact.count) contacts, "
+            + "overdue now: \(overdue), completed: \(completed); \(recurrences); "
+            + "reminder mismatches: \(reminderProblems.count)")
+
         let ids = directory.contactIDs
         print("contacts in snapshot: \(ids.count); checking 4 endpoints each, about \(ids.count * 27 / 10) s")
         var outgoingRows = 0, incomingRows = 0, collapsedRows = 0, jobs = 0, notes = 0, mismatches = 0
@@ -172,13 +214,16 @@ struct LiveCheck {
             jobs (endpoint): \(jobs)
             notes (endpoint): \(notes)
             activities (endpoint): \(listed.count), with participants: \(shared.count), participants: \(participants)
+            reminders (endpoint): \(endpointReminders.count), overdue now: \(overdue)
             contacts with a mismatch: \(mismatches)
             activity mismatches: \(activityProblems.count)
+            reminder mismatches: \(reminderProblems.count)
             """)
-        if mismatches > 0 || !activityProblems.isEmpty {
+        let clean = mismatches == 0 && activityProblems.isEmpty && reminderProblems.isEmpty
+        if !clean {
             print("A contact edited during the check can mismatch; rerun before trusting a single one.")
         }
-        Foundation.exit(mismatches == 0 && activityProblems.isEmpty ? 0 : 1)
+        Foundation.exit(clean ? 0 : 1)
     }
 
     static func exit(_ message: String, _ code: Int32) -> Never {
@@ -220,5 +265,15 @@ private struct ActivitiesReply: Decodable {
     let total: Int
 }
 
+private struct EndpointReminder: Decodable {
+    let ID: UInt
+    let message: String
+    let remind_at: String
+    let recurrence: String
+    let completed: Bool
+    let contact_id: UInt
+}
+
+private struct RemindersReply: Decodable { let reminders: [EndpointReminder]? }
 private struct NotesReply: Decodable { let notes: [EndpointNote]? }
 private struct EmploymentReply: Decodable { let employment_history: [EndpointJob]? }
