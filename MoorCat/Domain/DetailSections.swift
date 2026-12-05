@@ -126,6 +126,26 @@ func detailSections(for person: Person, settings: FieldSettings) -> [DetailSecti
     return sections.filter { !$0.rows.isEmpty }
 }
 
+/// A reminder as the contact page shows it.
+struct ReminderRow: Identifiable, Hashable, Sendable {
+    let id: UInt
+    let message: String
+    let day: String
+    /// Nil when the reminder doesn't repeat: Meerkat's web UI shows no recurrence for `once`.
+    let recurrence: String?
+    let isOverdue: Bool
+}
+
+/// The contact's reminders, soonest first; none means no Reminders section. `now` and `timeZone`
+/// decide which are overdue.
+func reminderRows(for person: Person, now: Date, timeZone: TimeZone) -> [ReminderRow] {
+    person.details.reminders.reminders.map { reminder in
+        ReminderRow(id: reminder.id, message: trimmed(reminder.message), day: reminder.remindAt.formattedMeerkatDay,
+                    recurrence: reminder.recurrence == .once ? nil : reminder.recurrence.label,
+                    isOverdue: reminder.isOverdue(now: now, timeZone: timeZone))
+    }
+}
+
 private func rows(for field: ContactField, of person: Person) -> [DetailRow] {
     let details = person.details
     switch field {

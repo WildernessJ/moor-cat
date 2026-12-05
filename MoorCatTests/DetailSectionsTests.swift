@@ -151,6 +151,44 @@ import Testing
         #expect(rows(detailSections(for: person(details), settings: .default)).map(\.value) == [long])
     }
 
+    @Test func remindersShowSoonestFirstWithTheirDayRecurrenceAndOverdueMark() {
+        let details = ContactDetails(reminders: ContactReminders([
+            Reminder(id: 3, message: "Plan a visit", remindAt: utc("2027-01-10T00:00:00Z"), recurrence: .quarterly),
+            Reminder(id: 1, message: "  Call Ada\nabout the Engine  ", remindAt: utc("2026-11-30T00:00:00Z"),
+                     recurrence: .once),
+            Reminder(id: 2, message: "Send a card", remindAt: utc("2026-12-05T00:00:00Z"), recurrence: .yearly),
+            Reminder(id: 4, message: "Later", remindAt: utc("2027-02-01T00:00:00Z"), recurrence: .other("fortnightly")),
+        ]))
+        let rows = reminderRows(for: person(details), now: utc("2026-12-05T18:00:00Z"), timeZone: .gmt)
+        #expect(rows == [
+            ReminderRow(id: 1, message: "Call Ada\nabout the Engine", day: day("2026-11-30"), recurrence: nil,
+                        isOverdue: true),
+            ReminderRow(id: 2, message: "Send a card", day: day("2026-12-05"), recurrence: "Yearly", isOverdue: false),
+            ReminderRow(id: 3, message: "Plan a visit", day: day("2027-01-10"), recurrence: "Quarterly",
+                        isOverdue: false),
+            ReminderRow(id: 4, message: "Later", day: day("2027-02-01"), recurrence: "fortnightly", isOverdue: false),
+        ])
+    }
+
+    @Test func noRemindersNoSection() {
+        let details = ContactDetails(organization: "Acme", notes: ContactNotes([note(1, "2026-11-15T12:00:00Z", "Hi")]))
+        #expect(reminderRows(for: person(details), now: .now, timeZone: .current).isEmpty)
+    }
+
+    /// The day shown is the UTC day Meerkat stores, in any time zone, while overdue goes by the
+    /// local date: on the evening of December 5 in Los Angeles it is already December 6 in UTC.
+    @Test func reminderShowsTheUTCDayAndIsOverdueByTheLocalDate() {
+        let details = ContactDetails(reminders: ContactReminders([
+            Reminder(id: 1, message: "Call", remindAt: utc("2026-12-05T00:00:00Z"), recurrence: .once),
+        ]))
+        let losAngeles = TimeZone(identifier: "America/Los_Angeles")!
+        let evening = reminderRows(for: person(details), now: utc("2026-12-06T07:59:00Z"), timeZone: losAngeles)
+        #expect(evening.map(\.day) == [day("2026-12-05")])
+        #expect(evening.map(\.isOverdue) == [false])
+        let midnight = reminderRows(for: person(details), now: utc("2026-12-06T08:00:00Z"), timeZone: losAngeles)
+        #expect(midnight.map(\.isOverdue) == [true])
+    }
+
     @Test func fullNameShowsOnlyWhenItSaysMoreThanTheDisplayName() {
         let parts = ContactDetails(prefix: "Dr.", middleName: "Jane", suffix: "Jr.")
         #expect(rows(detailSections(for: person(parts), settings: .default))
@@ -289,6 +327,10 @@ private func job(
 
 private func note(_ id: UInt, _ date: String, _ content: String) -> Note {
     Note(id: id, date: try! Date.ISO8601FormatStyle().parse(date), content: content)
+}
+
+private func utc(_ instant: String) -> Date {
+    try! Date.ISO8601FormatStyle().parse(instant)
 }
 
 /// How the app shows a calendar day elsewhere on the contact page.

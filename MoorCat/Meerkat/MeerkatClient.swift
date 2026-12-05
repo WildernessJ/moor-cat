@@ -134,7 +134,7 @@ struct MeerkatClient: Sendable {
                 URLQueryItem(name: "sort", value: "id"),
                 URLQueryItem(name: "order", value: "asc"),
                 URLQueryItem(name: "include_archived", value: "true"),
-                URLQueryItem(name: "includes", value: "relationships,employment_history,notes,activities"),
+                URLQueryItem(name: "includes", value: "relationships,employment_history,notes,activities,reminders"),
                 URLQueryItem(name: "fields", value: Self.contactFields),
             ], as: WireContactPage.self)
             let batch = result.contacts ?? []
@@ -281,6 +281,7 @@ private struct WireContact: Decodable {
     let employment_histories: [WireJob]?
     let notes: [WireNote]?
     let activities: [WireActivity]?
+    let reminders: [WireReminder]?
 }
 
 private struct WireValue: Decodable {
@@ -321,6 +322,14 @@ private struct WireNote: Decodable {
     let ID: UInt
     let content: String
     let date: WireTime
+}
+
+/// `recurrence` is any string here: Meerkat validates it, and `Recurrence` keeps one it doesn't know.
+private struct WireReminder: Decodable {
+    let ID: UInt
+    let message: String
+    let remind_at: WireTime
+    let recurrence: String
 }
 
 private struct WireActivity: Decodable {
@@ -402,7 +411,11 @@ private extension Person {
                 contactInformation: wire.contact_information,
                 customFields: wire.custom_fields ?? [:],
                 employment: EmploymentHistory((wire.employment_histories ?? []).map(Job.init(wire:))),
-                notes: ContactNotes((wire.notes ?? []).map { Note(id: $0.ID, date: $0.date.date, content: $0.content) })
+                notes: ContactNotes((wire.notes ?? []).map { Note(id: $0.ID, date: $0.date.date, content: $0.content) }),
+                reminders: ContactReminders((wire.reminders ?? []).map {
+                    Reminder(id: $0.ID, message: $0.message, remindAt: $0.remind_at.date,
+                             recurrence: Recurrence(meerkat: $0.recurrence))
+                })
             )
         )
     }

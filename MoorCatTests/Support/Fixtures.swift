@@ -52,6 +52,18 @@ enum Fixture {
         ]
     }
 
+    /// `contact` is the zero Contact Meerkat always sends with a reminder.
+    static func reminder(
+        _ id: Int, owner: Int, message: String, remindAt: String, recurrence: String = "once"
+    ) -> [String: Any] {
+        [
+            "ID": id, "CreatedAt": "2026-12-04T16:27:15.235473101Z", "UpdatedAt": "2026-12-04T16:27:15.235473101Z",
+            "DeletedAt": NSNull(), "message": message, "by_mail": false, "remind_at": remindAt,
+            "recurrence": recurrence, "reoccur_from_completion": NSNull(), "completed": false, "email_sent": false,
+            "last_sent": NSNull(), "contact_id": owner, "contact": contact(0, "", last: "", relationships: nil),
+        ]
+    }
+
     /// As `GET /contacts?includes=activities` sends it: no `contacts` key, so no participants.
     static func activity(
         _ id: Int, title: String, date: String, location: String = "", description: String = ""
