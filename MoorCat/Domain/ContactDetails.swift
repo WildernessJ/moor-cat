@@ -87,4 +87,5 @@ struct ContactDetails: Hashable, Sendable {
     var customFields: [String: String] = [:]
     var employment = EmploymentHistory.empty
     var notes = ContactNotes.empty
+    var reminders = ContactReminders.empty
 }
