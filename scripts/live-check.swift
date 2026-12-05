@@ -129,6 +129,10 @@ struct LiveCheck {
                 if derived.message != endpoint.message { differs.append("message") }
                 if abs(derived.remindAt.timeIntervalSince(endpoint.at)) >= 0.001 { differs.append("remind_at") }
                 if derived.recurrence.meerkatValue != endpoint.recurrence { differs.append("recurrence") }
+                if derived.byMail != (endpoint.by_mail ?? false) { differs.append("by_mail") }
+                if derived.reoccursFromCompletion != (endpoint.reoccur_from_completion ?? false) {
+                    differs.append("reoccur_from_completion")
+                }
                 if !differs.isEmpty {
                     reminderProblems.append("reminder \(derived.id): " + differs.joined(separator: ", "))
                 }
@@ -270,6 +274,8 @@ private struct EndpointReminder: Decodable {
     let message: String
     let remind_at: String
     let recurrence: String
+    let by_mail: Bool?
+    let reoccur_from_completion: Bool?
     let completed: Bool
     let contact_id: UInt
 }

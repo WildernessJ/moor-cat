@@ -83,7 +83,7 @@ import Testing
         #expect(bob.person.photo == nil)
     }
 
-    @Test(arguments: [UInt8(1), 2, 3, 4, 5, 6])
+    @Test(arguments: [UInt8(1), 2, 3, 4, 5, 6, 7])
     func olderVersionFileLoadsAsNoCacheAndIsRemoved(_ version: UInt8) async throws {
         let key = Sample.credentials.derivedKey(info: "moorcat.snapshot.v1")
         let current = try SnapshotFile.seal(Sample.snapshot(), key: SnapshotKey(Sample.credentials))
@@ -148,7 +148,7 @@ enum Damage: CaseIterable, Sendable {
             return data
         case .otherFormatVersion:
             var data = valid
-            data.replaceSubrange(6..<8, with: [0x00, 0x08])
+            data.replaceSubrange(6..<8, with: [0x00, 0x09])
             return data
         case .otherAccount:
             return try SnapshotFile.seal(Sample.snapshot(), key: SnapshotKey(Sample.otherToken))
@@ -190,7 +190,7 @@ enum Sample {
         ]),
         reminders: ContactReminders([
             Reminder(id: 61, message: "Send a card", remindAt: Date(timeIntervalSince1970: 1_796_428_800),
-                     recurrence: .yearly),
+                     recurrence: .yearly, byMail: true, reoccursFromCompletion: true),
             Reminder(id: 60, message: "Ask about the Engine", remindAt: Date(timeIntervalSince1970: 1_796_428_800),
                      recurrence: .other("fortnightly")),
             Reminder(id: 62, message: "Tea", remindAt: Date(timeIntervalSince1970: 1_764_547_200), recurrence: .once),
