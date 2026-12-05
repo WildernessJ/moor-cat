@@ -51,7 +51,7 @@ import Testing
         #expect(first["sort"] == "id")
         #expect(first["order"] == "asc")
         #expect(first["include_archived"] == "true")
-        #expect(first["includes"] == "relationships,employment_history,notes")
+        #expect(first["includes"] == "relationships,employment_history,notes,activities")
         #expect(server.requests.allSatisfy {
             $0.value(forHTTPHeaderField: "Authorization") == "Bearer \(StubServer.token)"
         })
@@ -213,6 +213,68 @@ import Testing
         let body = Fixture.page([contact], total: 1)
         let server = StubServer { _ in .init(status: 200, body: body) }
         await #expect(throws: MeerkatError.unexpectedResponse(context: "contacts.0.notes.0.date")) {
+            try await server.client().directory()
+        }
+    }
+
+    @Test func activityParticipantsAreTheContactsThatListIt() async throws {
+        let dinner = Fixture.activity(30, title: "Dinner", date: "2026-11-15T00:00:00Z", location: "Luigi's",
+                                      description: "Birthday dinner.\nBring a card.")
+        let walk = Fixture.activity(31, title: "Walk", date: "2027-01-20T00:00:00.5Z")
+        let contacts = [
+            Fixture.contact(1, "Alice", details: ["activities": [dinner, walk]]),
+            Fixture.contact(2, "Bob", details: ["activities": [dinner]]),
+            Fixture.contact(3, "Gran", archived: true, details: ["activities": [dinner]]),
+            Fixture.contact(4, "Dave"),
+        ]
+        let body = Fixture.page(contacts, total: 4)
+        let server = StubServer { _ in .init(status: 200, body: body) }
+        let directory = try await server.client().directory()
+
+        func others(_ contact: UInt) -> [[String]] {
+            (directory.page(for: ContactID(rawValue: contact))?.activities ?? []).map { $0.others.map(\.firstName) }
+        }
+        #expect(others(1) == [[], ["Bob", "Gran"]])
+        #expect(others(2) == [["Alice", "Gran"]])
+        #expect(others(3) == [["Alice", "Bob"]])
+        #expect(others(4) == [])
+
+        let alice = try #require(directory.page(for: ContactID(rawValue: 1))).activities.map(\.activity)
+        #expect(alice.map(\.id) == [31, 30])
+        #expect(alice[0].date == Date(timeIntervalSince1970: 1_800_403_200.5))
+        #expect(alice[1].title == "Dinner")
+        #expect(alice[1].date == Date(timeIntervalSince1970: 1_794_700_800))
+        #expect(alice[1].location == "Luigi's")
+        #expect(alice[1].description == "Birthday dinner.\nBring a card.")
+        #expect(alice[0].location.isEmpty && alice[0].description.isEmpty)
+    }
+
+    /// Offset paging can send a contact twice when the list changes mid-refresh; its last copy wins,
+    /// as it does for the contact's other fields.
+    @Test func aContactRepeatedByPagingKeepsItsLastActivities() async throws {
+        let dinner = Fixture.activity(30, title: "Dinner", date: "2026-11-15T00:00:00Z")
+        let pages = [
+            Fixture.page([Fixture.contact(1, "Alice", details: ["activities": [dinner]])], total: 3, page: 1),
+            Fixture.page([Fixture.contact(1, "Alice"),
+                          Fixture.contact(2, "Bob", details: ["activities": [dinner]])], total: 3, page: 2),
+        ]
+        let server = StubServer { request in
+            let page = Int(query(request)["page"] ?? "") ?? 0
+            return .init(status: 200, body: pages.indices.contains(page - 1) ? pages[page - 1] : Fixture.page([], total: 3))
+        }
+        let directory = try await server.client().directory()
+
+        #expect(directory.page(for: ContactID(rawValue: 1))?.activities.isEmpty == true)
+        #expect(directory.page(for: ContactID(rawValue: 2))?.activities.map { $0.others.map(\.firstName) } == [[]])
+    }
+
+    @Test func unreadableActivityDateFailsTheRefresh() async {
+        let contact = Fixture.contact(1, "Alice", details: ["activities": [
+            Fixture.activity(30, title: "Dinner", date: "2026-11-15"),
+        ]])
+        let body = Fixture.page([contact], total: 1)
+        let server = StubServer { _ in .init(status: 200, body: body) }
+        await #expect(throws: MeerkatError.unexpectedResponse(context: "contacts.0.activities.0.date")) {
             try await server.client().directory()
         }
     }
