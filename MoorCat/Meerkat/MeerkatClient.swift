@@ -134,7 +134,7 @@ struct MeerkatClient: Sendable {
                 URLQueryItem(name: "sort", value: "id"),
                 URLQueryItem(name: "order", value: "asc"),
                 URLQueryItem(name: "include_archived", value: "true"),
-                URLQueryItem(name: "includes", value: "relationships,employment_history,notes"),
+                URLQueryItem(name: "includes", value: "relationships,employment_history,notes,activities"),
                 URLQueryItem(name: "fields", value: Self.contactFields),
             ], as: WireContactPage.self)
             let batch = result.contacts ?? []
@@ -144,8 +144,28 @@ struct MeerkatClient: Sendable {
         }
         return Directory(
             people: contacts.map(Person.init(wire:)),
-            rows: contacts.flatMap { ($0.relationships ?? []).map(RelationshipRow.init(wire:)) }
+            rows: contacts.flatMap { ($0.relationships ?? []).map(RelationshipRow.init(wire:)) },
+            activities: Self.activities(of: contacts)
         )
+    }
+
+    /// The list sends each contact's activities without their `contacts`, so an activity's
+    /// participants are the contacts whose lists hold its id. The refresh downloads every contact,
+    /// archived ones too, so none is missing.
+    private static func activities(of contacts: [WireContact]) -> [Activity] {
+        let latest = Dictionary(contacts.map { ($0.ID, $0) }, uniquingKeysWith: { _, last in last })
+        var records: [UInt: WireActivity] = [:]
+        var participants: [UInt: Set<ContactID>] = [:]
+        for contact in latest.values {
+            for activity in contact.activities ?? [] {
+                records[activity.ID] = activity
+                participants[activity.ID, default: []].insert(ContactID(rawValue: contact.ID))
+            }
+        }
+        return records.values.map { wire in
+            Activity(id: wire.ID, title: wire.title, date: wire.date.date, location: wire.location,
+                     description: wire.description, participants: participants[wire.ID] ?? [])
+        }
     }
 
     private static let pageSize = 100
@@ -260,6 +280,7 @@ private struct WireContact: Decodable {
     let relationships: [WireRelationship]?
     let employment_histories: [WireJob]?
     let notes: [WireNote]?
+    let activities: [WireActivity]?
 }
 
 private struct WireValue: Decodable {
@@ -299,6 +320,14 @@ private struct WireJob: Decodable {
 private struct WireNote: Decodable {
     let ID: UInt
     let content: String
+    let date: WireTime
+}
+
+private struct WireActivity: Decodable {
+    let ID: UInt
+    let title: String
+    let description: String
+    let location: String
     let date: WireTime
 }
 

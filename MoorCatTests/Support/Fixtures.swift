@@ -52,6 +52,16 @@ enum Fixture {
         ]
     }
 
+    /// As `GET /contacts?includes=activities` sends it: no `contacts` key, so no participants.
+    static func activity(
+        _ id: Int, title: String, date: String, location: String = "", description: String = ""
+    ) -> [String: Any] {
+        [
+            "ID": id, "CreatedAt": "2026-12-04T16:20:11.031552Z", "UpdatedAt": "2026-12-04T16:20:11.031552Z",
+            "DeletedAt": NSNull(), "title": title, "description": description, "location": location, "date": date,
+        ]
+    }
+
     static func page(_ contacts: [[String: Any]]?, total: Int, page: Int = 1) -> Data {
         json(["contacts": contacts.map { $0 as Any } ?? NSNull(), "total": total, "page": page, "limit": 100])
     }
