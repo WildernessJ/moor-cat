@@ -13,6 +13,7 @@
 		0BC45C87A37B0F2D35F87201 /* ContactView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2C60E86F06A361A710155E2C /* ContactView.swift */; };
 		0C5771CE00981117D8CBD444 /* MeerkatClientTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D467C63A461E7F24C60B3579 /* MeerkatClientTests.swift */; };
 		10409BFEDDF0B09B8692F8A3 /* Directory.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA40A2152A925A47A832C700 /* Directory.swift */; };
+		11A4ACC34957447D472AF14C /* Note+Formatted.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A2AACF5BF1BC7E29BB8255F /* Note+Formatted.swift */; };
 		166EE2038841D5E3C903051C /* ContactDetails.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA37373AB594A86146553C94 /* ContactDetails.swift */; };
 		219D1D43AB00B832D85F96A1 /* LiveUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84B6D82E910581D4114A4A22 /* LiveUITests.swift */; };
 		306A1B86C131FC0CEAC6641C /* DetailSections.swift in Sources */ = {isa = PBXBuildFile; fileRef = F86DBF52037270E126CFD639 /* DetailSections.swift */; };
@@ -57,6 +58,7 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
+		1A2AACF5BF1BC7E29BB8255F /* Note+Formatted.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Note+Formatted.swift"; sourceTree = "<group>"; };
 		1A713752228E95CA63A2294F /* AppModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppModel.swift; sourceTree = "<group>"; };
 		224BC56F40067A94BD5D204E /* MoorCatTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = MoorCatTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		28312D79ADA75F452546DBA1 /* CredentialStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CredentialStore.swift; sourceTree = "<group>"; };
@@ -184,6 +186,7 @@
 				59A4356496FCE19F61877F2A /* ContactListView.swift */,
 				2C60E86F06A361A710155E2C /* ContactView.swift */,
 				FEADB3DE6B0BAC8484749C51 /* JobDate+Formatted.swift */,
+				1A2AACF5BF1BC7E29BB8255F /* Note+Formatted.swift */,
 				593F31250E7ABCBC1B394733 /* PartialDate+Formatted.swift */,
 				D3D39165FC74080F69C956A0 /* RootView.swift */,
 				55E1D0DCBF55CA46175273F9 /* SignInView.swift */,
@@ -351,6 +354,7 @@
 				C2126CEABB0F349633C8CF5B /* JobDate+Formatted.swift in Sources */,
 				5D58F1E60C9E33780D13E113 /* MeerkatClient.swift in Sources */,
 				E472F52F4050392299496495 /* MoorCatApp.swift in Sources */,
+				11A4ACC34957447D472AF14C /* Note+Formatted.swift in Sources */,
 				4CAB99B3D041E58E2C5A2B9D /* Notes.swift in Sources */,
 				787BCE1CFB89C0B5071D0493 /* PartialDate+Formatted.swift in Sources */,
 				098D7AA174924204A7C208E1 /* PhotoStore.swift in Sources */,
