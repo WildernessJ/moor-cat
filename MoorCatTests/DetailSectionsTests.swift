@@ -111,6 +111,46 @@ import Testing
         #expect(parts[1].contains(months[10]) && parts[1].contains("15") && parts[1].contains("2019"))
     }
 
+    @Test func notesComeLastNewestFirstUnderTheirDay() {
+        let details = ContactDetails(customFields: ["Pet": "Cat"], notes: ContactNotes([
+            note(1, "2025-06-15T12:00:00Z", "Older"),
+            note(2, "2026-11-15T12:00:00Z", "  Newer\n\nSecond paragraph \n"),
+        ]))
+        let settings = FieldSettings(enabled: FieldSettings.default.enabled, customFieldNames: ["Pet"])
+        let sections = detailSections(for: person(details), settings: settings)
+        #expect(sections.map(\.group) == [.custom, .notes])
+        #expect(sections.last?.title == "Notes")
+        #expect(rows(Array(sections.suffix(1))) == [
+            Pair(day("2026-11-15"), "Newer\n\nSecond paragraph"), Pair(day("2025-06-15"), "Older"),
+        ])
+    }
+
+    @Test func noNotesNoSection() {
+        let sections = detailSections(for: person(ContactDetails(organization: "Acme")), settings: .default)
+        #expect(!sections.map(\.group).contains(.notes))
+    }
+
+    @Test func notesShowWhateverTheFieldSettings() {
+        let details = ContactDetails(notes: ContactNotes([note(1, "2026-11-15T12:00:00Z", "Hi")]))
+        let none = FieldSettings(enabled: [], customFieldNames: [])
+        #expect(rows(detailSections(for: person(details), settings: none)) == [Pair(day("2026-11-15"), "Hi")])
+    }
+
+    /// The web UI saves a picked day as midnight UTC and shows the UTC day, so a note shows the
+    /// same day at both ends of it in any time zone this runs in.
+    @Test(arguments: ["2026-11-15T00:00:00Z", "2026-11-15T00:30:00Z", "2026-11-15T23:30:00Z"])
+    func noteShowsTheUTCDayLikeMeerkatsWebUI(_ date: String) {
+        let details = ContactDetails(notes: ContactNotes([note(1, date, "Hi")]))
+        #expect(rows(detailSections(for: person(details), settings: .default)).map(\.label) == [day("2026-11-15")])
+    }
+
+    @Test func aLongNoteShowsInFull() {
+        let long = String(repeating: "Lorem ipsum dolor sit amet.\n", count: 178) + "End of the note."
+        let details = ContactDetails(notes: ContactNotes([note(1, "2026-11-15T12:00:00Z", long)]))
+        #expect(long.count == 5_000)
+        #expect(rows(detailSections(for: person(details), settings: .default)).map(\.value) == [long])
+    }
+
     @Test func fullNameShowsOnlyWhenItSaysMoreThanTheDisplayName() {
         let parts = ContactDetails(prefix: "Dr.", middleName: "Jane", suffix: "Jr.")
         #expect(rows(detailSections(for: person(parts), settings: .default))
@@ -245,6 +285,15 @@ private func job(
 ) -> Job {
     Job(id: id, organization: organization, department: department, jobTitle: jobTitle, role: role,
         start: JobDate(meerkat: start), end: JobEnd(meerkat: end), notes: notes)
+}
+
+private func note(_ id: UInt, _ date: String, _ content: String) -> Note {
+    Note(id: id, date: try! Date.ISO8601FormatStyle().parse(date), content: content)
+}
+
+/// How the app shows a calendar day elsewhere on the contact page.
+private func day(_ meerkat: String) -> String {
+    PartialDate(meerkat: meerkat)!.formattedDate()
 }
 
 private func link(phone: String? = nil, email: String? = nil, website: String? = nil) -> String? {

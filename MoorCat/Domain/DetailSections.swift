@@ -121,6 +121,8 @@ func detailSections(for person: Person, settings: FieldSettings) -> [DetailSecti
         textRow(name, person.details.customFields[name] ?? "")
     }
     sections.append(DetailSection(group: .custom, title: "Custom Fields", rows: custom))
+    let notes = person.details.notes.notes.flatMap { textRow($0.formattedDay, $0.content) }
+    sections.append(DetailSection(group: .notes, title: "Notes", rows: notes))
     return sections.filter { !$0.rows.isEmpty }
 }
 

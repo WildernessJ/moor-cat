@@ -7,6 +7,7 @@ swiftc -swift-version 6 -warnings-as-errors -parse-as-library -O \
   "$root/MoorCat/Domain/Directory.swift" \
   "$root/MoorCat/Domain/ContactDetails.swift" \
   "$root/MoorCat/Domain/Employment.swift" \
+  "$root/MoorCat/Domain/Notes.swift" \
   "$root/MoorCat/Meerkat/MeerkatClient.swift" \
   "$root/scripts/live-check.swift" \
   -o "$root/build/live-check"
