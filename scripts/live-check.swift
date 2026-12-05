@@ -23,9 +23,11 @@ struct LiveCheck {
         }
 
         let session = URLSession(configuration: MeerkatClient.sessionConfiguration())
-        func fetch<T: Decodable>(_ path: String, as _: T.Type) async -> T {
+        func fetch<T: Decodable>(_ path: String, query: [URLQueryItem] = [], as _: T.Type) async -> T {
             try? await Task.sleep(for: pause)
-            var request = URLRequest(url: server.url.appending(path: "api/v1/\(path)"))
+            var url = server.url.appending(path: "api/v1/\(path)")
+            if !query.isEmpty { url.append(queryItems: query) }
+            var request = URLRequest(url: url)
             request.setValue("Bearer \(secret)", forHTTPHeaderField: "Authorization")
             do {
                 let (data, response) = try await session.data(for: request)
@@ -43,10 +45,60 @@ struct LiveCheck {
         fractional.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
         func time(_ raw: String) -> Date {
             guard let date = fractional.date(from: raw) ?? wholeSeconds.date(from: raw) else {
-                exit("note date \(raw) is not RFC 3339.", 2)
+                exit("date \(raw) is not RFC 3339.", 2)
             }
             return date
         }
+
+        // GET /activities sends each activity once with its participants, newest first, in a few
+        // pages: it checks the participants the snapshot derived without a request per contact.
+        var listed: [EndpointActivity] = []
+        var activityPage = 1
+        while true {
+            let reply = await fetch("activities", query: [
+                URLQueryItem(name: "include", value: "contacts"),
+                URLQueryItem(name: "limit", value: "100"),
+                URLQueryItem(name: "page", value: String(activityPage)),
+            ], as: ActivitiesReply.self)
+            let batch = reply.activities ?? []
+            listed += batch
+            guard !batch.isEmpty, listed.count < reply.total else { break }
+            activityPage += 1
+        }
+        // An activity whose every participant was deleted is on no contact page.
+        let shared = listed.filter { !($0.contacts ?? []).isEmpty }
+        var activityProblems: [String] = []
+        let endpointIDs = Set(shared.map(\.ID)), derivedIDs = Set(directory.activities.map(\.id))
+        if endpointIDs != derivedIDs {
+            activityProblems.append("activities only derived \(sorted(derivedIDs.subtracting(endpointIDs))), "
+                + "only endpoint \(sorted(endpointIDs.subtracting(derivedIDs)))")
+        } else if shared.map(\.ID) != directory.activities.map(\.id) {
+            activityProblems.append("activity order differs from the endpoint's date DESC, id DESC")
+        }
+        let derivedActivities = Dictionary(uniqueKeysWithValues: directory.activities.map { ($0.id, $0) })
+        var participants = 0
+        for endpoint in shared {
+            let endpointParticipants = Set((endpoint.contacts ?? []).map(\.ID))
+            participants += endpointParticipants.count
+            guard let derived = derivedActivities[endpoint.ID] else { continue }
+            var differs: [String] = []
+            if derived.title != endpoint.title { differs.append("title") }
+            if derived.location != endpoint.location { differs.append("location") }
+            if derived.description != endpoint.description { differs.append("description") }
+            if abs(derived.date.timeIntervalSince(time(endpoint.date))) >= 0.001 { differs.append("date") }
+            let derivedParticipants = Set(derived.participants.map(\.rawValue))
+            if derivedParticipants != endpointParticipants {
+                differs.append("participants only derived "
+                    + "\(sorted(derivedParticipants.subtracting(endpointParticipants))), "
+                    + "only endpoint \(sorted(endpointParticipants.subtracting(derivedParticipants)))")
+            }
+            if !differs.isEmpty {
+                activityProblems.append("activity \(endpoint.ID): " + differs.joined(separator: ", "))
+            }
+        }
+        for problem in activityProblems { print("MISMATCH \(problem)") }
+        print("activities (endpoint): \(listed.count), with participants: \(shared.count), "
+            + "participants: \(participants), activity mismatches: \(activityProblems.count)")
 
         let ids = directory.contactIDs
         print("contacts in snapshot: \(ids.count); checking 4 endpoints each, about \(ids.count * 27 / 10) s")
@@ -119,12 +171,14 @@ struct LiveCheck {
             incoming rows (endpoint): \(incomingRows), collapsed as reciprocal: \(collapsedRows)
             jobs (endpoint): \(jobs)
             notes (endpoint): \(notes)
+            activities (endpoint): \(listed.count), with participants: \(shared.count), participants: \(participants)
             contacts with a mismatch: \(mismatches)
+            activity mismatches: \(activityProblems.count)
             """)
-        if mismatches > 0 {
+        if mismatches > 0 || !activityProblems.isEmpty {
             print("A contact edited during the check can mismatch; rerun before trusting a single one.")
         }
-        Foundation.exit(mismatches == 0 ? 0 : 1)
+        Foundation.exit(mismatches == 0 && activityProblems.isEmpty ? 0 : 1)
     }
 
     static func exit(_ message: String, _ code: Int32) -> Never {
@@ -149,6 +203,21 @@ private struct EndpointNote: Decodable {
     let ID: UInt
     let date: String
     let content: String
+}
+
+private struct EndpointActivity: Decodable {
+    struct Participant: Decodable { let ID: UInt }
+    let ID: UInt
+    let title: String
+    let description: String
+    let location: String
+    let date: String
+    let contacts: [Participant]?
+}
+
+private struct ActivitiesReply: Decodable {
+    let activities: [EndpointActivity]?
+    let total: Int
 }
 
 private struct NotesReply: Decodable { let notes: [EndpointNote]? }
