@@ -29,7 +29,8 @@ WildernessJ/moor-cat (private until release); MIT license (ADR-0001). Meant for 
   must accept Apple's new agreement at developer.apple.com/account.
 - **Live checks** (real server; `MEERKAT_URL` and `MEERKAT_TOKEN` in the environment, never as
   arguments): `make live-check` compares derived relationships, job order and notes with Meerkat's
-  per-contact endpoints, and derived activity participants with `GET /activities`;
+  per-contact endpoints, derived activity participants with `GET /activities`, and reminders
+  with `GET /reminders`;
   `make live-ui-test` drives the app on the simulator and saves screenshots to
   `build/LiveUI-*.xcresult`.
 - **Test data:** `make seed-dev` fills an empty Meerkat account with made-up contacts, links,

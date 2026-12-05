@@ -53,7 +53,7 @@ struct SnapshotFile: Sendable {
     // The header is the authenticated data, so an edited header fails like any other damage.
     // Bump the version when a Stored type changes shape (convention, not enforced: a new optional
     // field would read old files without complaint).
-    private static let formatVersion: UInt16 = 6
+    private static let formatVersion: UInt16 = 7
     private static let header = Data("MCSNAP".utf8) + withUnsafeBytes(of: formatVersion.bigEndian) { Data($0) }
 
     static func seal(_ snapshot: Snapshot, key: SnapshotKey) throws -> Data {
@@ -160,6 +160,7 @@ private struct StoredDetails: Codable {
     let customFields: [String: String]
     let employment: [StoredJob]
     let notes: [StoredNote]
+    let reminders: [StoredReminder]
 
     init(_ d: ContactDetails) {
         func values(_ list: [LabeledValue]) -> [Value] { list.map { Value(label: $0.label, value: $0.value) } }
@@ -189,6 +190,7 @@ private struct StoredDetails: Codable {
         customFields = d.customFields
         employment = d.employment.jobs.map(StoredJob.init)
         notes = d.notes.notes.map { StoredNote(id: $0.id, date: $0.date, content: $0.content) }
+        reminders = d.reminders.reminders.map(StoredReminder.init)
     }
 
     func details() throws -> ContactDetails {
@@ -206,7 +208,8 @@ private struct StoredDetails: Codable {
             deceasedDate: try parse(deceasedDate), howWeMet: howWeMet, foodPreference: foodPreference,
             contactInformation: contactInformation, customFields: customFields,
             employment: EmploymentHistory(try employment.map { try $0.job() }),
-            notes: ContactNotes(notes.map { Note(id: $0.id, date: $0.date, content: $0.content) })
+            notes: ContactNotes(notes.map { Note(id: $0.id, date: $0.date, content: $0.content) }),
+            reminders: ContactReminders(reminders.map { $0.reminder() })
         )
     }
 }
@@ -250,6 +253,25 @@ private struct StoredNote: Codable {
     let id: UInt
     let date: Date
     let content: String
+}
+
+/// The recurrence is stored as Meerkat's string, so a value Moor Cat doesn't know survives.
+private struct StoredReminder: Codable {
+    let id: UInt
+    let message: String
+    let remindAt: Date
+    let recurrence: String
+
+    init(_ reminder: Reminder) {
+        id = reminder.id
+        message = reminder.message
+        remindAt = reminder.remindAt
+        recurrence = reminder.recurrence.meerkatValue
+    }
+
+    func reminder() -> Reminder {
+        Reminder(id: id, message: message, remindAt: remindAt, recurrence: Recurrence(meerkat: recurrence))
+    }
 }
 
 private struct StoredActivity: Codable {
