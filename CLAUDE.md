@@ -25,7 +25,8 @@ WildernessJ/moor-cat (private until release); MIT license (ADR-0001). Meant for 
   `scripts/check-typetext.sh`, which fails when a UI test types outside `replaceText(in:with:)`;
   that helper refuses secure fields, so tests paste tokens (#5).
 - **Phone:** `make device` builds the Debug app and installs it on the one reachable iPhone
-  (`DEVICE=` picks another). If `xcodebuild` reports `PLA Update available`, the account holder
+  (`DEVICE=` picks another). A paired iPhone installs over the network; no cable is needed
+  when `xcrun devicectl list devices` shows it as `available (paired)`. If `xcodebuild` reports `PLA Update available`, the account holder
   must accept Apple's new agreement at developer.apple.com/account.
 - **Live checks** (real server; `MEERKAT_URL` and `MEERKAT_TOKEN` in the environment, never as
   arguments): `make live-check` compares derived relationships, job order and notes with Meerkat's
