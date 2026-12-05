@@ -237,12 +237,17 @@ final class LiveUITests: XCTestCase {
     private func openContactByLabel(_ app: XCUIApplication, rows: XCUIElementQuery,
                                     showing element: XCUIElement) -> Bool {
         var tried = Set<String>()
+        // The search field floats over the bottom rows; a tap there opens the keyboard instead.
+        let search = app.searchFields.firstMatch
+        func reachable(_ row: XCUIElement) -> Bool {
+            row.isHittable && (!search.exists || row.frame.maxY < search.frame.minY)
+        }
         for _ in 0..<15 {
-            let labels = rows.allElementsBoundByIndex.filter(\.isHittable).map(\.label)
+            let labels = rows.allElementsBoundByIndex.filter(reachable).map(\.label)
             for label in labels where !tried.contains(label) {
                 // Coming back from a contact can shift the list, so a label read earlier may be gone.
                 let row = rows.matching(NSPredicate(format: "label == %@", label)).firstMatch
-                guard row.exists && row.isHittable else { continue }
+                guard row.exists && reachable(row) else { continue }
                 tried.insert(label)
                 row.tap()
                 _ = app.navigationBars.firstMatch.waitForExistence(timeout: 2)

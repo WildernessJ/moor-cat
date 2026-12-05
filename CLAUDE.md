@@ -53,6 +53,11 @@ WildernessJ/moor-cat (private until release); MIT license (ADR-0001). Meant for 
   defaults or logs.
 - No code copied from LeoKlaus's third-party Meerkat iOS client or its API wrapper: both were
   published without a license (meerkat-crm#107, April 2026).
+- Read-only is the first phase, not the design: the app will edit (Jason, 2026-12-05). For each
+  resource the app shows, keep every field a user can set in Meerkat, in the model and the
+  snapshot, even when only editing would use it. Leave out only server bookkeeping (such as a
+  reminder's `email_sent` and `last_sent`). A write starts from a fresh GET, never from the
+  snapshot (ADR-0004). Convention, not enforced: no check compares the models with Meerkat's.
 - API reference for Meerkat 1.8.0: `docs/meerkat-api-1.8.0.md`, read from Meerkat's source.
 - Meerkat's `docs/openapi.json` documents only notes. For other endpoints, read Meerkat's source
   (MIT), mainly `backend/routes/routes.go` and its handlers. Code copied from Meerkat keeps its

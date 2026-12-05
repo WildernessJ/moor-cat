@@ -53,6 +53,10 @@ struct Reminder: Identifiable, Hashable, Sendable {
     let message: String
     let remindAt: Date
     let recurrence: Recurrence
+    /// Meerkat also sends the reminder by mail. Meerkat stores no value as false.
+    var byMail = false
+    /// On completion, the next date counts from the completion day, not from `remindAt`.
+    var reoccursFromCompletion = false
 
     /// Meerkat's web UI rule (utils/reminderDue.ts): overdue once the reminder's UTC day is before
     /// today's date where the user is, so a reminder due today is never overdue that day.

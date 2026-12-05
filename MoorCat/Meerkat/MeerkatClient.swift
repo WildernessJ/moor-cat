@@ -330,6 +330,8 @@ private struct WireReminder: Decodable {
     let message: String
     let remind_at: WireTime
     let recurrence: String
+    let by_mail: Bool?
+    let reoccur_from_completion: Bool?
 }
 
 private struct WireActivity: Decodable {
@@ -414,7 +416,8 @@ private extension Person {
                 notes: ContactNotes((wire.notes ?? []).map { Note(id: $0.ID, date: $0.date.date, content: $0.content) }),
                 reminders: ContactReminders((wire.reminders ?? []).map {
                     Reminder(id: $0.ID, message: $0.message, remindAt: $0.remind_at.date,
-                             recurrence: Recurrence(meerkat: $0.recurrence))
+                             recurrence: Recurrence(meerkat: $0.recurrence), byMail: $0.by_mail ?? false,
+                             reoccursFromCompletion: $0.reoccur_from_completion ?? false)
                 })
             )
         )

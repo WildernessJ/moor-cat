@@ -144,6 +144,9 @@ struct ReminderRow: Identifiable, Hashable, Sendable {
     /// Nil when the reminder doesn't repeat: Meerkat's web UI shows no recurrence for `once`.
     let recurrence: String?
     let isOverdue: Bool
+    let byMail: Bool
+    /// Meerkat's web UI shows "Flexible" only on a reminder that repeats.
+    let isFlexible: Bool
 }
 
 /// The contact's reminders, soonest first; none means no Reminders section. `now` and `timeZone`
@@ -152,7 +155,8 @@ func reminderRows(for person: Person, now: Date, timeZone: TimeZone) -> [Reminde
     person.details.reminders.reminders.map { reminder in
         ReminderRow(id: reminder.id, message: trimmed(reminder.message), day: reminder.remindAt.formattedMeerkatDay,
                     recurrence: reminder.recurrence == .once ? nil : reminder.recurrence.label,
-                    isOverdue: reminder.isOverdue(now: now, timeZone: timeZone))
+                    isOverdue: reminder.isOverdue(now: now, timeZone: timeZone), byMail: reminder.byMail,
+                    isFlexible: reminder.reoccursFromCompletion && reminder.recurrence != .once)
     }
 }
 

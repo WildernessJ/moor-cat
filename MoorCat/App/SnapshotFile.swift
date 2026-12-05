@@ -53,7 +53,7 @@ struct SnapshotFile: Sendable {
     // The header is the authenticated data, so an edited header fails like any other damage.
     // Bump the version when a Stored type changes shape (convention, not enforced: a new optional
     // field would read old files without complaint).
-    private static let formatVersion: UInt16 = 7
+    private static let formatVersion: UInt16 = 8
     private static let header = Data("MCSNAP".utf8) + withUnsafeBytes(of: formatVersion.bigEndian) { Data($0) }
 
     static func seal(_ snapshot: Snapshot, key: SnapshotKey) throws -> Data {
@@ -261,16 +261,21 @@ private struct StoredReminder: Codable {
     let message: String
     let remindAt: Date
     let recurrence: String
+    let byMail: Bool
+    let reoccursFromCompletion: Bool
 
     init(_ reminder: Reminder) {
         id = reminder.id
         message = reminder.message
         remindAt = reminder.remindAt
         recurrence = reminder.recurrence.meerkatValue
+        byMail = reminder.byMail
+        reoccursFromCompletion = reminder.reoccursFromCompletion
     }
 
     func reminder() -> Reminder {
-        Reminder(id: id, message: message, remindAt: remindAt, recurrence: Recurrence(meerkat: recurrence))
+        Reminder(id: id, message: message, remindAt: remindAt, recurrence: Recurrence(meerkat: recurrence),
+                 byMail: byMail, reoccursFromCompletion: reoccursFromCompletion)
     }
 }
 
