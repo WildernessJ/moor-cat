@@ -16,7 +16,7 @@ WildernessJ/moor-cat (private until release); MIT license (ADR-0001). Meant for 
 
 ## Commands
 - **Generate:** the Xcode project comes from `project.yml` (XcodeGen). `project.pbxproj` is
-  tracked; run `xcodegen generate` only when adding or removing a file, and commit the result.
+  tracked; run `xcodegen generate` after you change `project.yml` or add or remove a file, and commit the result.
 - **Build:** `make build` (generic iOS device, `CODE_SIGNING_ALLOWED=NO`).
 - **Test:** `make test` runs the suite on the iPhone 17 simulator (`SIM=` picks another), signed
   ad hoc: an unsigned simulator app gets no Keychain. Tests talk to `StubServer`, and the app
