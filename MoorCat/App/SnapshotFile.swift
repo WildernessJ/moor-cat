@@ -53,7 +53,7 @@ struct SnapshotFile: Sendable {
     // The header is the authenticated data, so an edited header fails like any other damage.
     // Bump the version when a Stored type changes shape (convention, not enforced: a new optional
     // field would read old files without complaint).
-    private static let formatVersion: UInt16 = 5
+    private static let formatVersion: UInt16 = 6
     private static let header = Data("MCSNAP".utf8) + withUnsafeBytes(of: formatVersion.bigEndian) { Data($0) }
 
     static func seal(_ snapshot: Snapshot, key: SnapshotKey) throws -> Data {
@@ -80,6 +80,7 @@ private struct StoredSnapshot: Codable {
     let fetchedAt: Date
     let people: [StoredPerson]
     let rows: [StoredRow]
+    let activities: [StoredActivity]
     let enabledFields: [String]
     let customFieldNames: [String]
 
@@ -87,12 +88,14 @@ private struct StoredSnapshot: Codable {
         fetchedAt = snapshot.fetchedAt
         people = snapshot.directory.people.map(StoredPerson.init)
         rows = snapshot.directory.rows.map(StoredRow.init)
+        activities = snapshot.directory.activities.map(StoredActivity.init)
         enabledFields = snapshot.fieldSettings.enabled.map(\.rawValue).sorted()
         customFieldNames = snapshot.fieldSettings.customFieldNames
     }
 
     func snapshot() throws -> Snapshot {
-        let directory = Directory(people: try people.map { try $0.person() }, rows: try rows.map { try $0.row() })
+        let directory = Directory(people: try people.map { try $0.person() }, rows: try rows.map { try $0.row() },
+                                  activities: activities.map { $0.activity() })
         let enabled = try enabledFields.map { key in
             guard let field = ContactField(rawValue: key) else { throw SnapshotFormatError() }
             return field
@@ -247,6 +250,27 @@ private struct StoredNote: Codable {
     let id: UInt
     let date: Date
     let content: String
+}
+
+private struct StoredActivity: Codable {
+    let id: UInt
+    let title, location, description: String
+    let date: Date
+    let participants: [UInt]
+
+    init(_ activity: Activity) {
+        id = activity.id
+        title = activity.title
+        location = activity.location
+        description = activity.description
+        date = activity.date
+        participants = activity.participants.map(\.rawValue).sorted()
+    }
+
+    func activity() -> Activity {
+        Activity(id: id, title: title, date: date, location: location, description: description,
+                 participants: Set(participants.map { ContactID(rawValue: $0) }))
+    }
 }
 
 private struct StoredRow: Codable {
