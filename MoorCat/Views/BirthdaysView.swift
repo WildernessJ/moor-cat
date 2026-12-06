@@ -15,13 +15,7 @@ struct BirthdaysView: View {
     }
 
     @ViewBuilder private var content: some View {
-        switch model.snapshot?.upcomingBirthdays(from: today) {
-        case nil:
-            ProgressView("Loading contacts…")
-        case .fieldOff:
-            ContentUnavailableView("Birthdays Are Off", systemImage: "gift",
-                                   description: Text("Birthdays are switched off in Meerkat's contact field settings."))
-        case .list(let entries):
+        if let entries = model.snapshot?.upcomingBirthdays(from: today) {
             List {
                 StaleSnapshotBanner()
                 ForEach(sections(entries)) { section in
@@ -39,6 +33,8 @@ struct BirthdaysView: View {
                 if entries.isEmpty { ContentUnavailableView("No Birthdays", systemImage: "gift") }
             }
             .refreshable { await model.refresh() }
+        } else {
+            ProgressView("Loading contacts…")
         }
     }
 

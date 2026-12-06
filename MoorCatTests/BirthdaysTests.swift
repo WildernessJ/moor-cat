@@ -65,10 +65,10 @@ import Testing
 }
 
 @Suite struct UpcomingBirthdaysTests {
-    @Test func contactsAndRelativesSoonestFirst() throws {
+    @Test func contactsAndRelativesSoonestFirst() {
         let snap = snapshot([person(1, "Alice", birthday: "1990-12-06"), person(2, "Bob", birthday: "--01-02")],
                             rows: [row(10, owner: 1, "Child", name: "Emma", birthday: "2019-12-25")])
-        let list = try entries(snap, CalendarDay(2026, 12, 6))
+        let list = entries(snap, CalendarDay(2026, 12, 6))
         #expect(list.map(\.celebrant.displayName) == ["Alice Smith", "Emma", "Bob Smith"])
         #expect(list.map(\.date) == [CalendarDay(2026, 12, 6), CalendarDay(2026, 12, 25), CalendarDay(2027, 1, 2)])
         #expect(list.map(\.daysAway) == [0, 19, 27])
@@ -77,51 +77,51 @@ import Testing
         #expect(list.map(\.id) == [.contact(id(1)), .row(10), .contact(id(2))])
     }
 
-    @Test func archivedDeceasedAndBirthdaylessContactsAreLeftOut() throws {
+    @Test func archivedDeceasedAndBirthdaylessContactsAreLeftOut() {
         let snap = snapshot([
             person(1, "Alice", birthday: "--03-01"),
             person(2, "Archie", birthday: "--03-02", archived: true),
             person(3, "Dora", birthday: "--03-03", deceased: true),
             person(4, "Nobby"),
         ])
-        #expect(try names(snap) == ["Alice Smith"])
+        #expect(names(snap) == ["Alice Smith"])
     }
 
-    @Test func unlinkedAndDanglingRowsAreRelatives() throws {
+    @Test func unlinkedAndDanglingRowsAreRelatives() {
         let snap = snapshot([person(1, "Alice")], rows: [
             row(10, owner: 1, "Child", name: "Emma", birthday: "--03-01"),
             row(11, owner: 1, "Child", linked: 99, name: "Finn", birthday: "--03-02"),
             row(12, owner: 1, "Child", name: "Gus"),
         ])
-        #expect(try names(snap) == ["Emma", "Finn"])
+        #expect(names(snap) == ["Emma", "Finn"])
     }
 
     /// The contact is the entry; the row's copy of the birthday is stale by design.
-    @Test func aRowLinkedToAContactInTheSnapshotIsThatContact() throws {
+    @Test func aRowLinkedToAContactInTheSnapshotIsThatContact() {
         let snap = snapshot([person(1, "Alice"), person(2, "Bob", birthday: "--05-05")],
                             rows: [row(10, owner: 1, "Child", linked: 2, name: "Bobby", birthday: "--04-04")])
-        let list = try entries(snap, CalendarDay(2026, 1, 1))
+        let list = entries(snap, CalendarDay(2026, 1, 1))
         #expect(list.map(\.celebrant.displayName) == ["Bob Smith"])
         #expect(list.map(\.date) == [CalendarDay(2026, 5, 5)])
     }
 
-    @Test func archivedAndDeceasedOwnersRelativesAreLeftOut() throws {
+    @Test func archivedAndDeceasedOwnersRelativesAreLeftOut() {
         let snap = snapshot([person(1, "Archie", archived: true), person(2, "Dora", deceased: true)], rows: [
             row(10, owner: 1, "Child", name: "Emma", birthday: "--03-01"),
             row(11, owner: 2, "Child", name: "Finn", birthday: "--03-02"),
         ])
-        #expect(try names(snap).isEmpty)
+        #expect(names(snap).isEmpty)
     }
 
     /// Bob has the lower contact id and row id, but Alice comes first in display order.
-    @Test func oneRelativeOnTwoOwnersIsOneEntry() throws {
+    @Test func oneRelativeOnTwoOwnersIsOneEntry() {
         let bob = person(1, "Bob")
         let alice = person(2, "Alice")
         let snap = snapshot([bob, alice], rows: [
             row(10, owner: 1, "Daughter", name: "zoë ", birthday: "2019-05-01"),
             row(30, owner: 2, "Child", name: "Zoe", birthday: "2019-05-01"),
         ])
-        let list = try entries(snap, CalendarDay(2026, 1, 1))
+        let list = entries(snap, CalendarDay(2026, 1, 1))
         #expect(list.map(\.celebrant) == [
             .relative(name: "Zoe", via: Via(owner: alice, label: "Child", rowID: 30),
                       alsoVia: [Via(owner: bob, label: "Daughter", rowID: 10)]),
@@ -130,38 +130,32 @@ import Testing
         #expect(list.first?.celebrant.opens == id(2))
     }
 
-    @Test func sameNameWithADifferentBirthdayIsTwoPeople() throws {
+    @Test func sameNameWithADifferentBirthdayIsTwoPeople() {
         let snap = snapshot([person(1, "Alice"), person(2, "Bob")], rows: [
             row(10, owner: 1, "Child", name: "Emma", birthday: "2019-05-01"),
             row(20, owner: 2, "Child", name: "Emma", birthday: "2019-05-02"),
         ])
-        #expect(try entries(snap, CalendarDay(2026, 1, 1)).map(\.id) == [.row(10), .row(20)])
+        #expect(entries(snap, CalendarDay(2026, 1, 1)).map(\.id) == [.row(10), .row(20)])
     }
 
-    @Test func blankNamesAreNeverMerged() throws {
+    @Test func blankNamesAreNeverMerged() {
         let snap = snapshot([person(1, "Alice"), person(2, "Bob")], rows: [
             row(10, owner: 1, "Child", name: "", birthday: "2019-05-01"),
             row(20, owner: 2, "Child", name: " ", birthday: "2019-05-01"),
         ])
-        let list = try entries(snap, CalendarDay(2026, 1, 1))
+        let list = entries(snap, CalendarDay(2026, 1, 1))
         #expect(list.map(\.id) == [.row(10), .row(20)])
         #expect(list.map(\.celebrant.displayName) == ["Unnamed", "Unnamed"])
     }
 
-    @Test func birthdayFieldOff() {
-        let settings = FieldSettings(enabled: FieldSettings.default.enabled.subtracting([.birthday]), customFieldNames: [])
-        let snap = snapshot([person(1, "Alice", birthday: "1990-12-06")], fieldSettings: settings)
-        #expect(snap.upcomingBirthdays(from: CalendarDay(2026, 12, 6)) == .fieldOff)
-    }
-
-    @Test func turningIsUnknownWithoutAYearAndBelowOne() throws {
+    @Test func turningIsUnknownWithoutAYearAndBelowOne() {
         let snap = snapshot([
             person(1, "A", birthday: "--01-05"),
             person(2, "B", birthday: "2026-01-10"),
             person(3, "C", birthday: "2027-01-15"),
             person(4, "D", birthday: "2030-01-20"),
         ])
-        let list = try entries(snap, CalendarDay(2026, 12, 6))
+        let list = entries(snap, CalendarDay(2026, 12, 6))
         #expect(list.map(\.celebrant.displayName) == ["A Smith", "B Smith", "C Smith", "D Smith"])
         #expect(list.map(\.turning) == [nil, 1, nil, nil])
     }
@@ -169,7 +163,7 @@ import Testing
     /// The list says "turns 27" on the day the contact page's age first says 27, not a day early.
     @Test func aLeaplingTurnsOnTheDayAgeCountsIt() throws {
         let snap = snapshot([person(1, "Leap", birthday: "2000-02-29")])
-        let entry = try #require(try entries(snap, CalendarDay(2027, 2, 20)).first)
+        let entry = try #require(entries(snap, CalendarDay(2027, 2, 20)).first)
         #expect(entry.date == CalendarDay(2027, 3, 1))
         #expect(entry.turning == 27)
         var utc = Calendar(identifier: .gregorian)
@@ -178,7 +172,7 @@ import Testing
         #expect(entry.birthday.age(on: CalendarDay(2027, 2, 28).utcMidnight, calendar: utc) == 26)
     }
 
-    @Test func sameDayOrdersByNameThenContactsThenId() throws {
+    @Test func sameDayOrdersByNameThenContactsThenId() {
         let people = [
             person(5, "Bob", birthday: "--12-24"), person(3, "Bob", birthday: "--12-24"),
             person(9, "amy", birthday: "--12-24"), person(7, "Zed", birthday: "--12-07"),
@@ -187,20 +181,20 @@ import Testing
                     row(20, owner: 3, "Child", name: "Bob Smith", birthday: "2011-12-24")]
         let expected: [UpcomingBirthday.ID] = [.contact(id(7)), .contact(id(9)), .contact(id(3)), .contact(id(5)),
                                                .row(20), .row(40)]
-        #expect(try entries(snapshot(people, rows: rows), CalendarDay(2026, 12, 6)).map(\.id) == expected)
-        #expect(try entries(snapshot(people.reversed(), rows: rows.reversed()), CalendarDay(2026, 12, 6)).map(\.id)
+        #expect(entries(snapshot(people, rows: rows), CalendarDay(2026, 12, 6)).map(\.id) == expected)
+        #expect(entries(snapshot(people.reversed(), rows: rows.reversed()), CalendarDay(2026, 12, 6)).map(\.id)
                 == expected)
     }
 
     /// Every day of a common and a leap year: each birthday once, within a year, on or after today.
-    @Test func everyBirthdayAppearsOnceWithinAYear() throws {
+    @Test func everyBirthdayAppearsOnceWithinAYear() {
         let raws = ["--01-01", "--02-28", "--02-29", "2000-02-29", "--03-01", "--12-31"]
         let snap = snapshot(raws.enumerated().map { person(UInt($0 + 1), "P\($0)", birthday: $1) })
         for year in [2027, 2028] {
             for month in 1...12 {
                 for day in 1...daysIn(month: month, year: year) {
                     let today = CalendarDay(year, month, day)
-                    let list = try entries(snap, today)
+                    let list = entries(snap, today)
                     #expect(Set(list.map(\.id)).count == raws.count, "\(today)")
                     #expect(list.allSatisfy { (0...365).contains($0.daysAway) && $0.date >= today }, "\(today)")
                 }
@@ -209,17 +203,16 @@ import Testing
     }
 }
 
-private func entries(_ snapshot: Snapshot, _ today: CalendarDay) throws -> [UpcomingBirthday] {
-    try #require(snapshot.upcomingBirthdays(from: today).entries)
+private func entries(_ snapshot: Snapshot, _ today: CalendarDay) -> [UpcomingBirthday] {
+    snapshot.upcomingBirthdays(from: today)
 }
 
-private func names(_ snapshot: Snapshot) throws -> [String] {
-    try entries(snapshot, CalendarDay(2026, 1, 1)).map(\.celebrant.displayName)
+private func names(_ snapshot: Snapshot) -> [String] {
+    entries(snapshot, CalendarDay(2026, 1, 1)).map(\.celebrant.displayName)
 }
 
-private func snapshot(_ people: [Person], rows: [RelationshipRow] = [],
-                      fieldSettings: FieldSettings = .default) -> Snapshot {
-    Snapshot(directory: Directory(people: people, rows: rows), fieldSettings: fieldSettings, fetchedAt: .now)
+private func snapshot(_ people: [Person], rows: [RelationshipRow] = []) -> Snapshot {
+    Snapshot(directory: Directory(people: people, rows: rows), fieldSettings: .default, fetchedAt: .now)
 }
 
 private func date(_ raw: String) -> PartialDate { PartialDate(meerkat: raw)! }
@@ -236,4 +229,21 @@ private func row(_ rowID: UInt, owner: UInt, _ label: String, linked: UInt? = ni
                  birthday: String = "") -> RelationshipRow {
     RelationshipRow(id: rowID, owner: id(owner), label: label, linked: linked.map(id), name: name,
                     birthday: PartialDate(meerkat: birthday))
+}
+
+@Suite struct RootTabTests {
+    @Test func birthdayOnShowsContactsThenBirthdays() {
+        let settings = FieldSettings(enabled: [.birthday], customFieldNames: [])
+        #expect(RootTab.visible(for: settings) == [.contacts, .birthdays])
+    }
+
+    @Test func birthdayOffShowsOnlyContacts() {
+        let settings = FieldSettings(enabled: FieldSettings.default.enabled.subtracting([.birthday]), customFieldNames: [])
+        #expect(RootTab.visible(for: settings) == [.contacts])
+    }
+
+    /// The fallback before the snapshot loads, and Meerkat's default for an account that never chose.
+    @Test func defaultSettingsShowBirthdays() {
+        #expect(RootTab.visible(for: .default) == [.contacts, .birthdays])
+    }
 }

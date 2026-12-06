@@ -66,26 +66,13 @@ struct UpcomingBirthday: Identifiable, Hashable, Sendable {
     }
 }
 
-enum UpcomingBirthdays: Hashable, Sendable {
-    /// The account switched the birthday field off, so Moor Cat hides birthdays, as ContactView does.
-    case fieldOff
-    /// Every included birthday exactly once, soonest first.
-    case list([UpcomingBirthday])
-
-    var entries: [UpcomingBirthday]? {
-        switch self {
-        case .fieldOff: nil
-        case .list(let entries): entries
-        }
-    }
-}
-
 extension Snapshot {
     /// Contacts, and relatives known only from a contact's relationship row, each within a year
     /// of `today`. Archived and deceased contacts are left out, and so are their rows' relatives,
-    /// as Meerkat does. A row linked to a contact in the snapshot is that contact's entry.
-    func upcomingBirthdays(from today: CalendarDay) -> UpcomingBirthdays {
-        guard fieldSettings.enabled.contains(.birthday) else { return .fieldOff }
+    /// as Meerkat does. A row linked to a contact in the snapshot is that contact's entry. Every
+    /// included birthday appears exactly once, soonest first. The birthday field setting is
+    /// `RootTab.visible`'s to honor: with it off, nothing shows this list.
+    func upcomingBirthdays(from today: CalendarDay) -> [UpcomingBirthday] {
         let people = directory.people
         let byID = Dictionary(uniqueKeysWithValues: people.map { ($0.id, $0) })
         let rank = Dictionary(uniqueKeysWithValues: people.enumerated().map { ($1.id, $0) })
@@ -136,14 +123,14 @@ extension Snapshot {
             return UpcomingBirthday(celebrant: celebrant, birthday: birthday, date: date,
                                     daysAway: today.days(until: date), turning: turning)
         }
-        return .list(entries.sorted { a, b in
+        return entries.sorted { a, b in
             if a.date != b.date { return a.date < b.date }
             switch a.celebrant.displayName.localizedStandardCompare(b.celebrant.displayName) {
             case .orderedAscending: return true
             case .orderedDescending: return false
             case .orderedSame: return Self.tieBreak(a.id) < Self.tieBreak(b.id)
             }
-        })
+        }
     }
 
     /// Contacts before relatives, then by id, so the order depends only on the data.
