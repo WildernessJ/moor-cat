@@ -137,13 +137,10 @@ private struct ReminderRowView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(row.message)
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 12) { due; recurrence }
-                VStack(alignment: .leading, spacing: 2) { due; recurrence }
-            }
-            .font(.subheadline)
+            sideBySideOrStacked { due; recurrence }
+                .font(.subheadline)
             if row.byMail || row.isFlexible {
-                HStack(spacing: 12) {
+                sideBySideOrStacked {
                     if row.byMail { Label("Email", systemImage: "envelope") }
                     if row.isFlexible { Label("Flexible", systemImage: "arrow.uturn.forward") }
                 }
@@ -161,6 +158,18 @@ private struct ReminderRowView: View {
             Button("Copy", systemImage: "doc.on.doc") { UIPasteboard.general.string = row.message }
         }
         .accessibilityIdentifier(row.isOverdue ? "reminder-overdue" : "reminder-row")
+    }
+
+    /// Side by side when the labels fit unwrapped, else one above the other. Without `fixedSize`
+    /// the row always "fits": SwiftUI wraps each label in a narrow column and breaks words at
+    /// large Dynamic Type sizes.
+    private func sideBySideOrStacked(@ViewBuilder _ labels: () -> some View) -> some View {
+        let labels = labels()
+        return ViewThatFits(in: .horizontal) {
+            HStack(spacing: 12) { labels }
+                .fixedSize(horizontal: true, vertical: false)
+            VStack(alignment: .leading, spacing: 2) { labels }
+        }
     }
 
     private var due: some View {
