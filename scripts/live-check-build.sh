@@ -1,0 +1,17 @@
+#!/bin/sh
+# Compile scripts/live-check.swift and the app domain files it uses into build/live-check.
+# Needs no credentials and no network. `make test-build` runs it, so a domain change that
+# breaks live-check fails before merge (#52).
+set -eu
+root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+mkdir -p "$root/build"
+swiftc -swift-version 6 -warnings-as-errors -parse-as-library -O \
+  -target "$(uname -m)-apple-macosx26.0" -module-name LiveCheck \
+  "$root/MoorCat/Domain/Directory.swift" \
+  "$root/MoorCat/Domain/ContactDetails.swift" \
+  "$root/MoorCat/Domain/Employment.swift" \
+  "$root/MoorCat/Domain/Timeline.swift" \
+  "$root/MoorCat/Domain/Reminders.swift" \
+  "$root/MoorCat/Meerkat/MeerkatClient.swift" \
+  "$root/scripts/live-check.swift" \
+  -o "$root/build/live-check"
