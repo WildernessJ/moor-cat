@@ -21,9 +21,10 @@ WildernessJ/moor-cat (private until release); MIT license (ADR-0001). Meant for 
 - **Test:** `make test` runs the suite on the iPhone 17 simulator (`SIM=` picks another), signed
   ad hoc: an unsigned simulator app gets no Keychain. Tests talk to `StubServer`, and the app
   shows nothing while it hosts them (convention, not enforced: an unstubbed client would go out).
-  `make test-build` compiles the tests and the live UI check without running them. It first runs
-  `scripts/check-typetext.sh`, which fails when a UI test types outside `replaceText(in:with:)`;
-  that helper refuses secure fields, so tests paste tokens (#5).
+  `make test-build` compiles the tests, the live UI check and live-check without running them. It
+  first runs `scripts/check-typetext.sh`, which fails when a UI test types outside
+  `replaceText(in:with:)`; that helper refuses secure fields, so tests paste tokens (#5). Then it
+  runs `make live-check-build`, which compiles live-check with no credentials or network (#52).
 - **Phone:** `make device` builds the Debug app and installs it on the one reachable iPhone
   (`DEVICE=` picks another). A paired iPhone installs over the network; no cable is needed
   when `xcrun devicectl list devices` shows it as `available (paired)`. If `xcodebuild` reports `PLA Update available`, the account holder
