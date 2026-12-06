@@ -29,6 +29,9 @@ if [ "${NO_UPLOAD:-}" = 1 ]; then
 fi
 
 echo "Uploading build $build to App Store Connect"
-xcodebuild -exportArchive -archivePath "$archive" -exportPath "$out/export" \
+# /usr/bin first: Xcode runs /usr/bin/rsync (openrsync), which starts its other side with the
+# first rsync on PATH. Homebrew's rsync 3.x rejects openrsync's -E, and the export fails with
+# "Copy failed".
+PATH=/usr/bin:/bin:/usr/sbin:/sbin:$PATH xcodebuild -exportArchive -archivePath "$archive" -exportPath "$out/export" \
     -exportOptionsPlist scripts/testflight-export.plist -allowProvisioningUpdates
 echo "Uploaded build $build (commit $commit). App Store Connect processes it before TestFlight shows it."
