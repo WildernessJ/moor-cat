@@ -63,6 +63,11 @@ WildernessJ/moor-cat (private until release); MIT license (ADR-0001). Meant for 
 - Meerkat's `docs/openapi.json` documents only notes. For other endpoints, read Meerkat's source
   (MIT), mainly `backend/routes/routes.go` and its handlers. Code copied from Meerkat keeps its
   MIT notice.
+- Layouts that change at large text sizes: use `dynamicTypeSize.isAccessibilitySize` with
+  `AnyLayout`, not `ViewThatFits`. Text that can wrap always "fits", so `ViewThatFits` picks the
+  first choice and breaks words; `fixedSize` on that choice hid the text on the phone (PR #55).
+  To check a layout before it goes to the phone, render the view with `ImageRenderer` in a
+  scratch unit test at both sizes. Convention, not enforced.
 - Don't call the app "official", and don't use the Meerkat name or logo as its branding
   (meerkat-crm#107: allowed only for open-source clients).
 
