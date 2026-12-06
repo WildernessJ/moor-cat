@@ -274,9 +274,10 @@ import Testing
         #expect(menu(phone: "ask her") == [])
     }
 
-    @Test func emailMenuOffersFaceTime() {
-        #expect(menu(email: "ada@example.org") == ["faceTime facetime://ada@example.org"])
-        #expect(menu(email: "ada+meerkat@example.org") == ["faceTime facetime://ada+meerkat@example.org"])
+    /// iOS shows its Call prompt for a FaceTime link to an email address, then starts no call.
+    /// Five link forms failed on Jason's iPhone, so email rows offer no FaceTime (#44).
+    @Test func emailMenuOffersNoFaceTime() {
+        #expect(menu(email: "ada@example.org") == [])
         #expect(menu(website: "example.org") == [])
     }
 
