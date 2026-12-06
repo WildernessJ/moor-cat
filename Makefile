@@ -3,10 +3,10 @@ PROJECT := MoorCat.xcodeproj
 SCHEME  := MoorCat
 SIM     ?= iPhone 17
 .DEFAULT_GOAL := help
-.PHONY: help build device test-build test live-check live-ui-test seed-dev
+.PHONY: help build device test-build test live-check live-check-build live-ui-test seed-dev
 
 help: ## List available targets
-	@grep -E '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*## "}{printf "  %-12s %s\n",$$1,$$2}'
+	@grep -E '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*## "}{printf "  %-16s %s\n",$$1,$$2}'
 
 build: ## Build for a generic iOS device, unsigned
 	xcodebuild -project $(PROJECT) -scheme $(SCHEME) -destination 'generic/platform=iOS' \
@@ -15,8 +15,9 @@ build: ## Build for a generic iOS device, unsigned
 device: ## Build and install on a reachable iPhone (DEVICE=<UDID or name> picks one)
 	scripts/device.sh
 
-test-build: ## Compile app, tests and the live UI check for the simulator without running them
+test-build: ## Compile app, tests, the live UI check and live-check without running them
 	scripts/check-typetext.sh
+	scripts/live-check-build.sh
 	xcodebuild -project $(PROJECT) -scheme $(SCHEME) -destination 'generic/platform=iOS Simulator' \
 	  build-for-testing CODE_SIGNING_ALLOWED=NO
 	xcodebuild -project $(PROJECT) -scheme MoorCatLiveUI -destination 'generic/platform=iOS Simulator' \
@@ -26,6 +27,9 @@ test-build: ## Compile app, tests and the live UI check for the simulator withou
 test: ## Run the tests on a simulator (needs an iOS Simulator runtime)
 	xcodebuild -project $(PROJECT) -scheme $(SCHEME) -destination 'platform=iOS Simulator,name=$(SIM)' \
 	  test CODE_SIGN_IDENTITY=-
+
+live-check-build: ## Compile live-check only (no credentials, no network)
+	scripts/live-check-build.sh
 
 live-check: ## Compare derived relationships, job order, notes, activities and reminders with a real server (MEERKAT_URL, MEERKAT_TOKEN)
 	scripts/live-check.sh
