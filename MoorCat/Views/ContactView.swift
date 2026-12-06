@@ -133,19 +133,22 @@ private struct ReminderSection: View {
 /// Overdue is said in words beside the red date, not by colour alone.
 private struct ReminderRowView: View {
     let row: ReminderRow
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(row.message)
-            sideBySideOrStacked { due; recurrence }
+            labelLayout { due; recurrence }
                 .font(.subheadline)
+                .fixedSize(horizontal: false, vertical: true)
             if row.byMail || row.isFlexible {
-                sideBySideOrStacked {
+                labelLayout {
                     if row.byMail { Label("Email", systemImage: "envelope") }
                     if row.isFlexible { Label("Flexible", systemImage: "arrow.uturn.forward") }
                 }
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
             }
             if row.isFlexible {
                 Text("When completed, the next reminder counts from the completion date.")
@@ -160,16 +163,12 @@ private struct ReminderRowView: View {
         .accessibilityIdentifier(row.isOverdue ? "reminder-overdue" : "reminder-row")
     }
 
-    /// Side by side when the labels fit unwrapped, else one above the other. Without `fixedSize`
-    /// the row always "fits": SwiftUI wraps each label in a narrow column and breaks words at
-    /// large Dynamic Type sizes.
-    private func sideBySideOrStacked(@ViewBuilder _ labels: () -> some View) -> some View {
-        let labels = labels()
-        return ViewThatFits(in: .horizontal) {
-            HStack(spacing: 12) { labels }
-                .fixedSize(horizontal: true, vertical: false)
-            VStack(alignment: .leading, spacing: 2) { labels }
-        }
+    /// Side by side at standard text sizes; one above the other at accessibility sizes, where
+    /// side by side would break words across lines.
+    private var labelLayout: AnyLayout {
+        dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
+            : AnyLayout(HStackLayout(spacing: 12))
     }
 
     private var due: some View {
