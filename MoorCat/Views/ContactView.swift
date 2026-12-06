@@ -133,22 +133,22 @@ private struct ReminderSection: View {
 /// Overdue is said in words beside the red date, not by colour alone.
 private struct ReminderRowView: View {
     let row: ReminderRow
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(row.message)
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 12) { due; recurrence }
-                VStack(alignment: .leading, spacing: 2) { due; recurrence }
-            }
-            .font(.subheadline)
+            labelLayout { due; recurrence }
+                .font(.subheadline)
+                .fixedSize(horizontal: false, vertical: true)
             if row.byMail || row.isFlexible {
-                HStack(spacing: 12) {
+                labelLayout {
                     if row.byMail { Label("Email", systemImage: "envelope") }
                     if row.isFlexible { Label("Flexible", systemImage: "arrow.uturn.forward") }
                 }
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
             }
             if row.isFlexible {
                 Text("When completed, the next reminder counts from the completion date.")
@@ -161,6 +161,14 @@ private struct ReminderRowView: View {
             Button("Copy", systemImage: "doc.on.doc") { UIPasteboard.general.string = row.message }
         }
         .accessibilityIdentifier(row.isOverdue ? "reminder-overdue" : "reminder-row")
+    }
+
+    /// Side by side at standard text sizes; one above the other at accessibility sizes, where
+    /// side by side would break words across lines.
+    private var labelLayout: AnyLayout {
+        dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
+            : AnyLayout(HStackLayout(spacing: 12))
     }
 
     private var due: some View {
