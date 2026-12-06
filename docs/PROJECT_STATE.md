@@ -16,9 +16,13 @@ _Last updated: 2026-12-06_
   PR #54: iOS starts no call from an email FaceTime link). Snapshot file format
   version 8.
 - Export compliance is settled (ADR-0006, PR #45): `ITSAppUsesNonExemptEncryption = NO`, no App
-  Store in France for now, no BIS annual report.
-- Installed on Jason's iPhone 17 Pro with `make device`, over the network: the build of PR #57
-  (2026-12-06). The app icon is the full badge on black, with a dark-mode version on a
+  Store in France for now, no BIS annual report. App Store Connect asked no encryption questions
+  for the first build.
+- TestFlight (#18): App Store Connect record "Moor Cat", `org.holdy.moorcat`, version 0.1.0. Build
+  `20261206.2223` (2026-12-06, the PR #57 code) is in the internal group, with automatic
+  distribution, and is installed on Jason's iPhone 17 Pro through TestFlight. Upload with
+  `make testflight`. TestFlight builds expire after 90 days.
+- The app icon is the full badge on black, with a dark-mode version on a
   transparent background (`design/README.md`); Jason approved both on the phone.
 - Dev Meerkat server (#32), seeded by `make seed-dev` (#33): 1,008 made-up contacts, 1,447
   contact notes, 302 activities, 151 reminders. Use it for live checks; its access is in `CLAUDE.local.md`. `make live-check`
@@ -27,7 +31,6 @@ _Last updated: 2026-12-06_
 ## Next up
 Plan to 1.0, approved by Jason 2026-12-04: the snapshot holds contact details (ADR-0004),
 TestFlight starts after group 3, and password sign-in is in 1.0.
-4. TestFlight: `[session]` #18 first build. Leave France out of App Store availability (ADR-0006).
 5. Screens: `[pstack]` #20 birthdays, `[pstack]` #21 upcoming reminders, `[session]` #22 circle
    filter, `[pstack]` #23 journal, `[pstack]` #42 settings with the maps app choice,
    `[pstack]` #47 setting to merge notes and activities into one timeline (off by default).
@@ -51,8 +54,8 @@ Not yet placed: `[session]` #39 live-check output when stdout is a file.
   (PR #55); only Large and the largest were seen.
 - Same-day notes: the app orders ties by id, newest first. Meerkat's web timeline keeps fetch
   order, so two web notes from the same day can appear in the other order there.
-- ADR-0006 rests on reading CryptoKit as encryption within the OS; Apple has not said so. The
-  first TestFlight upload (#18) shows whether App Store Connect skips the encryption questions.
+- ADR-0006 rests on reading CryptoKit as encryption within the OS; Apple has not said so. App
+  Store Connect skipped the encryption questions for the first build; App Review may still ask.
 - No test tells PhotoStore's write gate apart from download cancellation: removing the gate still
   passes `noWriteAfterClose`.
 - The live UI photo step finds no photo in the first 12 rows about 1.4% of the time (estimate).
