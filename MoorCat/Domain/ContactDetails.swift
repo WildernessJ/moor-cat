@@ -39,6 +39,12 @@ struct FieldSettings: Hashable, Sendable {
         self.customFieldNames = customFieldNames
     }
 
+    /// The birthday to show, or nil when the account switched the birthday field off. This covers
+    /// relatives' birthdays too, which Meerkat's web UI shows whatever the setting (#60).
+    func shownBirthday(_ birthday: PartialDate?) -> PartialDate? {
+        enabled.contains(.birthday) ? birthday : nil
+    }
+
     /// `nil` enabled keys mean the default; keys Moor Cat doesn't know are dropped, as the web UI does.
     init(meerkatEnabled: [String]?, customFieldNames: [String]?) {
         enabled = meerkatEnabled.map { Set($0.compactMap(ContactField.init(rawValue:))) } ?? Self.default.enabled
