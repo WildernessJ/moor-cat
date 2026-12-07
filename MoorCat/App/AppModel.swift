@@ -90,10 +90,8 @@ final class AppModel {
             snapshot = saved
         }
         do throws(MeerkatError) {
-            let fieldSettings = try await account.client.fieldSettings()
-            let directory = try await account.client.directory()
+            let fresh = try await account.client.snapshot()
             guard !Task.isCancelled else { return }
-            let fresh = Snapshot(directory: directory, fieldSettings: fieldSettings, fetchedAt: .now)
             snapshot = fresh
             refreshError = nil
             do {
@@ -102,7 +100,7 @@ final class AppModel {
                 let error = error as NSError
                 Self.log.error("Snapshot not saved: \(error.domain, privacy: .public) \(error.code, privacy: .public)")
             }
-            await account.photos.retain(directory)
+            await account.photos.retain(fresh.directory)
         } catch .tokenRejected {
             guard !Task.isCancelled else { return }
             forgetCredentials(notice: Self.message(for: .tokenRejected))

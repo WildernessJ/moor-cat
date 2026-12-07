@@ -144,8 +144,52 @@ import Testing
         async let second: Void = model.refresh()
         _ = await (first, second)
 
-        #expect(server.requests.count == 2, "one /users/me and one contacts page")
+        #expect(server.requests.count == 3, "one /users/me, one contacts page and one notes page")
         #expect(model.directory.search("").count == 1)
+    }
+
+    @Test func refreshKeepsTheJournalForOfflineUse() async throws {
+        let offline = Mutex(false)
+        let journal = Fixture.journal([
+            Fixture.note(8, owner: nil, date: "2026-11-02T00:00:00Z", content: "Older"),
+            Fixture.note(9, owner: nil, date: "2026-12-01T00:00:00Z", content: "Newer"),
+        ])
+        let body = Fixture.page([Fixture.contact(1, "Alice")], total: 1)
+        let server = StubServer(journal: { _ in
+            if offline.withLock({ $0 }) { throw URLError(.notConnectedToInternet) }
+            return .init(status: 200, body: journal)
+        }, contacts: { _ in .init(status: 200, body: body) })
+        let store = InMemoryCredentialStore(server.credentials)
+        let folder = Sample.temporaryFolder()
+        let first = makeModel(store, folder: folder)
+        await first.refresh()
+        #expect(first.snapshot?.journal.notes.map(\.content) == ["Newer", "Older"])
+
+        offline.withLock { $0 = true }
+        let relaunched = makeModel(store, folder: folder)
+        await relaunched.refresh()
+
+        #expect(relaunched.snapshot?.journal.notes.map(\.content) == ["Newer", "Older"])
+        #expect(relaunched.refreshError == .unreachable(.notConnectedToInternet))
+    }
+
+    @Test func failedJournalKeepsThePreviousSnapshot() async {
+        let calls = Counter()
+        let journal = Fixture.journal([Fixture.note(9, owner: nil, date: "2026-12-01T00:00:00Z", content: "Kept")])
+        let server = StubServer(journal: { _ in
+            calls.next() == 1
+                ? .init(status: 200, body: journal)
+                : .init(status: 500, body: Fixture.error("INTERNAL_ERROR", "boom"))
+        }, contacts: { _ in .init(status: 200, body: Fixture.page([Fixture.contact(1, "Alice")], total: 1)) })
+        let model = makeModel(InMemoryCredentialStore(server.credentials))
+
+        await model.refresh()
+        let before = model.snapshot?.fetchedAt
+        await model.refresh()
+
+        #expect(model.snapshot?.journal.notes.map(\.content) == ["Kept"])
+        #expect(model.snapshot?.fetchedAt == before)
+        #expect(model.refreshError == .server(code: "INTERNAL_ERROR", message: "boom"))
     }
 
     @Test func signOutDeletesStoredCredentialsAndSnapshot() async {
