@@ -1,6 +1,6 @@
 # Project State — Moor Cat
 
-_Last updated: 2026-12-06_
+_Last updated: 2026-12-07_
 
 ## Live now
 - Nothing is released; the GitHub repo is still private. Goals: `docs/GOALS.md` (public,
