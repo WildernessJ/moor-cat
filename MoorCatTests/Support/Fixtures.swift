@@ -80,7 +80,6 @@ enum Fixture {
         json(["contacts": contacts.map { $0 as Any } ?? NSNull(), "total": total, "page": page, "limit": 100])
     }
 
-    /// A page of `GET /notes`.
     static func journal(_ notes: [[String: Any]]?, total: Int? = nil, page: Int = 1) -> Data {
         json(["notes": notes.map { $0 as Any } ?? NSNull(), "total": total ?? notes?.count ?? 0, "page": page,
               "limit": 100])
