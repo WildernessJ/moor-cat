@@ -68,6 +68,34 @@ import Testing
         #expect(directory.contactIDs.count == 100)
     }
 
+    @Test func journalPagesEveryNoteWithNoContact() async throws {
+        let all = (1...250).map { id in
+            Fixture.note(id, owner: nil, date: String(format: "2026-%02d-01T09:00:00Z", 1 + id % 12), content: "n\(id)")
+        }
+        let pages = (1...3).map { page in
+            Fixture.journal(Array(all.dropFirst((page - 1) * 100).prefix(100)), total: all.count, page: page)
+        }
+        let server = StubServer { request in
+            let page = Int(query(request)["page"] ?? "") ?? 0
+            return .init(status: 200, body: pages.indices.contains(page - 1) ? pages[page - 1] : Data())
+        }
+        let journal = try await server.client().journal()
+
+        #expect(journal.notes.count == 250)
+        #expect(journal.notes.first?.date == (try Date.ISO8601FormatStyle().parse("2026-12-01T09:00:00Z")))
+        #expect(journal.notes.first?.id == 239)
+        #expect(server.requests.map { $0.url?.path() } == Array(repeating: "/api/v1/notes", count: 3))
+        #expect(server.requests.map { query($0)["page"] } == ["1", "2", "3"])
+        #expect(server.requests.allSatisfy { query($0)["limit"] == "100" })
+    }
+
+    @Test func nullNotesIsAnEmptyJournal() async throws {
+        let server = StubServer { _ in .init(status: 200, body: Fixture.journal(nil, total: 0)) }
+        let journal = try await server.client().journal()
+        #expect(journal == .empty)
+        #expect(server.requests.count == 1)
+    }
+
     @Test func decodesContactsAndRelationshipRows() async throws {
         let jpeg = Data([0xFF, 0xD8, 0xFF, 0xE0])
         let contacts = [

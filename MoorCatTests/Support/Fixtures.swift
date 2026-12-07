@@ -44,11 +44,11 @@ enum Fixture {
         ]
     }
 
-    /// `contact` is the zero Contact Meerkat always sends with a note.
-    static func note(_ id: Int, owner: Int, date: String, content: String) -> [String: Any] {
+    /// `contact` is the zero Contact Meerkat always sends with a note. A journal note has no owner.
+    static func note(_ id: Int, owner: Int?, date: String, content: String) -> [String: Any] {
         [
             "ID": id, "CreatedAt": "2026-12-04T16:08:01.442161126Z", "UpdatedAt": "2026-12-04T16:08:01.442161126Z",
-            "DeletedAt": NSNull(), "date": date, "content": content, "contact_id": owner,
+            "DeletedAt": NSNull(), "date": date, "content": content, "contact_id": owner.map { $0 as Any } ?? NSNull(),
             "contact": contact(0, "", last: "", relationships: nil),
         ]
     }
@@ -78,6 +78,12 @@ enum Fixture {
 
     static func page(_ contacts: [[String: Any]]?, total: Int, page: Int = 1) -> Data {
         json(["contacts": contacts.map { $0 as Any } ?? NSNull(), "total": total, "page": page, "limit": 100])
+    }
+
+    /// A page of `GET /notes`.
+    static func journal(_ notes: [[String: Any]]?, total: Int? = nil, page: Int = 1) -> Data {
+        json(["notes": notes.map { $0 as Any } ?? NSNull(), "total": total ?? notes?.count ?? 0, "page": page,
+              "limit": 100])
     }
 
     static let me = user()
