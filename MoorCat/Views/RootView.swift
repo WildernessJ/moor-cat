@@ -1,11 +1,15 @@
 import SwiftUI
 
 enum RootTab: String {
-    case contacts, reminders, birthdays
+    case contacts, reminders, birthdays, journal
 
-    /// Reminders has no field in Meerkat, so its tab always shows.
-    static func visible(for settings: FieldSettings) -> [RootTab] {
-        settings.enabled.contains(.birthday) ? [.contacts, .reminders, .birthdays] : [.contacts, .reminders]
+    /// Reminders has no field in Meerkat, so its tab always shows. Before the first snapshot:
+    /// Meerkat's default fields and no journal (ADR-0007).
+    static func visible(for snapshot: Snapshot?) -> [RootTab] {
+        var tabs: [RootTab] = [.contacts, .reminders]
+        if (snapshot?.fieldSettings ?? .default).enabled.contains(.birthday) { tabs.append(.birthdays) }
+        if snapshot?.journal.notes.isEmpty == false { tabs.append(.journal) }
+        return tabs
     }
 }
 
@@ -28,7 +32,7 @@ struct RootView: View {
     }
 
     private func signedIn(server: ServerURL) -> some View {
-        let tabs = RootTab.visible(for: model.snapshot?.fieldSettings ?? .default)
+        let tabs = RootTab.visible(for: model.snapshot)
         return TabView(selection: $tab) {
             Tab("Contacts", systemImage: "person.2", value: RootTab.contacts) {
                 NavigationStack { ContactListView(server: server).contactDestinations() }
@@ -41,8 +45,14 @@ struct RootView: View {
                     NavigationStack { BirthdaysView().contactDestinations() }
                 }
             }
+            if tabs.contains(.journal) {
+                Tab("Journal", systemImage: "book", value: RootTab.journal) {
+                    NavigationStack { JournalView().contactDestinations() }
+                }
+            }
         }
-        // The restored or selected tab can disappear when a refresh turns its field off.
+        // The restored or selected tab can disappear when a refresh turns its field off or empties
+        // the journal.
         .onChange(of: tabs, initial: true) { _, tabs in
             if !tabs.contains(tab) { tab = .contacts }
         }
