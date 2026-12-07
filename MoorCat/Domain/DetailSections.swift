@@ -167,7 +167,7 @@ private func rows(for field: ContactField, of person: Person) -> [DetailRow] {
     case .jobTitle: return textRow("Job Title", details.jobTitle)
     case .role: return textRow("Role", details.role)
     case .workInformation: return textRow("Work Information", details.workInformation)
-    case .gender: return textRow("Gender", genderLabels[details.gender] ?? details.gender)
+    case .gender: return textRow("Gender", genderLabel(details.gender))
     case .birthday: return [] // The header shows it.
     case .anniversary: return textRow("Anniversary", details.anniversary?.formattedDate() ?? "")
     case .isDeceased:
@@ -178,10 +178,6 @@ private func rows(for field: ContactField, of person: Person) -> [DetailRow] {
     case .contactInformation: return textRow("Additional Contact Information", details.contactInformation)
     }
 }
-
-private let genderLabels = [
-    "male": "Male", "female": "Female", "other": "Other", "prefer_not_to_say": "Prefer not to say",
-]
 
 /// Shown only when it says more than the display name: a prefix, middle name or suffix, or a
 /// first name the nickname hides.

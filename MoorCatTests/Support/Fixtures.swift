@@ -22,12 +22,13 @@ enum Fixture {
     }
 
     static func relationship(
-        _ id: Int, owner: Int, type: String, name: String, linked: Int? = nil, birthday: String = ""
+        _ id: Int, owner: Int, type: String, name: String, linked: Int? = nil, birthday: String = "",
+        gender: String = ""
     ) -> [String: Any] {
         [
             "ID": id, "CreatedAt": "2026-12-01T21:38:05.85206637Z",
             "UpdatedAt": "2026-12-01T21:38:05.85206637Z", "DeletedAt": NSNull(),
-            "name": name, "type": type, "gender": "", "birthday": birthday, "contact_id": owner,
+            "name": name, "type": type, "gender": gender, "birthday": birthday, "contact_id": owner,
             "related_contact_id": linked.map { $0 as Any } ?? NSNull(),
         ]
     }
