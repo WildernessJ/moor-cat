@@ -294,7 +294,7 @@ struct Directory: Sendable {
         return .unlinked(name: row.name, birthday: row.birthday)
     }
 
-    private static func fold(_ s: String) -> String {
+    static func fold(_ s: String) -> String {
         s.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
     }
 }
