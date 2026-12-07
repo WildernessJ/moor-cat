@@ -1,10 +1,11 @@
 import SwiftUI
 
 enum RootTab: String {
-    case contacts, birthdays
+    case contacts, reminders, birthdays
 
+    /// Reminders has no field in Meerkat, so its tab always shows.
     static func visible(for settings: FieldSettings) -> [RootTab] {
-        settings.enabled.contains(.birthday) ? [.contacts, .birthdays] : [.contacts]
+        settings.enabled.contains(.birthday) ? [.contacts, .reminders, .birthdays] : [.contacts, .reminders]
     }
 }
 
@@ -26,18 +27,24 @@ struct RootView: View {
         }
     }
 
-    @ViewBuilder private func signedIn(server: ServerURL) -> some View {
-        if RootTab.visible(for: model.snapshot?.fieldSettings ?? .default) == [.contacts] {
-            NavigationStack { ContactListView(server: server).contactDestinations() }
-        } else {
-            TabView(selection: $tab) {
-                Tab("Contacts", systemImage: "person.2", value: RootTab.contacts) {
-                    NavigationStack { ContactListView(server: server).contactDestinations() }
-                }
+    private func signedIn(server: ServerURL) -> some View {
+        let tabs = RootTab.visible(for: model.snapshot?.fieldSettings ?? .default)
+        return TabView(selection: $tab) {
+            Tab("Contacts", systemImage: "person.2", value: RootTab.contacts) {
+                NavigationStack { ContactListView(server: server).contactDestinations() }
+            }
+            Tab("Reminders", systemImage: "bell", value: RootTab.reminders) {
+                NavigationStack { RemindersView().contactDestinations() }
+            }
+            if tabs.contains(.birthdays) {
                 Tab("Birthdays", systemImage: "gift", value: RootTab.birthdays) {
                     NavigationStack { BirthdaysView().contactDestinations() }
                 }
             }
+        }
+        // The restored or selected tab can disappear when a refresh turns its field off.
+        .onChange(of: tabs, initial: true) { _, tabs in
+            if !tabs.contains(tab) { tab = .contacts }
         }
     }
 }
