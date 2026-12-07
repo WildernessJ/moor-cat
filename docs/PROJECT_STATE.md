@@ -18,7 +18,8 @@ _Last updated: 2026-12-07_
 - Circle filter (#22, PR #65): a toolbar menu narrows the contact list to one circle, built from
   the snapshot's non-archived contacts. Relationship rows show the gender ("Child · Female"),
   hidden with the gender field off. The snapshot keeps circles and relationship gender.
-  Checked in the simulator against the dev server; not yet on the phone.
+  Jason checked the filter, the gender on rows, and the gender field off on his phone
+  (2026-12-07, `make device` build).
 - Birthdays tab (#20, PR #59, ADR-0007): every birthday once over the coming year, worked out
   from the snapshot, with unlinked relatives ("Child of …") and Feb 29 on Mar 1 in common years.
   With the birthday field off in Meerkat there is no Birthdays tab. Jason checked both on his
@@ -62,8 +63,6 @@ TestFlight starts after group 3, and password sign-in is in 1.0.
   duplicate cards). That bug is in CardDAV, not the REST API this app uses.
 
 ## Unverified
-- Circle filter and relationship gender (PR #65): not yet seen on the phone. The first launch
-  after the update drops the saved snapshot (format 9) and downloads it again.
 - The contact page does not show a contact's circles; Meerkat's web contact page does. Not filed.
 - Jason checked reminders, activities, notes, a web-made note, VoiceOver, the largest text size
   and cellular with VPN on his phone (2026-12-06) on dev-server contacts, then spot-checked his
