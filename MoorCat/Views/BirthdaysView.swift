@@ -38,7 +38,6 @@ struct BirthdaysView: View {
         }
     }
 
-    /// "Today", then one section per month, with the year when it isn't this year.
     private func sections(_ entries: [UpcomingBirthday]) -> [BirthdaySection] {
         var sections: [BirthdaySection] = []
         for entry in entries {
@@ -69,7 +68,6 @@ private struct BirthdayRow: View {
     var body: some View {
         HStack(spacing: 12) {
             avatar
-            // Side by side at standard text sizes; the date under the name at accessibility sizes.
             let layout = dynamicTypeSize.isAccessibilitySize
                 ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
                 : AnyLayout(HStackLayout(spacing: 8))
@@ -107,7 +105,6 @@ private struct BirthdayRow: View {
         }
     }
 
-    /// "Child of Alice Smith and Bob Smith"; each owner's own label when the labels differ.
     private var caption: String? {
         guard case .relative(_, let via, let alsoVia) = entry.celebrant else { return nil }
         let vias = [via] + alsoVia
@@ -123,14 +120,5 @@ private struct BirthdayRow: View {
         case 1: "Tomorrow"
         default: entry.date.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
         }
-    }
-}
-
-private extension CalendarDay {
-    /// In UTC, the zone `utcMidnight` is built in, so the day shown is this day.
-    func formatted(_ style: Date.FormatStyle) -> String {
-        var style = style
-        style.timeZone = .gmt
-        return utcMidnight.formatted(style)
     }
 }

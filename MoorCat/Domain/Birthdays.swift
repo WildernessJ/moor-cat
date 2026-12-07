@@ -35,7 +35,6 @@ enum Celebrant: Hashable, Sendable {
         }
     }
 
-    /// Where a tap goes: the contact itself, or the relative's first owner.
     var opens: ContactID {
         switch self {
         case .contact(let person): person.id
@@ -53,7 +52,6 @@ struct UpcomingBirthday: Identifiable, Hashable, Sendable {
     let celebrant: Celebrant
     let birthday: PartialDate
     let date: CalendarDay
-    /// 0 is today.
     let daysAway: Int
     /// The age reached on `date`; nil when the year is unknown or the result is under 1.
     let turning: Int?
@@ -70,8 +68,7 @@ extension Snapshot {
     /// Contacts, and relatives known only from a contact's relationship row, each within a year
     /// of `today`. Archived and deceased contacts are left out, and so are their rows' relatives,
     /// as Meerkat does. A row linked to a contact in the snapshot is that contact's entry. Every
-    /// included birthday appears exactly once, soonest first. The birthday field setting is
-    /// `RootTab.visible`'s to honor: with it off, nothing shows this list.
+    /// included birthday appears exactly once, soonest first.
     func upcomingBirthdays(from today: CalendarDay) -> [UpcomingBirthday] {
         let people = directory.people
         let byID = Dictionary(uniqueKeysWithValues: people.map { ($0.id, $0) })
@@ -133,7 +130,6 @@ extension Snapshot {
         }
     }
 
-    /// Contacts before relatives, then by id, so the order depends only on the data.
     private static func tieBreak(_ id: UpcomingBirthday.ID) -> (Int, UInt) {
         switch id {
         case .contact(let contact): (0, contact.rawValue)

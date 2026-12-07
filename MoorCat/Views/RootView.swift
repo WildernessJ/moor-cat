@@ -3,8 +3,6 @@ import SwiftUI
 enum RootTab: String {
     case contacts, birthdays
 
-    /// The tabs the account's field settings allow, Contacts first. With the birthday field off
-    /// there is no Birthdays tab, as ContactView hides the birthday.
     static func visible(for settings: FieldSettings) -> [RootTab] {
         settings.enabled.contains(.birthday) ? [.contacts, .birthdays] : [.contacts]
     }
@@ -28,8 +26,6 @@ struct RootView: View {
         }
     }
 
-    /// With Contacts the only tab there is no tab bar. A stored Birthdays selection is kept while
-    /// the tab is hidden, so it comes back if the field is switched on again.
     @ViewBuilder private func signedIn(server: ServerURL) -> some View {
         if RootTab.visible(for: model.snapshot?.fieldSettings ?? .default) == [.contacts] {
             NavigationStack { ContactListView(server: server).contactDestinations() }
@@ -47,7 +43,6 @@ struct RootView: View {
 }
 
 extension View {
-    /// Every tab's stack opens contacts the same way.
     func contactDestinations() -> some View {
         navigationDestination(for: ContactID.self) { ContactView(id: $0) }
     }

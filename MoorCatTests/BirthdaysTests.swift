@@ -39,7 +39,6 @@ import Testing
         #expect(today.days(until: next) == 364)
     }
 
-    /// From 2 March 2027 to 1 March 2028 crosses 29 February 2028.
     @Test func yesterdaysBirthdayAcrossALeapDayIs365DaysAway() {
         let today = CalendarDay(2027, 3, 2)
         let next = date("--03-01").nextOccurrence(onOrAfter: today)
@@ -113,7 +112,6 @@ import Testing
         #expect(names(snap).isEmpty)
     }
 
-    /// Bob has the lower contact id and row id, but Alice comes first in display order.
     @Test func oneRelativeOnTwoOwnersIsOneEntry() {
         let bob = person(1, "Bob")
         let alice = person(2, "Alice")
@@ -160,7 +158,6 @@ import Testing
         #expect(list.map(\.turning) == [nil, 1, nil, nil])
     }
 
-    /// The list says "turns 27" on the day the contact page's age first says 27, not a day early.
     @Test func aLeaplingTurnsOnTheDayAgeCountsIt() throws {
         let snap = snapshot([person(1, "Leap", birthday: "2000-02-29")])
         let entry = try #require(entries(snap, CalendarDay(2027, 2, 20)).first)
@@ -168,8 +165,11 @@ import Testing
         #expect(entry.turning == 27)
         var utc = Calendar(identifier: .gregorian)
         utc.timeZone = .gmt
-        #expect(entry.birthday.age(on: entry.date.utcMidnight, calendar: utc) == entry.turning)
-        #expect(entry.birthday.age(on: CalendarDay(2027, 2, 28).utcMidnight, calendar: utc) == 26)
+        func instant(_ day: CalendarDay) -> Date {
+            utc.date(from: DateComponents(year: day.year, month: day.month, day: day.day))!
+        }
+        #expect(entry.birthday.age(on: instant(entry.date), calendar: utc) == entry.turning)
+        #expect(entry.birthday.age(on: instant(CalendarDay(2027, 2, 28)), calendar: utc) == 26)
     }
 
     @Test func sameDayOrdersByNameThenContactsThenId() {
@@ -186,7 +186,6 @@ import Testing
                 == expected)
     }
 
-    /// Every day of a common and a leap year: each birthday once, within a year, on or after today.
     @Test func everyBirthdayAppearsOnceWithinAYear() {
         let raws = ["--01-01", "--02-28", "--02-29", "2000-02-29", "--03-01", "--12-31"]
         let snap = snapshot(raws.enumerated().map { person(UInt($0 + 1), "P\($0)", birthday: $1) })

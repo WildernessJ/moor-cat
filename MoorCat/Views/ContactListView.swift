@@ -57,7 +57,6 @@ struct ContactListView: View {
     }
 }
 
-/// Shown at the top of a list when the last refresh failed and the list comes from older data.
 struct StaleSnapshotBanner: View {
     @Environment(AppModel.self) private var model
 

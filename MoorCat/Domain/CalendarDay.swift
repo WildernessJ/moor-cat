@@ -15,7 +15,6 @@ struct CalendarDay: Hashable, Comparable, Sendable {
         self.day = day
     }
 
-    /// The date where the user is.
     init(_ instant: Date, in timeZone: TimeZone) {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = timeZone
@@ -30,8 +29,14 @@ struct CalendarDay: Hashable, Comparable, Sendable {
         Self.utc.dateComponents([.day], from: utcMidnight, to: later.utcMidnight).day!
     }
 
-    /// For display only, and only with a UTC format style: any other zone can shift the day.
-    var utcMidnight: Date {
+    /// Formatted in UTC, the zone the day's instant is built in, so the day shown is this day.
+    func formatted(_ style: Date.FormatStyle) -> String {
+        var style = style
+        style.timeZone = .gmt
+        return utcMidnight.formatted(style)
+    }
+
+    private var utcMidnight: Date {
         Self.utc.date(from: DateComponents(year: year, month: month, day: day))!
     }
 
