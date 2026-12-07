@@ -19,6 +19,8 @@ _Last updated: 2026-12-07_
   from the snapshot, with unlinked relatives ("Child of …") and Feb 29 on Mar 1 in common years.
   With the birthday field off in Meerkat there is no Birthdays tab. Jason checked both on his
   phone (2026-12-06, `make device` build).
+- With the birthday field off, the contact page hides relatives' birthdays too (#60, PR #63),
+  unlike Meerkat's web UI. Jason checked it on his phone (2026-12-07).
 - Reminders tab (#21, PR #62): every reminder in the snapshot, in sections Overdue (oldest
   first), Today, then by month; a tap opens the contact. It always shows, so the tab bar is now
   permanent (ADR-0007 addendum). Jason checked the list, a tap into a contact, Copy, and the
@@ -83,10 +85,6 @@ TestFlight starts after group 3, and password sign-in is in 1.0.
   tabs spin; only
   Contacts shows the error and Try Again
   (noted on #26).
-- With the birthday field off, the contact page hides relatives' birthdays as well as the
-  header birthday (#60, PR #63). Meerkat's web UI still shows relatives' birthdays; Jason chose
-  to hide them. The first phone check (2026-12-07) ran a build from before PR #63 and still showed them;
-  a fresh `make device` build is installed, not yet rechecked.
 - The live UI test has no search step: the bottom search field took no focus in 2 of 6 runs (#4).
 - The unit-test host hides the app UI by checking `XCTestConfigurationFilePath` (convention, not
   enforced).
