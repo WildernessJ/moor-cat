@@ -119,34 +119,55 @@ struct MeerkatClient: Sendable {
         _ = try await get("users/me", query: [], as: WireMe.self)
     }
 
+    /// The app's one download. One request at a time, because Meerkat's rate limit counts them
+    /// all; the first failed request throws, so no caller gets half a snapshot.
+    func snapshot() async throws(MeerkatError) -> Snapshot {
+        let fieldSettings = try await fieldSettings()
+        let directory = try await directory()
+        let journal = try await journal()
+        return Snapshot(directory: directory, journal: journal, fieldSettings: fieldSettings, fetchedAt: .now)
+    }
+
     func fieldSettings() async throws(MeerkatError) -> FieldSettings {
         let me = try await get("users/me", query: [], as: WireMe.self)
         return FieldSettings(meerkatEnabled: me.enabled_contact_fields, customFieldNames: me.custom_field_names)
     }
 
     func directory() async throws(MeerkatError) -> Directory {
-        var contacts: [WireContact] = []
-        var page = 1
-        while true {
-            let result = try await get("contacts", query: [
-                URLQueryItem(name: "page", value: String(page)),
-                URLQueryItem(name: "limit", value: String(Self.pageSize)),
-                URLQueryItem(name: "sort", value: "id"),
-                URLQueryItem(name: "order", value: "asc"),
-                URLQueryItem(name: "include_archived", value: "true"),
-                URLQueryItem(name: "includes", value: "relationships,employment_history,notes,activities,reminders"),
-                URLQueryItem(name: "fields", value: Self.contactFields),
-            ], as: WireContactPage.self)
-            let batch = result.contacts ?? []
-            contacts += batch
-            guard !batch.isEmpty, contacts.count < result.total else { break }
-            page += 1
-        }
+        let contacts = try await allPages("contacts", query: [
+            URLQueryItem(name: "sort", value: "id"),
+            URLQueryItem(name: "order", value: "asc"),
+            URLQueryItem(name: "include_archived", value: "true"),
+            URLQueryItem(name: "includes", value: "relationships,employment_history,notes,activities,reminders"),
+            URLQueryItem(name: "fields", value: Self.contactFields),
+        ], as: WireContactPage.self)
         return Directory(
             people: contacts.map(Person.init(wire:)),
             rows: contacts.flatMap { ($0.relationships ?? []).map(RelationshipRow.init(wire:)) },
             activities: Self.activities(of: contacts)
         )
+    }
+
+    /// `GET /notes` lists only the notes that belong to no contact.
+    func journal() async throws(MeerkatError) -> Journal {
+        Journal(try await allPages("notes", query: [], as: WireNotePage.self).map(Note.init(wire:)))
+    }
+
+    private func allPages<Page: WirePage>(_ path: String, query: [URLQueryItem], as _: Page.Type)
+        async throws(MeerkatError) -> [Page.Item] {
+        var items: [Page.Item] = []
+        var page = 1
+        while true {
+            let result = try await get(path, query: [
+                URLQueryItem(name: "page", value: String(page)),
+                URLQueryItem(name: "limit", value: String(Self.pageSize)),
+            ] + query, as: Page.self)
+            let batch = result.items ?? []
+            items += batch
+            guard !batch.isEmpty, items.count < result.total else { break }
+            page += 1
+        }
+        return items
     }
 
     /// The list sends each contact's activities without their `contacts`, so an activity's
@@ -242,9 +263,22 @@ struct MeerkatClient: Sendable {
     }
 }
 
-private struct WireContactPage: Decodable {
+private protocol WirePage: Decodable {
+    associatedtype Item: Decodable
+    var items: [Item]? { get }
+    var total: Int { get }
+}
+
+private struct WireContactPage: WirePage {
     let contacts: [WireContact]?
     let total: Int
+    var items: [WireContact]? { contacts }
+}
+
+private struct WireNotePage: WirePage {
+    let notes: [WireNote]?
+    let total: Int
+    var items: [WireNote]? { notes }
 }
 
 private struct WireContact: Decodable {
@@ -415,7 +449,7 @@ private extension Person {
                 contactInformation: wire.contact_information,
                 customFields: wire.custom_fields ?? [:],
                 employment: EmploymentHistory((wire.employment_histories ?? []).map(Job.init(wire:))),
-                notes: ContactNotes((wire.notes ?? []).map { Note(id: $0.ID, date: $0.date.date, content: $0.content) }),
+                notes: ContactNotes((wire.notes ?? []).map(Note.init(wire:))),
                 reminders: ContactReminders((wire.reminders ?? []).map {
                     Reminder(id: $0.ID, message: $0.message, remindAt: $0.remind_at.date,
                              recurrence: Recurrence(meerkat: $0.recurrence), byMail: $0.by_mail ?? false,
@@ -425,6 +459,10 @@ private extension Person {
             circles: wire.circles ?? []
         )
     }
+}
+
+private extension Note {
+    init(wire: WireNote) { self.init(id: wire.ID, date: wire.date.date, content: wire.content) }
 }
 
 private extension LabeledValue {

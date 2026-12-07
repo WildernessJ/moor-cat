@@ -318,10 +318,11 @@ struct Directory: Sendable {
     }
 }
 
-/// One account's contacts, its field choices, and when the server sent them. `fetchedAt` is saved
-/// with the data, so after a relaunch it still says how old the contacts are.
+/// One account's contacts, its journal, its field choices, and when the server sent them.
+/// `fetchedAt` is saved with the data, so after a relaunch it still says how old the contacts are.
 struct Snapshot: Sendable {
     let directory: Directory
+    let journal: Journal
     let fieldSettings: FieldSettings
     let fetchedAt: Date
 }

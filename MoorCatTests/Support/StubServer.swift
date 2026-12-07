@@ -23,10 +23,16 @@ final class StubServer: Sendable {
         StubProtocol.register(self)
     }
 
-    /// A server whose `GET /users/me` answers `me`; `contacts` answers every other request.
-    convenience init(me: Data = Fixture.me, contacts: @escaping Handler) {
+    /// A server whose `GET /users/me` answers `me` and `GET /notes` answers `journal`, an empty
+    /// journal unless told otherwise; `contacts` answers every other request, `contacts/:id/notes` too.
+    convenience init(me: Data = Fixture.me,
+                     journal: @escaping Handler = { _ in Reply(status: 200, body: Fixture.journal([])) },
+                     contacts: @escaping Handler) {
         self.init { request in
-            request.url?.path().hasSuffix("/users/me") == true ? Reply(status: 200, body: me) : try contacts(request)
+            let path = request.url?.path() ?? ""
+            if path.hasSuffix("/users/me") { return Reply(status: 200, body: me) }
+            if path.hasSuffix("/api/v1/notes") { return try journal(request) }
+            return try contacts(request)
         }
     }
 

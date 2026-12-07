@@ -60,6 +60,18 @@ import Testing
         #expect(restored.directory.page(for: ada.id)?.person.details == Sample.fullDetails)
     }
 
+    @Test func roundTripKeepsTheJournal() throws {
+        let journal = Journal([
+            Note(id: 70, date: Date(timeIntervalSince1970: 1_796_157_657.746), content: "Walked to the moor.\n\nRain."),
+            Note(id: 71, date: Date(timeIntervalSince1970: 1_731_160_800), content: "Zoë's café"),
+        ])
+        let key = SnapshotKey(Sample.credentials)
+
+        let restored = try SnapshotFile.open(try SnapshotFile.seal(Sample.snapshot(journal: journal), key: key), key: key)
+
+        #expect(restored.journal == journal)
+    }
+
     @Test func roundTripKeepsActivitiesAndTheirParticipants() throws {
         let key = SnapshotKey(Sample.credentials)
         let restored = try SnapshotFile.open(try SnapshotFile.seal(Sample.snapshot(), key: key), key: key).directory
@@ -199,9 +211,9 @@ enum Sample {
         ])
     )
 
-    static func snapshot(_ directory: Directory = family, settings: FieldSettings = .default,
-                         fetchedAt: Date = .now) -> Snapshot {
-        Snapshot(directory: directory, fieldSettings: settings, fetchedAt: fetchedAt)
+    static func snapshot(_ directory: Directory = family, journal: Journal = .empty,
+                         settings: FieldSettings = .default, fetchedAt: Date = .now) -> Snapshot {
+        Snapshot(directory: directory, journal: journal, fieldSettings: settings, fetchedAt: fetchedAt)
     }
 
     static func temporaryFolder() -> URL {

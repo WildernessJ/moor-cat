@@ -53,7 +53,7 @@ struct SnapshotFile: Sendable {
     // The header is the authenticated data, so an edited header fails like any other damage.
     // Bump the version when a Stored type changes shape (convention, not enforced: a new optional
     // field would read old files without complaint).
-    private static let formatVersion: UInt16 = 9
+    private static let formatVersion: UInt16 = 10
     private static let header = Data("MCSNAP".utf8) + withUnsafeBytes(of: formatVersion.bigEndian) { Data($0) }
 
     static func seal(_ snapshot: Snapshot, key: SnapshotKey) throws -> Data {
@@ -81,6 +81,7 @@ private struct StoredSnapshot: Codable {
     let people: [StoredPerson]
     let rows: [StoredRow]
     let activities: [StoredActivity]
+    let journal: [StoredNote]
     let enabledFields: [String]
     let customFieldNames: [String]
 
@@ -89,6 +90,7 @@ private struct StoredSnapshot: Codable {
         people = snapshot.directory.people.map(StoredPerson.init)
         rows = snapshot.directory.rows.map(StoredRow.init)
         activities = snapshot.directory.activities.map(StoredActivity.init)
+        journal = snapshot.journal.notes.map(StoredNote.init)
         enabledFields = snapshot.fieldSettings.enabled.map(\.rawValue).sorted()
         customFieldNames = snapshot.fieldSettings.customFieldNames
     }
@@ -100,7 +102,7 @@ private struct StoredSnapshot: Codable {
             guard let field = ContactField(rawValue: key) else { throw SnapshotFormatError() }
             return field
         }
-        return Snapshot(directory: directory,
+        return Snapshot(directory: directory, journal: Journal(journal.map { $0.note() }),
                         fieldSettings: FieldSettings(enabled: Set(enabled), customFieldNames: customFieldNames),
                         fetchedAt: fetchedAt)
     }
@@ -191,7 +193,7 @@ private struct StoredDetails: Codable {
         contactInformation = d.contactInformation
         customFields = d.customFields
         employment = d.employment.jobs.map(StoredJob.init)
-        notes = d.notes.notes.map { StoredNote(id: $0.id, date: $0.date, content: $0.content) }
+        notes = d.notes.notes.map(StoredNote.init)
         reminders = d.reminders.reminders.map(StoredReminder.init)
     }
 
@@ -210,7 +212,7 @@ private struct StoredDetails: Codable {
             deceasedDate: try parse(deceasedDate), howWeMet: howWeMet, foodPreference: foodPreference,
             contactInformation: contactInformation, customFields: customFields,
             employment: EmploymentHistory(try employment.map { try $0.job() }),
-            notes: ContactNotes(notes.map { Note(id: $0.id, date: $0.date, content: $0.content) }),
+            notes: ContactNotes(notes.map { $0.note() }),
             reminders: ContactReminders(reminders.map { $0.reminder() })
         )
     }
@@ -255,6 +257,16 @@ private struct StoredNote: Codable {
     let id: UInt
     let date: Date
     let content: String
+
+    init(_ note: Note) {
+        id = note.id
+        date = note.date
+        content = note.content
+    }
+
+    func note() -> Note {
+        Note(id: id, date: date, content: content)
+    }
 }
 
 /// The recurrence is stored as Meerkat's string, so a value Moor Cat doesn't know survives.
