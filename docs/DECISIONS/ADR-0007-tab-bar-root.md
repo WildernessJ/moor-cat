@@ -43,6 +43,14 @@ birthday field off there is no Birthdays tab. With only one visible tab, the roo
 tab. Convention, not enforced: nothing stops a new screen from adding its own
 `navigationDestination` for `ContactID`.
 
+## Addendum 2026-12-06: the Reminders tab always shows
+
+Reminders (#21) has no field in Meerkat. An account cannot switch reminders off, so the
+Reminders tab always shows. `RootTab.visible(for:)` always returns Contacts and Reminders. The
+tab bar is now permanent, and the root with no tab bar is gone. Only Birthdays still depends on
+a field. When a refresh removes the selected tab, the root selects Contacts.
+
 ## Links
 
 - PR #59 (#20).
+- #21: the Reminders tab.
