@@ -97,6 +97,26 @@ import Testing
         #expect(bob.outgoing.isEmpty)
     }
 
+    @Test func decodesCirclesAndRelationshipGender() async throws {
+        let contacts = [
+            Fixture.contact(1, "Alice", relationships: [
+                Fixture.relationship(10, owner: 1, type: "Child", name: "Kid", gender: "female"),
+            ], details: ["circles": ["Family", "Book Club"]]),
+            Fixture.contact(2, "Bob"),
+        ]
+        let body = Fixture.page(contacts, total: 2)
+        let server = StubServer { _ in .init(status: 200, body: body) }
+        let directory = try await server.client().directory()
+
+        let alice = try #require(directory.page(for: ContactID(rawValue: 1)))
+        #expect(alice.person.circles == ["Family", "Book Club"])
+        #expect(alice.outgoing.first?.other == .unlinked(name: "Kid", birthday: nil, gender: "female"))
+        #expect(directory.rows.map(\.gender) == ["female"])
+        #expect(directory.page(for: ContactID(rawValue: 2))?.person.circles == [])
+        let asked = (query(try #require(server.requests.first))["fields"] ?? "").split(separator: ",")
+        #expect(asked.contains("circles"))
+    }
+
     @Test func directoryParsesPhotoFilename() async throws {
         let contacts = [
             Fixture.contact(1, "Alice", photo: "4f1c9a2e-0d1b-4c55-9e2a-7d3b1c0e5f6a_photo.jpg"),

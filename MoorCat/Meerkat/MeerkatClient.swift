@@ -173,7 +173,7 @@ struct MeerkatClient: Sendable {
         "ID", "firstname", "lastname", "nickname", "birthday", "archived", "photo", "photo_thumbnail",
         "emails", "phones", "addresses", "urls", "impps", "prefix", "middle_name", "suffix",
         "organization", "department", "job_title", "role", "work_information", "gender", "anniversary",
-        "is_deceased", "deceased_date", "how_we_met", "food_preference", "contact_information", "custom_fields",
+        "is_deceased", "deceased_date", "how_we_met", "food_preference", "contact_information", "custom_fields", "circles",
     ].joined(separator: ",")
 
     /// `GET /contacts/:id/profile_picture`: 404 is `.notFound`.
@@ -277,6 +277,7 @@ private struct WireContact: Decodable {
     let food_preference: String
     let contact_information: String
     let custom_fields: [String: String]?
+    let circles: [String]?
     let relationships: [WireRelationship]?
     let employment_histories: [WireJob]?
     let notes: [WireNote]?
@@ -302,6 +303,7 @@ private struct WireRelationship: Decodable {
     let ID: UInt
     let name: String
     let type: String
+    let gender: String
     let birthday: String
     let contact_id: UInt
     let related_contact_id: UInt?
@@ -419,7 +421,8 @@ private extension Person {
                              recurrence: Recurrence(meerkat: $0.recurrence), byMail: $0.by_mail ?? false,
                              reoccursFromCompletion: $0.reoccur_from_completion ?? false)
                 })
-            )
+            ),
+            circles: wire.circles ?? []
         )
     }
 }
@@ -444,7 +447,8 @@ private extension RelationshipRow {
             label: wire.type,
             linked: wire.related_contact_id.flatMap { $0 == 0 ? nil : ContactID(rawValue: $0) },
             name: wire.name,
-            birthday: PartialDate(meerkat: wire.birthday)
+            birthday: PartialDate(meerkat: wire.birthday),
+            gender: wire.gender
         )
     }
 }

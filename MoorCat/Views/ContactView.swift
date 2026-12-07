@@ -19,7 +19,8 @@ struct ContactView: View {
                             .foregroundStyle(.secondary)
                     }
                     ForEach(page.outgoing + page.incoming) { tie in
-                        TieRow(tie: tie, birthday: settings.shownBirthday(tie.other.birthday))
+                        TieRow(tie: tie, gender: settings.shownGender(tie.other.gender),
+                               birthday: settings.shownBirthday(tie.other.birthday))
                     }
                 }
                 ForEach(sections.filter { $0.group != .communication && $0.group != .notes }, id: \.group,
@@ -184,6 +185,7 @@ private struct ActivityRow: View {
 
 private struct TieRow: View {
     let tie: Tie
+    let gender: String?
     let birthday: PartialDate?
 
     var body: some View {
@@ -199,7 +201,7 @@ private struct TieRow: View {
 
     private var label: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(tie.caption)
+            Text([tie.caption, gender].compactMap(\.self).joined(separator: " · "))
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
             Text(tie.other.displayName)

@@ -45,6 +45,12 @@ struct FieldSettings: Hashable, Sendable {
         enabled.contains(.birthday) ? birthday : nil
     }
 
+    /// The gender label to show, or nil when there is none or the gender field is off.
+    func shownGender(_ gender: String) -> String? {
+        guard enabled.contains(.gender), !gender.isEmpty else { return nil }
+        return genderLabel(gender)
+    }
+
     /// `nil` enabled keys mean the default; keys Moor Cat doesn't know are dropped, as the web UI does.
     init(meerkatEnabled: [String]?, customFieldNames: [String]?) {
         enabled = meerkatEnabled.map { Set($0.compactMap(ContactField.init(rawValue:))) } ?? Self.default.enabled
@@ -95,3 +101,12 @@ struct ContactDetails: Hashable, Sendable {
     var notes = ContactNotes.empty
     var reminders = ContactReminders.empty
 }
+
+/// Meerkat's label for one of its gender values; a value it doesn't know shows as it is.
+func genderLabel(_ gender: String) -> String {
+    genderLabels[gender] ?? gender
+}
+
+private let genderLabels = [
+    "male": "Male", "female": "Female", "other": "Other", "prefer_not_to_say": "Prefer not to say",
+]
