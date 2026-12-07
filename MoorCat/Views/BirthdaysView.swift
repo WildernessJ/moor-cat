@@ -1,5 +1,4 @@
 import SwiftUI
-import UIKit
 
 struct BirthdaysView: View {
     @Environment(AppModel.self) private var model
@@ -8,10 +7,7 @@ struct BirthdaysView: View {
     var body: some View {
         content
             .navigationTitle("Birthdays")
-            // Posted at midnight and on a time zone change; queued while the app is suspended.
-            .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in
-                today = CalendarDay(.now, in: .current)
-            }
+            .tracksToday($today)
     }
 
     @ViewBuilder private var content: some View {

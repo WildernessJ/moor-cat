@@ -58,18 +58,12 @@ struct Reminder: Identifiable, Hashable, Sendable {
     /// On completion, the next date counts from the completion day, not from `remindAt`.
     var reoccursFromCompletion = false
 
+    /// The UTC day of `remindAt`: the day Meerkat stores and shows.
+    var day: CalendarDay { CalendarDay(remindAt, in: .gmt) }
+
     /// Meerkat's web UI rule (utils/reminderDue.ts): overdue once the reminder's UTC day is before
     /// today's date where the user is, so a reminder due today is never overdue that day.
-    func isOverdue(now: Date, timeZone: TimeZone) -> Bool {
-        var local = Calendar(identifier: .gregorian)
-        local.timeZone = timeZone
-        var utc = Calendar(identifier: .gregorian)
-        utc.timeZone = .gmt
-        guard let today = utc.date(from: local.dateComponents([.year, .month, .day], from: now)) else {
-            return false
-        }
-        return remindAt < today
-    }
+    func isOverdue(on today: CalendarDay) -> Bool { day < today }
 }
 
 /// A contact's reminders, soonest first: `remind_at ASC` as `GET /reminders` sends them, then id

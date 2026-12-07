@@ -1,0 +1,62 @@
+import SwiftUI
+
+/// Overdue is said in words beside the red date, not by colour alone.
+struct ReminderRowView: View {
+    let row: ReminderRow
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(row.message)
+            labelLayout { due; recurrence }
+                .font(.subheadline)
+                .fixedSize(horizontal: false, vertical: true)
+            if row.byMail || row.isFlexible {
+                labelLayout {
+                    if row.byMail { Label("Email", systemImage: "envelope") }
+                    if row.isFlexible { Label("Flexible", systemImage: "arrow.uturn.forward") }
+                }
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            }
+            if row.isFlexible {
+                Text("When completed, the next reminder counts from the completion date.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .accessibilityElement(children: .combine)
+        .contextMenu {
+            Button("Copy", systemImage: "doc.on.doc") { UIPasteboard.general.string = row.message }
+        }
+    }
+
+    /// Side by side at standard text sizes; one above the other at accessibility sizes, where
+    /// side by side would break words across lines.
+    private var labelLayout: AnyLayout {
+        dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
+            : AnyLayout(HStackLayout(spacing: 12))
+    }
+
+    private var due: some View {
+        Label {
+            if row.isOverdue {
+                Text("\(Text("Overdue").bold()) \(row.day)")
+            } else {
+                Text(row.day)
+            }
+        } icon: {
+            Image(systemName: row.isOverdue ? "exclamationmark.circle.fill" : "calendar")
+        }
+        .foregroundStyle(row.isOverdue ? Color.red : Color.secondary)
+    }
+
+    @ViewBuilder private var recurrence: some View {
+        if let recurrence = row.recurrence {
+            Label(recurrence, systemImage: "repeat")
+                .foregroundStyle(.secondary)
+        }
+    }
+}

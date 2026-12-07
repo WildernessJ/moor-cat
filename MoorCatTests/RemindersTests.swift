@@ -37,7 +37,7 @@ import Testing
         for zone in ["America/Los_Angeles", "America/New_York", "UTC", "Europe/Berlin", "Asia/Tokyo"] {
             let tz = TimeZone(identifier: zone)!
             for hour in [0, 12, 23] {
-                #expect(!dueDecember5.isOverdue(now: local("2026-12-05", hour: hour, in: tz), timeZone: tz),
+                #expect(!dueDecember5.isOverdue(on: CalendarDay(local("2026-12-05", hour: hour, in: tz), in: tz)),
                         "\(zone) \(hour):00")
             }
         }
@@ -46,7 +46,7 @@ import Testing
     @Test func dueYesterdayIsOverdueJustAfterLocalMidnight() {
         for zone in ["America/Los_Angeles", "UTC", "Asia/Tokyo"] {
             let tz = TimeZone(identifier: zone)!
-            #expect(dueDecember5.isOverdue(now: local("2026-12-06", hour: 0, minute: 1, in: tz), timeZone: tz),
+            #expect(dueDecember5.isOverdue(on: CalendarDay(local("2026-12-06", hour: 0, minute: 1, in: tz), in: tz)),
                     "\(zone)")
         }
     }
@@ -56,37 +56,38 @@ import Testing
     @Test func aUSEveningAfterUTCMidnightIsStillToday() {
         let newYork = TimeZone(identifier: "America/New_York")!
         let now = instant("2026-12-06T00:01:00Z")
-        #expect(!dueDecember5.isOverdue(now: now, timeZone: newYork))
-        #expect(dueDecember5.isOverdue(now: now, timeZone: .gmt))
-        #expect(dueDecember5.isOverdue(now: instant("2026-12-06T05:00:00Z"), timeZone: newYork))
+        #expect(!dueDecember5.isOverdue(on: CalendarDay(now, in: newYork)))
+        #expect(dueDecember5.isOverdue(on: CalendarDay(now, in: .gmt)))
+        #expect(dueDecember5.isOverdue(on: CalendarDay(instant("2026-12-06T05:00:00Z"), in: newYork)))
     }
 
     /// East of UTC the local day starts before the UTC one: at 15:00 UTC on December 5 it is
     /// already December 6 in Tokyo.
     @Test func eastOfUTCTheNextDayComesFirst() {
         let tokyo = TimeZone(identifier: "Asia/Tokyo")!
-        #expect(!dueDecember5.isOverdue(now: instant("2026-12-05T14:59:59Z"), timeZone: tokyo))
-        #expect(dueDecember5.isOverdue(now: instant("2026-12-05T15:00:00Z"), timeZone: tokyo))
-        #expect(!dueDecember5.isOverdue(now: instant("2026-12-05T15:00:00Z"), timeZone: .gmt))
+        #expect(!dueDecember5.isOverdue(on: CalendarDay(instant("2026-12-05T14:59:59Z"), in: tokyo)))
+        #expect(dueDecember5.isOverdue(on: CalendarDay(instant("2026-12-05T15:00:00Z"), in: tokyo)))
+        #expect(!dueDecember5.isOverdue(on: CalendarDay(instant("2026-12-05T15:00:00Z"), in: .gmt)))
     }
 
     @Test func dueLaterIsNotOverdue() {
-        #expect(!reminder(1, "2026-12-06T00:00:00Z").isOverdue(now: instant("2026-12-05T23:59:59Z"), timeZone: .gmt))
-        #expect(!reminder(1, "2027-06-01T00:00:00Z").isOverdue(now: instant("2026-12-05T12:00:00Z"), timeZone: .gmt))
+        #expect(!reminder(1, "2026-12-06T00:00:00Z").isOverdue(on: CalendarDay(instant("2026-12-05T23:59:59Z"), in: .gmt)))
+        #expect(!reminder(1, "2027-06-01T00:00:00Z").isOverdue(on: CalendarDay(instant("2026-12-05T12:00:00Z"), in: .gmt)))
     }
 
     @Test func yearBoundaryComparesCalendarDays() {
         let tz = TimeZone(identifier: "America/Chicago")!
         let newYearsDay = local("2027-01-01", hour: 12, in: tz)
-        #expect(reminder(1, "2026-12-31T00:00:00Z").isOverdue(now: newYearsDay, timeZone: tz))
-        #expect(!reminder(1, "2027-01-01T00:00:00Z").isOverdue(now: newYearsDay, timeZone: tz))
+        #expect(reminder(1, "2026-12-31T00:00:00Z").isOverdue(on: CalendarDay(newYearsDay, in: tz)))
+        #expect(!reminder(1, "2027-01-01T00:00:00Z").isOverdue(on: CalendarDay(newYearsDay, in: tz)))
     }
 
     /// Another API client can store a time of day; only its UTC day counts, as in the web UI.
     @Test func aTimeOfDayLaterTodayThatHasPassedIsNotOverdue() {
         let afternoon = reminder(1, "2026-12-05T15:00:00Z")
-        #expect(!afternoon.isOverdue(now: instant("2026-12-05T20:00:00Z"), timeZone: .gmt))
-        #expect(afternoon.isOverdue(now: instant("2026-12-06T00:00:00Z"), timeZone: .gmt))
+        #expect(afternoon.day == CalendarDay(2026, 12, 5))
+        #expect(!afternoon.isOverdue(on: CalendarDay(instant("2026-12-05T20:00:00Z"), in: .gmt)))
+        #expect(afternoon.isOverdue(on: CalendarDay(instant("2026-12-06T00:00:00Z"), in: .gmt)))
     }
 }
 
