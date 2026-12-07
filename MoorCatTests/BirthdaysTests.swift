@@ -211,7 +211,7 @@ private func names(_ snapshot: Snapshot) -> [String] {
 }
 
 private func snapshot(_ people: [Person], rows: [RelationshipRow] = []) -> Snapshot {
-    Snapshot(directory: Directory(people: people, rows: rows), fieldSettings: .default, fetchedAt: .now)
+    Snapshot(directory: Directory(people: people, rows: rows), journal: .empty, fieldSettings: .default, fetchedAt: .now)
 }
 
 private func date(_ raw: String) -> PartialDate { PartialDate(meerkat: raw)! }

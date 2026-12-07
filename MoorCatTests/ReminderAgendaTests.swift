@@ -106,7 +106,7 @@ private func ids(_ agenda: [AgendaSection]) -> [[UInt]] {
 }
 
 private func snapshot(_ people: [Person]) -> Snapshot {
-    Snapshot(directory: Directory(people: people, rows: []), fieldSettings: .default, fetchedAt: .now)
+    Snapshot(directory: Directory(people: people, rows: []), journal: .empty, fieldSettings: .default, fetchedAt: .now)
 }
 
 private func person(_ id: UInt, _ first: String, archived: Bool = false, deceased: Bool = false,

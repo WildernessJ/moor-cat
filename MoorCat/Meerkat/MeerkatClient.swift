@@ -119,6 +119,15 @@ struct MeerkatClient: Sendable {
         _ = try await get("users/me", query: [], as: WireMe.self)
     }
 
+    /// The app's one download. One request at a time, because Meerkat's rate limit counts them
+    /// all; the first failed request throws, so no caller gets half a snapshot.
+    func snapshot() async throws(MeerkatError) -> Snapshot {
+        let fieldSettings = try await fieldSettings()
+        let directory = try await directory()
+        let journal = try await journal()
+        return Snapshot(directory: directory, journal: journal, fieldSettings: fieldSettings, fetchedAt: .now)
+    }
+
     func fieldSettings() async throws(MeerkatError) -> FieldSettings {
         let me = try await get("users/me", query: [], as: WireMe.self)
         return FieldSettings(meerkatEnabled: me.enabled_contact_fields, customFieldNames: me.custom_field_names)
