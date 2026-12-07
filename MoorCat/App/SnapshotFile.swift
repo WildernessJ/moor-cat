@@ -53,7 +53,7 @@ struct SnapshotFile: Sendable {
     // The header is the authenticated data, so an edited header fails like any other damage.
     // Bump the version when a Stored type changes shape (convention, not enforced: a new optional
     // field would read old files without complaint).
-    private static let formatVersion: UInt16 = 8
+    private static let formatVersion: UInt16 = 9
     private static let header = Data("MCSNAP".utf8) + withUnsafeBytes(of: formatVersion.bigEndian) { Data($0) }
 
     static func seal(_ snapshot: Snapshot, key: SnapshotKey) throws -> Data {
@@ -116,6 +116,7 @@ private struct StoredPerson: Codable {
     let thumbnailJPEG: Data?
     let photo: String?
     let details: StoredDetails
+    let circles: [String]
 
     init(_ person: Person) {
         id = person.id.rawValue
@@ -127,6 +128,7 @@ private struct StoredPerson: Codable {
         thumbnailJPEG = person.thumbnailJPEG
         photo = person.photo?.serverName
         details = StoredDetails(person.details)
+        circles = person.circles
     }
 
     func person() throws -> Person {
@@ -136,7 +138,7 @@ private struct StoredPerson: Codable {
         }
         return Person(id: ContactID(rawValue: id), firstName: firstName, lastName: lastName, nickname: nickname,
                       birthday: try parse(birthday), isArchived: isArchived, thumbnailJPEG: thumbnailJPEG,
-                      photo: photo, details: try details.details())
+                      photo: photo, details: try details.details(), circles: circles)
     }
 }
 
@@ -307,6 +309,7 @@ private struct StoredRow: Codable {
     let linked: UInt?
     let name: String
     let birthday: String?
+    let gender: String
 
     init(_ row: RelationshipRow) {
         id = row.id
@@ -315,11 +318,13 @@ private struct StoredRow: Codable {
         linked = row.linked?.rawValue
         name = row.name
         birthday = row.birthday?.meerkatString
+        gender = row.gender
     }
 
     func row() throws -> RelationshipRow {
         RelationshipRow(id: id, owner: ContactID(rawValue: owner), label: label,
-                        linked: linked.map { ContactID(rawValue: $0) }, name: name, birthday: try parse(birthday))
+                        linked: linked.map { ContactID(rawValue: $0) }, name: name, birthday: try parse(birthday),
+                        gender: gender)
     }
 }
 

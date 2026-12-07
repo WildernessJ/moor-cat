@@ -36,9 +36,9 @@ WildernessJ/moor-cat (private until release); MIT license (ADR-0001). Meant for 
   disk or in the repo. The app record is `org.holdy.moorcat` in App Store Connect. Leave France out
   of App Store availability (ADR-0006).
 - **Live checks** (real server; `MEERKAT_URL` and `MEERKAT_TOKEN` in the environment, never as
-  arguments): `make live-check` compares derived relationships, job order and notes with Meerkat's
-  per-contact endpoints, derived activity participants with `GET /activities`, and reminders
-  with `GET /reminders`;
+  arguments): `make live-check` compares derived relationships (with their gender), job order and
+  notes with Meerkat's per-contact endpoints, derived activity participants with `GET /activities`,
+  reminders with `GET /reminders`, and circle members with `GET /contacts?circle=`;
   `make live-ui-test` drives the app on the simulator and saves screenshots to
   `build/LiveUI-*.xcresult`.
 - **Test data:** `make seed-dev` fills an empty Meerkat account with made-up contacts, links,
