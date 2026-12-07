@@ -1,0 +1,48 @@
+---
+status: Accepted
+date: 2026-12-06
+deciders: Jason, Claude
+phase: —
+---
+
+# ADR-0007: Top-level screens are tabs, and a tab shows only when the account uses its field
+
+## Context
+
+Before #20 the app had one top-level screen, the contact list. The 1.0 plan adds more top-level
+screens: birthdays (#20), upcoming reminders (#21) and the journal (#23). The way the first one is
+reached is the pattern the next ones copy. An account can switch the birthday field off in
+Meerkat; the contact page then hides birthdays.
+
+## Decision
+
+The signed-in root is a `TabView`. Each tab owns a `NavigationStack` and applies
+`contactDestinations()`, the one place that makes `ContactView` a navigation destination.
+`RootTab.visible(for:)` derives the visible tabs from the account's field settings: with the
+birthday field off there is no Birthdays tab. With only one visible tab, the root is a plain
+`NavigationStack` with no tab bar.
+
+## Alternatives considered
+
+- **A toolbar button on the contact list that pushes each screen:** the smallest change, but it
+  hides the screens, and each new screen adds another button.
+- **Keep the Birthdays tab and explain that the field is off:** rejected by Jason. An account
+  with birthdays off does not use them, and an empty tab takes space for nothing.
+
+## Consequences
+
+- **Positive:** #21 and #23 each add one tab and one case to `RootTab`. Every tab opens contacts
+  the same way.
+- **Negative / trade-offs:** the tab bar covers the bottom rows; the live UI test skips rows under
+  it. When a refresh changes which tabs show, the root view is rebuilt and loses its navigation
+  path.
+
+## Confirmation
+
+`RootTabTests` pins `RootTab.visible(for:)`. The live UI test opens a contact from the Birthdays
+tab. Convention, not enforced: nothing stops a new screen from adding its own
+`navigationDestination` for `ContactID`.
+
+## Links
+
+- PR #59 (#20).
