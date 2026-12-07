@@ -39,3 +39,51 @@ import Testing
         Note(id: id, date: try! Date.ISO8601FormatStyle(includingFractionalSeconds: true).parse(date), content: "n\(id)")
     }
 }
+
+@Suite struct JournalTests {
+    @Test func newestFirstThenHigherId() {
+        let journal = Journal([
+            note(1, "2025-06-15T09:00:00Z"),
+            note(2, "2026-11-30T09:00:00Z"),
+            note(4, "2026-11-30T09:00:00Z"),
+            note(3, "2026-12-01T00:00:00Z"),
+        ])
+        #expect(journal.notes.map(\.id) == [3, 4, 2, 1])
+    }
+
+    @Test func aNoteSentTwiceShowsOnce() {
+        let journal = Journal([
+            note(1, "2026-12-01T00:00:00Z"),
+            note(2, "2026-11-01T00:00:00Z"),
+            note(1, "2026-12-01T00:00:00Z"),
+        ])
+        #expect(journal.notes.map(\.id) == [1, 2])
+    }
+
+    @Test func searchIgnoresCaseAndAccentsAndKeepsTheOrder() {
+        let journal = Journal([
+            note(1, "2026-01-01T00:00:00Z", "Café with Zoë"),
+            note(2, "2026-02-01T00:00:00Z", "Bought coffee"),
+            note(3, "2026-03-01T00:00:00Z", "CAFE again"),
+        ])
+        #expect(journal.matching("cafe").map(\.id) == [3, 1])
+        #expect(journal.matching("  ZOE ").map(\.id) == [1])
+        #expect(journal.matching("tea").isEmpty)
+    }
+
+    @Test func blankSearchListsEveryNote() {
+        let journal = Journal([note(1, "2026-01-01T00:00:00Z"), note(2, "2026-02-01T00:00:00Z")])
+        #expect(journal.matching("").map(\.id) == [2, 1])
+        #expect(journal.matching("  \n").map(\.id) == [2, 1])
+    }
+
+    @Test func looksUpANoteById() {
+        let journal = Journal([note(1, "2026-01-01T00:00:00Z", "first"), note(2, "2026-02-01T00:00:00Z", "second")])
+        #expect(journal.note(1)?.content == "first")
+        #expect(journal.note(3) == nil)
+    }
+
+    private func note(_ id: UInt, _ date: String, _ content: String? = nil) -> Note {
+        Note(id: id, date: try! Date.ISO8601FormatStyle().parse(date), content: content ?? "n\(id)")
+    }
+}
