@@ -109,6 +109,8 @@ struct Person: Identifiable, Hashable, Sendable {
     let thumbnailJPEG: Data?
     let photo: PhotoRef?
     let details: ContactDetails
+    /// In Meerkat's order. Matched exactly, as Meerkat's `circle` filter does.
+    var circles: [String] = []
 
     var displayName: String {
         let given = nickname.isEmpty ? firstName : nickname
@@ -128,23 +130,33 @@ struct RelationshipRow: Hashable, Sendable {
     /// are shown only for unlinked people or a link that points outside the snapshot.
     let name: String
     let birthday: PartialDate?
+    /// Meerkat's raw value: "", male, female, other or prefer_not_to_say.
+    var gender = ""
 }
 
 enum RelatedPerson: Hashable, Sendable {
     case contact(Person)
-    case unlinked(name: String, birthday: PartialDate?)
+    case unlinked(name: String, birthday: PartialDate?, gender: String = "")
 
     var displayName: String {
         switch self {
         case .contact(let person): person.displayName
-        case .unlinked(let name, _): name
+        case .unlinked(let name, _, _): name
         }
     }
 
     var birthday: PartialDate? {
         switch self {
         case .contact(let person): person.birthday
-        case .unlinked(_, let birthday): birthday
+        case .unlinked(_, let birthday, _): birthday
+        }
+    }
+
+    /// Meerkat's raw value. A linked contact's own, never the row's copy, as with `birthday`.
+    var gender: String {
+        switch self {
+        case .contact(let person): person.details.gender
+        case .unlinked(_, _, let gender): gender
         }
     }
 }
@@ -197,6 +209,9 @@ struct Directory: Sendable {
     let rows: [RelationshipRow]
     /// Each activity once, newest first.
     let activities: [Activity]
+    /// Every circle of a non-archived contact once, in display order. Built from the contacts, not
+    /// `GET /contacts/circles`, which also names circles of archived and deleted contacts.
+    let circles: [String]
     private let peopleByID: [ContactID: Person]
     private let outgoingByOwner: [ContactID: [RelationshipRow]]
     private let incomingByTarget: [ContactID: [RelationshipRow]]
@@ -238,6 +253,8 @@ struct Directory: Sendable {
             }
         }.map(\.id)
         self.sortedIDs = sortedIDs
+        circles = Set(peopleByID.values.filter { !$0.isArchived }.flatMap(\.circles))
+            .sorted { $0.localizedStandardCompare($1) == .orderedAscending }
         displayRank = Dictionary(uniqueKeysWithValues: sortedIDs.enumerated().map { ($1, $0) })
 
         let unlinkedNames = Dictionary(grouping: rows.filter { $0.linked == nil }, by: \.owner)
@@ -257,8 +274,10 @@ struct Directory: Sendable {
     /// Every person once, in display order.
     var people: [Person] { sortedIDs.compactMap { peopleByID[$0] } }
 
-    func search(_ query: String) -> [Person] {
+    /// With a circle, only its members; the circle name must match exactly.
+    func search(_ query: String, circle: String? = nil) -> [Person] {
         let tokens = Self.fold(query).split(whereSeparator: \.isWhitespace)
+        let people = circle.map { circle in self.people.filter { $0.circles.contains(circle) } } ?? self.people
         guard !tokens.isEmpty else { return people.filter { !$0.isArchived } }
         let hits = people.filter { person in
             let key = searchKeys[person.id] ?? ""
@@ -291,7 +310,7 @@ struct Directory: Sendable {
 
     private func resolve(_ id: ContactID?, _ row: RelationshipRow) -> RelatedPerson {
         if let id, let person = peopleByID[id] { return .contact(person) }
-        return .unlinked(name: row.name, birthday: row.birthday)
+        return .unlinked(name: row.name, birthday: row.birthday, gender: row.gender)
     }
 
     static func fold(_ s: String) -> String {

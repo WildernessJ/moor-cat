@@ -71,6 +71,47 @@ import Testing
         }
     }
 
+    @Test func relatedGenderComesFromLinkedContactOrRow() throws {
+        let directory = Directory(
+            people: [person(1, "Alice"), person(2, "Bob", gender: "male"), person(3, "Cy")],
+            rows: [row(10, owner: 1, "Child", linked: 2, name: "Bob", gender: "other"),
+                   row(11, owner: 1, "Child", name: "Carol", gender: "female"),
+                   row(12, owner: 1, "Friend", linked: 3, name: "Cy", gender: "male")]
+        )
+        let ties = try #require(directory.page(for: id(1))?.outgoing)
+        // A linked row shows the contact's gender, never the row's copy, as with birthdays.
+        #expect(ties.map(\.other.gender) == ["male", "female", ""])
+        #expect(ties.map { FieldSettings.default.shownGender($0.other.gender) } == ["Male", "Female", nil])
+        let off = FieldSettings(enabled: FieldSettings.default.enabled.subtracting([.gender]), customFieldNames: [])
+        #expect(ties.map { off.shownGender($0.other.gender) } == [nil, nil, nil])
+        #expect(FieldSettings.default.shownGender("nonbinary") == "nonbinary")
+    }
+
+    @Test func circlesAreDistinctSortedAndSkipArchived() {
+        let directory = Directory(people: [
+            person(1, "Alice", circles: ["work", "Family"]),
+            person(2, "Bob", circles: ["Family", "book club"]),
+            person(3, "Cy", archived: true, circles: ["Old Job"]),
+            person(4, "Dee"),
+        ], rows: [])
+        #expect(directory.circles == ["book club", "Family", "work"])
+        #expect(Directory(people: [person(1, "Alice")], rows: []).circles.isEmpty)
+    }
+
+    @Test func searchFiltersByOneCircleExactly() {
+        let directory = Directory(people: [
+            person(1, "Zoe", circles: ["Family"]),
+            person(2, "Anna", circles: ["Family", "Work"]),
+            person(3, "Ben", archived: true, circles: ["Family"]),
+            person(4, "Cara", circles: ["Work"]),
+        ], rows: [])
+        #expect(directory.search("", circle: "Family").map(\.id) == [id(2), id(1)])
+        #expect(directory.search("", circle: "family").isEmpty)
+        #expect(directory.search("", circle: nil).map(\.id) == [id(2), id(4), id(1)])
+        #expect(directory.search("b", circle: "Family").map(\.id) == [id(3)])
+        #expect(directory.search("a", circle: "Work").map(\.id) == [id(2), id(4)])
+    }
+
     @Test func unlinkedRowShowsItsOwnNameAndBirthday() throws {
         let directory = Directory(
             people: [person(1, "Alice")],
@@ -255,20 +296,22 @@ private func id(_ raw: UInt) -> ContactID { ContactID(rawValue: raw) }
 
 private func person(
     _ raw: UInt, _ first: String, last: String = "Smith", nickname: String = "",
-    birthday: String = "", archived: Bool = false, emails: [String] = [], phones: [String] = []
+    birthday: String = "", archived: Bool = false, emails: [String] = [], phones: [String] = [],
+    gender: String = "", circles: [String] = []
 ) -> Person {
     Person(id: id(raw), firstName: first, lastName: last, nickname: nickname,
            birthday: PartialDate(meerkat: birthday), isArchived: archived, thumbnailJPEG: nil, photo: nil,
            details: ContactDetails(emails: emails.map { LabeledValue(label: "", value: $0) },
-                                   phones: phones.map { LabeledValue(label: "", value: $0) }))
+                                   phones: phones.map { LabeledValue(label: "", value: $0) }, gender: gender),
+           circles: circles)
 }
 
 private func row(
     _ rowID: UInt, owner: UInt, _ label: String, linked: UInt? = nil, name: String,
-    birthday: String = ""
+    birthday: String = "", gender: String = ""
 ) -> RelationshipRow {
     RelationshipRow(id: rowID, owner: id(owner), label: label, linked: linked.map(id),
-                    name: name, birthday: PartialDate(meerkat: birthday))
+                    name: name, birthday: PartialDate(meerkat: birthday), gender: gender)
 }
 
 private func activity(_ raw: UInt, _ date: String, with participants: [UInt], title: String = "Dinner") -> Activity {

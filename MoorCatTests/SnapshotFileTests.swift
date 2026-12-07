@@ -36,8 +36,10 @@ import Testing
         #expect(alice.person.thumbnailJPEG == Data([0xFF, 0xD8, 0xFF, 0x00, 0x01]))
         #expect(alice.incoming.map(\.rowID) == [20, 21])
         #expect(alice.outgoing.map(\.other) == [
-            .unlinked(name: "Theodore", birthday: PartialDate(meerkat: "--03-04")),
+            .unlinked(name: "Theodore", birthday: PartialDate(meerkat: "--03-04"), gender: "male"),
         ])
+        #expect(restored.circles == ["Book Club", "Family"])
+        #expect(restored.page(for: ContactID(rawValue: 2))?.person.circles == ["Family", "Book Club"])
         #expect(restored.page(for: ContactID(rawValue: 2))?.person.birthday == PartialDate(meerkat: "--12-31"))
     }
 
@@ -148,7 +150,7 @@ enum Damage: CaseIterable, Sendable {
             return data
         case .otherFormatVersion:
             var data = valid
-            data.replaceSubrange(6..<8, with: [0x00, 0x09])
+            data.replaceSubrange(6..<8, with: [0x00, 0x08])
             return data
         case .otherAccount:
             return try SnapshotFile.seal(Sample.snapshot(), key: SnapshotKey(Sample.otherToken))
@@ -212,14 +214,14 @@ enum Sample {
         people: [
             person(1, "Alice", birthday: "1990-04-17", thumbnail: Data([0xFF, 0xD8, 0xFF, 0x00, 0x01]),
                    emails: ["alice@example.org"], phones: ["+1 555 0100"]),
-            person(2, "Bob", birthday: "--12-31"),
-            person(3, "Zed", nickname: "Zoë"),
+            person(2, "Bob", birthday: "--12-31", gender: "male", circles: ["Family", "Book Club"]),
+            person(3, "Zed", nickname: "Zoë", circles: ["Book Club"]),
             person(4, "Anna", archived: true),
             person(5, "Anne"),
             person(5, "Annie"),
         ],
         rows: [
-            row(10, owner: 1, "Child", name: "Theodore", birthday: "--03-04"),
+            row(10, owner: 1, "Child", name: "Theodore", birthday: "--03-04", gender: "male"),
             row(20, owner: 3, "Friend", linked: 1, name: "Alice"),
             row(21, owner: 2, "Spouse", linked: 1, name: "Alice", birthday: "1990-04-17"),
             row(22, owner: 2, "Child", linked: 99, name: "Gone", birthday: "2015-06-01"),
@@ -238,20 +240,22 @@ enum Sample {
     static func person(
         _ raw: UInt, _ first: String, nickname: String = "", birthday: String = "",
         archived: Bool = false, thumbnail: Data? = nil, photo: String = "", emails: [String] = [],
-        phones: [String] = []
+        phones: [String] = [], gender: String = "", circles: [String] = []
     ) -> Person {
         Person(id: ContactID(rawValue: raw), firstName: first, lastName: "Smith", nickname: nickname,
                birthday: PartialDate(meerkat: birthday), isArchived: archived, thumbnailJPEG: thumbnail,
                photo: PhotoRef(meerkat: photo),
                details: ContactDetails(emails: emails.map { LabeledValue(label: "", value: $0) },
-                                       phones: phones.map { LabeledValue(label: "", value: $0) }))
+                                       phones: phones.map { LabeledValue(label: "", value: $0) }, gender: gender),
+               circles: circles)
     }
 
     static func row(
-        _ rowID: UInt, owner: UInt, _ label: String, linked: UInt? = nil, name: String, birthday: String = ""
+        _ rowID: UInt, owner: UInt, _ label: String, linked: UInt? = nil, name: String, birthday: String = "",
+        gender: String = ""
     ) -> RelationshipRow {
         RelationshipRow(id: rowID, owner: ContactID(rawValue: owner), label: label,
                         linked: linked.map { ContactID(rawValue: $0) }, name: name,
-                        birthday: PartialDate(meerkat: birthday))
+                        birthday: PartialDate(meerkat: birthday), gender: gender)
     }
 }

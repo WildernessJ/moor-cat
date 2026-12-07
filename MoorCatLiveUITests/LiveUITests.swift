@@ -212,6 +212,33 @@ final class LiveUITests: XCTestCase {
         }
         app.tabBars.buttons["Contacts"].tap()
 
+        // #22: the circle filter narrows the list to one circle, and the title says which.
+        let filter = app.buttons["circle-filter"]
+        XCTAssertTrue(filter.waitForExistence(timeout: 5), "circle filter on a directory with circles")
+        if filter.exists {
+            filter.tap()
+            let all = app.buttons["All Contacts"]
+            XCTAssertTrue(all.waitForExistence(timeout: 3), "the filter menu opened")
+            attach("16 circle menu")
+            // SwiftUI gives menu items no identifier; the first circle is the item under All Contacts.
+            let top = all.frame
+            let option = app.buttons.allElementsBoundByIndex
+                .filter { $0.frame.minX == top.minX && $0.frame.minY > top.minY }
+                .min { $0.frame.minY < $1.frame.minY }
+            XCTAssertNotNil(option, "the filter menu lists a circle")
+            guard let option else { return }
+            let circle = option.label
+            option.tap()
+            XCTAssertTrue(app.navigationBars.staticTexts[circle].waitForExistence(timeout: 3),
+                          "the title names the chosen circle")
+            XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 3), "the circle has members")
+            attach("17 one circle")
+            filter.tap()
+            if all.waitForExistence(timeout: 3) { all.tap() }
+            XCTAssertFalse(app.navigationBars.staticTexts[circle].waitForExistence(timeout: 2),
+                           "All Contacts clears the filter")
+        }
+
         signOut(app)
         XCTAssertTrue(serverField.waitForExistence(timeout: 5), "signed out at the end")
 

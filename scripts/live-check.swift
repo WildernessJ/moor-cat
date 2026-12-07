@@ -147,6 +147,45 @@ struct LiveCheck {
             + "overdue now: \(overdue), completed: \(completed); \(recurrences); "
             + "reminder mismatches: \(reminderProblems.count)")
 
+        // Circles: GET /contacts/circles names them (archived and deleted contacts' too), and
+        // GET /contacts?circle= lists each one's members, so a few requests check every contact.
+        let endpointCircles = Set(await fetch("contacts/circles", as: [String]?.self) ?? [])
+        var circleProblems: [String] = []
+        let everyone = directory.contactIDs.compactMap { directory.page(for: $0)?.person }
+        let snapshotCircles = Set(everyone.flatMap(\.circles))
+        if !snapshotCircles.isSubset(of: endpointCircles) {
+            circleProblems.append("circles only in the snapshot \(snapshotCircles.subtracting(endpointCircles).sorted())")
+        }
+        var memberships = 0
+        for circle in endpointCircles.sorted() {
+            var members: [UInt] = []
+            var circlePage = 1
+            while true {
+                let reply = await fetch("contacts", query: [
+                    URLQueryItem(name: "circle", value: circle),
+                    URLQueryItem(name: "include_archived", value: "true"),
+                    URLQueryItem(name: "fields", value: "ID"),
+                    URLQueryItem(name: "limit", value: "100"),
+                    URLQueryItem(name: "page", value: String(circlePage)),
+                ], as: ContactIDsReply.self)
+                let batch = reply.contacts ?? []
+                members += batch.map(\.ID)
+                guard !batch.isEmpty, members.count < reply.total else { break }
+                circlePage += 1
+            }
+            memberships += members.count
+            let endpoint = Set(members)
+            let derived = Set(everyone.filter { $0.circles.contains(circle) }.map(\.id.rawValue))
+            if endpoint != derived {
+                circleProblems.append("circle \(circle): only derived \(sorted(derived.subtracting(endpoint))), "
+                    + "only endpoint \(sorted(endpoint.subtracting(derived)))")
+            }
+        }
+        for problem in circleProblems { print("MISMATCH \(problem)") }
+        print("circles (endpoint): \(endpointCircles.count), in the app's filter: \(directory.circles.count), "
+            + "memberships: \(memberships), circle mismatches: \(circleProblems.count)")
+
+        let rowsByID = Dictionary(directory.rows.map { ($0.id, $0) }, uniquingKeysWith: { _, last in last })
         let ids = directory.contactIDs
         print("contacts in snapshot: \(ids.count); checking 4 endpoints each, about \(ids.count * 27 / 10) s")
         var outgoingRows = 0, incomingRows = 0, collapsedRows = 0, jobs = 0, notes = 0, mismatches = 0
@@ -182,6 +221,12 @@ struct LiveCheck {
             }
             if !derivedIn.isDisjoint(with: reciprocal) {
                 problems.append("reciprocal incoming not collapsed \(sorted(derivedIn.intersection(reciprocal)))")
+            }
+            let genderDiffers = outgoing.filter { endpoint in
+                rowsByID[endpoint.ID].map { $0.gender != endpoint.gender } ?? false
+            }
+            if !genderDiffers.isEmpty {
+                problems.append("row gender differs \(sorted(Set(genderDiffers.map(\.ID))))")
             }
             let derivedJobs = page.person.details.employment.jobs.map(\.id)
             if derivedJobs != endpointJobs {
@@ -220,11 +265,13 @@ struct LiveCheck {
             notes (endpoint): \(notes)
             activities (endpoint): \(listed.count), with participants: \(shared.count), participants: \(participants)
             reminders (endpoint): \(endpointReminders.count), overdue now: \(overdue)
+            circles (endpoint): \(endpointCircles.count), memberships: \(memberships)
             contacts with a mismatch: \(mismatches)
             activity mismatches: \(activityProblems.count)
             reminder mismatches: \(reminderProblems.count)
+            circle mismatches: \(circleProblems.count)
             """)
-        let clean = mismatches == 0 && activityProblems.isEmpty && reminderProblems.isEmpty
+        let clean = mismatches == 0 && activityProblems.isEmpty && reminderProblems.isEmpty && circleProblems.isEmpty
         if !clean {
             print("A contact edited during the check can mismatch; rerun before trusting a single one.")
         }
@@ -243,6 +290,13 @@ private struct EndpointRow: Decodable {
     let ID: UInt
     let contact_id: UInt
     let related_contact_id: UInt?
+    let gender: String
+}
+
+private struct ContactIDsReply: Decodable {
+    struct Contact: Decodable { let ID: UInt }
+    let contacts: [Contact]?
+    let total: Int
 }
 
 private struct EndpointJob: Decodable { let ID: UInt }

@@ -4,9 +4,13 @@ struct ContactListView: View {
     @Environment(AppModel.self) private var model
     let server: ServerURL
     @State private var query = ""
+    @State private var chosenCircle: String?
 
     var body: some View {
-        let people = model.directory.search(query)
+        let circles = model.directory.circles
+        // A circle that a refresh removed no longer filters.
+        let circle = chosenCircle.flatMap { circles.contains($0) ? $0 : nil }
+        let people = model.directory.search(query, circle: circle)
         List {
             StaleSnapshotBanner()
             ForEach(people) { person in
@@ -16,11 +20,24 @@ struct ContactListView: View {
                 .accessibilityIdentifier("contact-row")
             }
         }
-        .overlay { emptyState(noMatches: people.isEmpty) }
+        .overlay { emptyState(noMatches: people.isEmpty, circle: circle) }
         .searchable(text: $query, prompt: "Name, email, phone or relative")
         .refreshable { await model.refresh() }
         .navigationTitle("Contacts")
+        .navigationSubtitle(circle ?? "")
         .toolbar {
+            if !circles.isEmpty {
+                Menu {
+                    Picker("Circle", selection: $chosenCircle) {
+                        Text("All Contacts").tag(String?.none)
+                        ForEach(circles, id: \.self) { Text($0).tag(Optional($0)) }
+                    }
+                } label: {
+                    Label("Filter by Circle", systemImage: circle == nil
+                        ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill")
+                }
+                .accessibilityIdentifier("circle-filter")
+            }
             Menu {
                 Text(server.url.host() ?? server.url.absoluteString)
                 Button("Sign Out", systemImage: "rectangle.portrait.and.arrow.right", role: .destructive) {
@@ -34,7 +51,7 @@ struct ContactListView: View {
         }
     }
 
-    @ViewBuilder private func emptyState(noMatches: Bool) -> some View {
+    @ViewBuilder private func emptyState(noMatches: Bool, circle: String?) -> some View {
         if model.snapshot == nil {
             if let error = model.refreshError, !model.isRefreshing {
                 ContentUnavailableView {
@@ -48,7 +65,9 @@ struct ContactListView: View {
                 ProgressView("Loading contacts…")
             }
         } else if noMatches {
-            if query.isEmpty {
+            if query.isEmpty, let circle {
+                ContentUnavailableView("No Contacts in \(circle)", systemImage: "person.2")
+            } else if query.isEmpty {
                 ContentUnavailableView("No Contacts", systemImage: "person.2")
             } else {
                 ContentUnavailableView.search(text: query)
