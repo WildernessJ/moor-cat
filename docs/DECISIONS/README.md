@@ -8,4 +8,4 @@
 | [ADR-0004](ADR-0004-snapshot-holds-contact-details.md) | The snapshot holds each contact's details, and edits never start from it | Accepted | 2026-12-04 |
 | [ADR-0005](ADR-0005-sealed-photo-cache.md) | Full photos are sealed files, one per photo, fetched on demand | Accepted | 2026-12-04 |
 | [ADR-0006](ADR-0006-export-compliance.md) | Export compliance: no non-exempt encryption, and no App Store in France for now | Accepted | 2026-12-04 |
-| [ADR-0007](ADR-0007-tab-bar-root.md) | Top-level screens are tabs, and a tab shows only when the account uses its field | Accepted | 2026-12-06 |
+| [ADR-0007](ADR-0007-tab-bar-root.md) | Top-level screens are tabs, and a tab shows only when the account uses its field (addendum 2026-12-06: Reminders has no field and always shows) | Accepted | 2026-12-06 |

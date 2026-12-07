@@ -17,8 +17,14 @@ _Last updated: 2026-12-06_
   version 8.
 - Birthdays tab (#20, PR #59, ADR-0007): every birthday once over the coming year, worked out
   from the snapshot, with unlinked relatives ("Child of …") and Feb 29 on Mar 1 in common years.
-  With the birthday field off in Meerkat there is no tab and no tab bar. Jason checked both on
-  his phone (2026-12-06, `make device` build).
+  With the birthday field off in Meerkat there is no Birthdays tab. Jason checked both on his
+  phone (2026-12-06, `make device` build).
+- Reminders tab (#21, PR #62): every reminder in the snapshot, in sections Overdue (oldest
+  first), Today, then by month; a tap opens the contact. It always shows, so the tab bar is now
+  permanent (ADR-0007 addendum). Jason checked the list, a tap into a contact, Copy, and the
+  row at his text size, and the switch to Contacts when the birthday field goes off, on his
+  phone (2026-12-07, `make device` build); the TestFlight build
+  predates it.
 - Export compliance is settled (ADR-0006, PR #45): `ITSAppUsesNonExemptEncryption = NO`, no App
   Store in France for now, no BIS annual report. App Store Connect asked no encryption questions
   for the first build.
@@ -35,7 +41,7 @@ _Last updated: 2026-12-06_
 ## Next up
 Plan to 1.0, approved by Jason 2026-12-04: the snapshot holds contact details (ADR-0004),
 TestFlight starts after group 3, and password sign-in is in 1.0.
-5. Screens: `[pstack]` #21 upcoming reminders, `[session]` #22 circle
+5. Screens: `[session]` #22 circle
    filter, `[pstack]` #23 journal, `[pstack]` #42 settings with the maps app choice,
    `[pstack]` #47 setting to merge notes and activities into one timeline (off by default).
 6. Sign-in and errors: **Decide first** `[pstack]` #24 password sign-in, `[session]` #25 feature
@@ -43,7 +49,8 @@ TestFlight starts after group 3, and password sign-in is in 1.0.
 7. Release: `[session]` #27 privacy manifest, **Decide first** `[session]` #28 listing (icon approved in #57),
    **Decide first** `[session]` #29 public repo and submission.
 Not yet placed: `[session]` #39 live-check output when stdout is a file, `[session]` #60
-relationship birthdays shown with the birthday field off.
+relationship birthdays shown with the birthday field off, `[session]` #61 overdue badge on the
+Reminders tab (decide after using the tab on real data).
 
 ## Holds
 - Jason's own Meerkat use is still on trial; it waits on meerkat-crm#345 (Mac CardDAV edits
@@ -68,14 +75,16 @@ relationship birthdays shown with the birthday field off.
   this is the first job under Employment History is read from the source, not seen on data.
 - The refresh needs every Meerkat 1.8.0 contact key; an older server fails it. #25 covers this.
 - `make live-check` after the compile/run split (#52, PR #53) was run only to its credentials
-  check, not against the dev server. The run step executes the same binary as before.
+  check, not against the dev server. Its overdue count now uses `isOverdue(on:)` (PR #62); not run.
+- Reminders tab (PR #62): the Today section and the change at midnight were not seen in the
+  running app.
 - Reaching the server away from home without the VPN is untested.
 - `make device` over Jason's VPN, away from home: the phone was not reachable (2026-12-05).
 - `make device`: the Developer Mode message and the several-phones case are untested.
-- The live UI test's reminder step walks contacts for about 15 minutes, on main too (2026-12-06;
-  #21 can shorten it).
-  One branch run failed when Maps took more than 15 s to come to the front; the map then showed.
-- On a first launch with no saved snapshot and a failed download, the Birthdays tab spins; only
+- The live UI test now takes about 6 minutes (PR #62).
+  One earlier branch run failed when Maps took more than 15 s to come to the front; the map then showed.
+- On a first launch with no saved snapshot and a failed download, the Birthdays and Reminders
+  tabs spin; only
   Contacts shows the error and Try Again
   (noted on #26).
 - A contact page's relationship rows show birthdays even when the account's birthday field is
