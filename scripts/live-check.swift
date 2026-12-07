@@ -17,12 +17,13 @@ struct LiveCheck {
         guard let token = APIToken(userInput: rawToken) else { exit("MEERKAT_TOKEN must start with meerkat_.", 2) }
         let secret = rawToken.trimmingCharacters(in: .whitespacesAndNewlines)
 
-        let directory: Directory
+        let snapshot: Snapshot
         do {
-            directory = try await MeerkatClient(credentials: Credentials(server: server, token: token)).directory()
+            snapshot = try await MeerkatClient(credentials: Credentials(server: server, token: token)).snapshot()
         } catch {
-            exit("Directory fetch failed: \(error)", 2)
+            exit("Snapshot fetch failed: \(error)", 2)
         }
+        let directory = snapshot.directory
 
         let session = URLSession(configuration: MeerkatClient.sessionConfiguration())
         func fetch<T: Decodable>(_ path: String, query: [URLQueryItem] = [], as _: T.Type) async -> T {
@@ -185,6 +186,42 @@ struct LiveCheck {
         print("circles (endpoint): \(endpointCircles.count), in the app's filter: \(directory.circles.count), "
             + "memberships: \(memberships), circle mismatches: \(circleProblems.count)")
 
+        // GET /notes lists only the notes with no contact, date DESC, id DESC: Meerkat's own order.
+        var endpointJournal: [EndpointNote] = []
+        var journalPage = 1
+        while true {
+            let reply = await fetch("notes", query: [
+                URLQueryItem(name: "limit", value: "100"),
+                URLQueryItem(name: "page", value: String(journalPage)),
+            ], as: JournalReply.self)
+            let batch = reply.notes ?? []
+            endpointJournal += batch
+            guard !batch.isEmpty, endpointJournal.count < reply.total else { break }
+            journalPage += 1
+        }
+        let journal = snapshot.journal.notes
+        var journalProblems: [String] = []
+        let withContact = endpointJournal.filter { $0.contact_id != nil }.map(\.ID)
+        if !withContact.isEmpty { journalProblems.append("GET /notes sent notes with a contact \(withContact)") }
+        if journal.map(\.id) != endpointJournal.map(\.ID) {
+            journalProblems.append("journal order derived \(journal.map(\.id)), endpoint \(endpointJournal.map(\.ID))")
+        } else {
+            for (derived, endpoint) in zip(journal, endpointJournal) {
+                var differs: [String] = []
+                if abs(derived.date.timeIntervalSince(time(endpoint.date))) >= 0.001 { differs.append("date") }
+                if derived.content != endpoint.content { differs.append("content") }
+                if !differs.isEmpty {
+                    journalProblems.append("journal note \(derived.id): " + differs.joined(separator: ", "))
+                }
+            }
+        }
+        let contactNoteIDs = Set(everyone.flatMap { $0.details.notes.notes.map(\.id) })
+        let onAContact = journal.map(\.id).filter(contactNoteIDs.contains)
+        if !onAContact.isEmpty { journalProblems.append("journal notes also on a contact \(onAContact)") }
+        for problem in journalProblems { print("MISMATCH \(problem)") }
+        print("journal notes (endpoint): \(endpointJournal.count), in the snapshot: \(journal.count), "
+            + "journal mismatches: \(journalProblems.count)")
+
         let rowsByID = Dictionary(directory.rows.map { ($0.id, $0) }, uniquingKeysWith: { _, last in last })
         let ids = directory.contactIDs
         print("contacts in snapshot: \(ids.count); checking 4 endpoints each, about \(ids.count * 27 / 10) s")
@@ -266,12 +303,15 @@ struct LiveCheck {
             activities (endpoint): \(listed.count), with participants: \(shared.count), participants: \(participants)
             reminders (endpoint): \(endpointReminders.count), overdue now: \(overdue)
             circles (endpoint): \(endpointCircles.count), memberships: \(memberships)
+            journal notes (endpoint): \(endpointJournal.count)
             contacts with a mismatch: \(mismatches)
             activity mismatches: \(activityProblems.count)
             reminder mismatches: \(reminderProblems.count)
             circle mismatches: \(circleProblems.count)
+            journal mismatches: \(journalProblems.count)
             """)
         let clean = mismatches == 0 && activityProblems.isEmpty && reminderProblems.isEmpty && circleProblems.isEmpty
+            && journalProblems.isEmpty
         if !clean {
             print("A contact edited during the check can mismatch; rerun before trusting a single one.")
         }
@@ -307,6 +347,7 @@ private struct EndpointNote: Decodable {
     let ID: UInt
     let date: String
     let content: String
+    let contact_id: UInt?
 }
 
 private struct EndpointActivity: Decodable {
@@ -337,4 +378,9 @@ private struct EndpointReminder: Decodable {
 
 private struct RemindersReply: Decodable { let reminders: [EndpointReminder]? }
 private struct NotesReply: Decodable { let notes: [EndpointNote]? }
+
+private struct JournalReply: Decodable {
+    let notes: [EndpointNote]?
+    let total: Int
+}
 private struct EmploymentReply: Decodable { let employment_history: [EndpointJob]? }
