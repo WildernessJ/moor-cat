@@ -42,7 +42,8 @@ TestFlight starts after group 3, and password sign-in is in 1.0.
    detection, `[session]` #26 rate limit and unreachable messages.
 7. Release: `[session]` #27 privacy manifest, **Decide first** `[session]` #28 listing (icon approved in #57),
    **Decide first** `[session]` #29 public repo and submission.
-Not yet placed: `[session]` #39 live-check output when stdout is a file.
+Not yet placed: `[session]` #39 live-check output when stdout is a file, `[session]` #60
+relationship birthdays shown with the birthday field off.
 
 ## Holds
 - Jason's own Meerkat use is still on trial; it waits on meerkat-crm#345 (Mac CardDAV edits
@@ -71,12 +72,14 @@ Not yet placed: `[session]` #39 live-check output when stdout is a file.
 - Reaching the server away from home without the VPN is untested.
 - `make device` over Jason's VPN, away from home: the phone was not reachable (2026-12-05).
 - `make device`: the Developer Mode message and the several-phones case are untested.
-- The live UI test's reminder step walks contacts for about 15 minutes, on main too (2026-12-06).
+- The live UI test's reminder step walks contacts for about 15 minutes, on main too (2026-12-06;
+  #21 can shorten it).
   One branch run failed when Maps took more than 15 s to come to the front; the map then showed.
 - On a first launch with no saved snapshot and a failed download, the Birthdays tab spins; only
-  Contacts shows the error and Try Again.
+  Contacts shows the error and Try Again
+  (noted on #26).
 - A contact page's relationship rows show birthdays even when the account's birthday field is
-  off; the header hides them. No issue filed.
+  off; the header hides them (#60).
 - The live UI test has no search step: the bottom search field took no focus in 2 of 6 runs (#4).
 - The unit-test host hides the app UI by checking `XCTestConfigurationFilePath` (convention, not
   enforced).
