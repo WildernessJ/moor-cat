@@ -46,6 +46,7 @@
 		DB6E7CBAC78D72D74F507E0D /* Timeline.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7500136B125B580C18BAB668 /* Timeline.swift */; };
 		E12B9BFE32B038A4D4D631D6 /* NotesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A5DE526574B8820DD3530EA0 /* NotesTests.swift */; };
 		E472F52F4050392299496495 /* MoorCatApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2ACEBF3DB86D847299774DDC /* MoorCatApp.swift */; };
+		E908143A46702D4EB0EDC42C /* TracksToday.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0202B2819C77CCDE7841E9A6 /* TracksToday.swift */; };
 		EA270CF317092467F5A3C341 /* EmploymentTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7BE12DCE16C34DB5A4BAE8D5 /* EmploymentTests.swift */; };
 /* End PBXBuildFile section */
 
@@ -67,6 +68,7 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
+		0202B2819C77CCDE7841E9A6 /* TracksToday.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TracksToday.swift; sourceTree = "<group>"; };
 		08C1E0FAEF4C91111771A154 /* Reminders.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Reminders.swift; sourceTree = "<group>"; };
 		1A713752228E95CA63A2294F /* AppModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppModel.swift; sourceTree = "<group>"; };
 		1C4BC054C2EE0252C0E62058 /* ReminderRowView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReminderRowView.swift; sourceTree = "<group>"; };
@@ -217,6 +219,7 @@
 				1C4BC054C2EE0252C0E62058 /* ReminderRowView.swift */,
 				D3D39165FC74080F69C956A0 /* RootView.swift */,
 				55E1D0DCBF55CA46175273F9 /* SignInView.swift */,
+				0202B2819C77CCDE7841E9A6 /* TracksToday.swift */,
 			);
 			path = Views;
 			sourceTree = "<group>";
@@ -397,6 +400,7 @@
 				B1CE331D57FA92F617303C89 /* SignInView.swift in Sources */,
 				785F8058DF1BB201F754E0F8 /* SnapshotFile.swift in Sources */,
 				DB6E7CBAC78D72D74F507E0D /* Timeline.swift in Sources */,
+				E908143A46702D4EB0EDC42C /* TracksToday.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
