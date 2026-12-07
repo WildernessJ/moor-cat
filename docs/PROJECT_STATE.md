@@ -41,9 +41,8 @@ _Last updated: 2026-12-07_
 ## Next up
 Plan to 1.0, approved by Jason 2026-12-04: the snapshot holds contact details (ADR-0004),
 TestFlight starts after group 3, and password sign-in is in 1.0.
-5. Fixes: `[session]` #60 relationship birthdays shown with the birthday field off,
-   `[session]` #39 live-check output when stdout is a file. After #39, run `make live-check`
-   against the dev server (not run since PR #53).
+5. Fixes: `[session]` #39 live-check output when stdout is a file. After #39, run
+   `make live-check` against the dev server (not run since PR #53).
 6. Screens: `[session]` #22 circle filter, `[pstack]` #23 journal, `[pstack]` #42 settings with
    the maps app choice.
 7. Sign-in and errors: **Decide first** `[pstack]` #24 password sign-in, `[session]` #25 feature
@@ -89,8 +88,9 @@ TestFlight starts after group 3, and password sign-in is in 1.0.
   tabs spin; only
   Contacts shows the error and Try Again
   (noted on #26).
-- A contact page's relationship rows show birthdays even when the account's birthday field is
-  off; the header hides them (#60).
+- With the birthday field off, the contact page hides relatives' birthdays as well as the
+  header birthday (#60, PR #63). Meerkat's web UI still shows relatives' birthdays; Jason chose
+  to hide them. Not yet seen on the phone: switch the field off, open a contact with relatives.
 - The live UI test has no search step: the bottom search field took no focus in 2 of 6 runs (#4).
 - The unit-test host hides the app UI by checking `XCTestConfigurationFilePath` (convention, not
   enforced).
