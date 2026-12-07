@@ -41,16 +41,18 @@ _Last updated: 2026-12-06_
 ## Next up
 Plan to 1.0, approved by Jason 2026-12-04: the snapshot holds contact details (ADR-0004),
 TestFlight starts after group 3, and password sign-in is in 1.0.
-5. Screens: `[session]` #22 circle
-   filter, `[pstack]` #23 journal, `[pstack]` #42 settings with the maps app choice,
-   `[pstack]` #47 setting to merge notes and activities into one timeline (off by default).
-6. Sign-in and errors: **Decide first** `[pstack]` #24 password sign-in, `[session]` #25 feature
+5. Fixes: `[session]` #60 relationship birthdays shown with the birthday field off,
+   `[session]` #39 live-check output when stdout is a file. After #39, run `make live-check`
+   against the dev server (not run since PR #53).
+6. Screens: `[session]` #22 circle filter, `[pstack]` #23 journal, `[pstack]` #42 settings with
+   the maps app choice.
+7. Sign-in and errors: **Decide first** `[pstack]` #24 password sign-in, `[session]` #25 feature
    detection, `[session]` #26 rate limit and unreachable messages.
-7. Release: `[session]` #27 privacy manifest, **Decide first** `[session]` #28 listing (icon approved in #57),
+8. Timeline and badge: `[pstack]` #47 setting to merge notes and activities into one timeline
+   (off by default), **Decide first** `[session]` #61 overdue badge on the Reminders tab (decide
+   after some days of using the tab on real data).
+9. Release: `[session]` #27 privacy manifest, **Decide first** `[session]` #28 listing (icon approved in #57),
    **Decide first** `[session]` #29 public repo and submission.
-Not yet placed: `[session]` #39 live-check output when stdout is a file, `[session]` #60
-relationship birthdays shown with the birthday field off, `[session]` #61 overdue badge on the
-Reminders tab (decide after using the tab on real data).
 
 ## Holds
 - Jason's own Meerkat use is still on trial; it waits on meerkat-crm#345 (Mac CardDAV edits
