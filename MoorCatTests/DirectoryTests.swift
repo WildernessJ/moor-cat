@@ -55,6 +55,22 @@ import Testing
         #expect(tie.caption == "Child")
     }
 
+    @Test func birthdayFieldOffHidesRelativesBirthdays() throws {
+        let directory = Directory(
+            people: [person(1, "Alice"), person(2, "Bob", birthday: "2015-06-01")],
+            rows: [row(10, owner: 1, "Child", linked: 2, name: "Bob"),
+                   row(11, owner: 1, "Child", name: "Carol", birthday: "2018-03-04")]
+        )
+        let ties = try #require(directory.page(for: id(1))?.outgoing)
+        #expect(ties.count == 2)
+        let off = FieldSettings(enabled: FieldSettings.default.enabled.subtracting([.birthday]), customFieldNames: [])
+        for tie in ties {
+            #expect(tie.other.birthday != nil)
+            #expect(off.shownBirthday(tie.other.birthday) == nil)
+            #expect(FieldSettings.default.shownBirthday(tie.other.birthday) == tie.other.birthday)
+        }
+    }
+
     @Test func unlinkedRowShowsItsOwnNameAndBirthday() throws {
         let directory = Directory(
             people: [person(1, "Alice")],

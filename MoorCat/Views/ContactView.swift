@@ -10,7 +10,7 @@ struct ContactView: View {
             let sections = detailSections(for: page.person, settings: settings)
             List {
                 Section {
-                    header(page.person, showsBirthday: settings.enabled.contains(.birthday))
+                    header(page.person, birthday: settings.shownBirthday(page.person.birthday))
                 }
                 ForEach(sections.filter { $0.group == .communication }, id: \.group, content: DetailSectionView.init)
                 Section("Relationships") {
@@ -19,7 +19,7 @@ struct ContactView: View {
                             .foregroundStyle(.secondary)
                     }
                     ForEach(page.outgoing + page.incoming) { tie in
-                        TieRow(tie: tie)
+                        TieRow(tie: tie, birthday: settings.shownBirthday(tie.other.birthday))
                     }
                 }
                 ForEach(sections.filter { $0.group != .communication && $0.group != .notes }, id: \.group,
@@ -39,13 +39,13 @@ struct ContactView: View {
         }
     }
 
-    private func header(_ person: Person, showsBirthday: Bool) -> some View {
+    private func header(_ person: Person, birthday: PartialDate?) -> some View {
         HStack(spacing: 16) {
             Avatar(person: person, size: 96, resolution: .full)
             VStack(alignment: .leading, spacing: 4) {
                 Text(person.displayName)
                     .font(.title2.bold())
-                if showsBirthday, let birthday = person.birthday {
+                if let birthday {
                     Label(birthday.formatted(), systemImage: "gift")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
@@ -184,6 +184,7 @@ private struct ActivityRow: View {
 
 private struct TieRow: View {
     let tie: Tie
+    let birthday: PartialDate?
 
     var body: some View {
         switch tie.other {
@@ -202,7 +203,7 @@ private struct TieRow: View {
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
             Text(tie.other.displayName)
-            if let birthday = tie.other.birthday {
+            if let birthday {
                 Label(birthday.formatted(), systemImage: "gift")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
