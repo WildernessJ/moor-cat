@@ -33,6 +33,30 @@ struct ContactNotes: Hashable, Sendable {
     static let empty = ContactNotes([])
 }
 
+/// Meerkat's notes that belong to no contact, newest first and one per id: offset paging can send
+/// a note twice when the list shifts between two pages.
+struct Journal: Hashable, Sendable {
+    let notes: [Note]
+
+    init(_ notes: [Note]) {
+        self.notes = Dictionary(notes.map { ($0.id, $0) }, uniquingKeysWith: { _, last in last }).values.newestFirst()
+    }
+
+    static let empty = Journal([])
+
+    /// Folded like the contact search, so the search works offline and finds at least what
+    /// Meerkat's `LIKE` would.
+    func matching(_ query: String) -> [Note] {
+        let folded = Directory.fold(query.trimmingCharacters(in: .whitespacesAndNewlines))
+        guard !folded.isEmpty else { return notes }
+        return notes.filter { Directory.fold($0.content).contains(folded) }
+    }
+
+    func note(_ id: UInt) -> Note? {
+        notes.first { $0.id == id }
+    }
+}
+
 /// One activity, shared by every contact in `participants`. `date` is stored like a note's.
 struct Activity: Identifiable, Hashable, Sendable, TimelineEntry {
     let id: UInt

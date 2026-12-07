@@ -212,6 +212,25 @@ final class LiveUITests: XCTestCase {
         }
         app.tabBars.buttons["Contacts"].tap()
 
+        // #23: the Journal tab lists the notes with no contact, and a tap opens the whole note.
+        let journalTab = app.tabBars.buttons["Journal"]
+        XCTAssertTrue(journalTab.exists, "Journal tab on an account with journal notes")
+        if journalTab.exists {
+            journalTab.tap()
+            let entry = detail("journal-row", app)
+            XCTAssertTrue(entry.waitForExistence(timeout: 5), "a note on the Journal tab")
+            if entry.exists {
+                attach("18 journal")
+                entry.tap()
+                let note = detail("journal-note", app)
+                XCTAssertTrue(note.waitForExistence(timeout: 3), "the note opened on its own page")
+                XCTAssertFalse(app.navigationBars["Journal"].exists, "left the Journal list")
+                attach("18b journal note")
+                backToRoot("Journal", app)
+            }
+            app.tabBars.buttons["Contacts"].tap()
+        }
+
         // #22: the circle filter narrows the list to one circle, and the title says which.
         let filter = app.buttons["circle-filter"]
         XCTAssertTrue(filter.waitForExistence(timeout: 5), "circle filter on a directory with circles")
@@ -373,7 +392,7 @@ final class LiveUITests: XCTestCase {
 
     @MainActor
     private func signOut(_ app: XCUIApplication) {
-        // A relaunch can restore the Reminders or Birthdays tab, which have no account menu.
+        // A relaunch can restore another tab, which has no account menu.
         let contactsTab = app.tabBars.buttons["Contacts"]
         if contactsTab.exists { contactsTab.tap() }
         let menu = app.buttons["account-menu"]
