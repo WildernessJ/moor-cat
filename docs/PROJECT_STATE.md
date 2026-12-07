@@ -34,15 +34,14 @@ _Last updated: 2026-12-07_
   `make testflight`. TestFlight builds expire after 90 days.
 - The app icon is the full badge on black, with a dark-mode version on a
   transparent background (`design/README.md`); Jason approved both on the phone.
-- Dev Meerkat server (#32), seeded by `make seed-dev` (#33): 1,008 made-up contacts, 1,447
+- Dev Meerkat server (#32), seeded by `make seed-dev` (#33): 1,008 made-up contacts, 1,448
   contact notes, 302 activities, 151 reminders. Use it for live checks; its access is in `CLAUDE.local.md`. `make live-check`
-  takes about 45 minutes there (4 requests per contact at the rate limit).
+  takes about 45 minutes there (4 requests per contact at the rate limit). Last full run
+  2026-12-07, after #39 (PR #64): 0 mismatches.
 
 ## Next up
 Plan to 1.0, approved by Jason 2026-12-04: the snapshot holds contact details (ADR-0004),
 TestFlight starts after group 3, and password sign-in is in 1.0.
-5. Fixes: `[session]` #39 live-check output when stdout is a file. After #39, run
-   `make live-check` against the dev server (not run since PR #53).
 6. Screens: `[session]` #22 circle filter, `[pstack]` #23 journal, `[pstack]` #42 settings with
    the maps app choice.
 7. Sign-in and errors: **Decide first** `[pstack]` #24 password sign-in, `[session]` #25 feature
@@ -75,8 +74,6 @@ TestFlight starts after group 3, and password sign-in is in 1.0.
 - With two current jobs, Meerkat copies the one with the latest start into the Work fields. That
   this is the first job under Employment History is read from the source, not seen on data.
 - The refresh needs every Meerkat 1.8.0 contact key; an older server fails it. #25 covers this.
-- `make live-check` after the compile/run split (#52, PR #53) was run only to its credentials
-  check, not against the dev server. Its overdue count now uses `isOverdue(on:)` (PR #62); not run.
 - Reminders tab (PR #62): the Today section and the change at midnight were not seen in the
   running app.
 - Reaching the server away from home without the VPN is untested.
