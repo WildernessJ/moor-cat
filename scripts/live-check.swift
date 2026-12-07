@@ -7,6 +7,8 @@ struct LiveCheck {
     static let pause = Duration.milliseconds(650)
 
     static func main() async {
+        // Write each progress line at once, also when stdout is a file (#39).
+        setvbuf(stdout, nil, _IOLBF, 0)
         let env = ProcessInfo.processInfo.environment
         guard let rawToken = env["MEERKAT_TOKEN"], let rawURL = env["MEERKAT_URL"] else {
             exit("Set MEERKAT_URL and MEERKAT_TOKEN in the environment. The token is never taken as an argument.", 2)
