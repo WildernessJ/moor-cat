@@ -125,7 +125,7 @@ func detailSections(for person: Person, settings: FieldSettings) -> [DetailSecti
     return sections.filter { !$0.rows.isEmpty }
 }
 
-/// A reminder as the contact page shows it.
+/// A reminder as the contact page and the reminders list show it.
 struct ReminderRow: Identifiable, Hashable, Sendable {
     let id: UInt
     let message: String
@@ -138,15 +138,18 @@ struct ReminderRow: Identifiable, Hashable, Sendable {
     let isFlexible: Bool
 }
 
-/// The contact's reminders, soonest first; none means no Reminders section. `now` and `timeZone`
-/// decide which are overdue.
-func reminderRows(for person: Person, now: Date, timeZone: TimeZone) -> [ReminderRow] {
-    person.details.reminders.reminders.map { reminder in
-        ReminderRow(id: reminder.id, message: trimmed(reminder.message), day: reminder.remindAt.formattedMeerkatDay,
-                    recurrence: reminder.recurrence == .once ? nil : reminder.recurrence.label,
-                    isOverdue: reminder.isOverdue(now: now, timeZone: timeZone), byMail: reminder.byMail,
-                    isFlexible: reminder.reoccursFromCompletion && reminder.recurrence != .once)
+extension ReminderRow {
+    init(_ reminder: Reminder, today: CalendarDay) {
+        self.init(id: reminder.id, message: trimmed(reminder.message), day: reminder.remindAt.formattedMeerkatDay,
+                  recurrence: reminder.recurrence == .once ? nil : reminder.recurrence.label,
+                  isOverdue: reminder.isOverdue(on: today), byMail: reminder.byMail,
+                  isFlexible: reminder.reoccursFromCompletion && reminder.recurrence != .once)
     }
+}
+
+/// The contact's reminders, soonest first; none means no Reminders section.
+func reminderRows(for person: Person, today: CalendarDay) -> [ReminderRow] {
+    person.details.reminders.reminders.map { ReminderRow($0, today: today) }
 }
 
 private func rows(for field: ContactField, of person: Person) -> [DetailRow] {

@@ -231,18 +231,23 @@ private func row(_ rowID: UInt, owner: UInt, _ label: String, linked: UInt? = ni
 }
 
 @Suite struct RootTabTests {
-    @Test func birthdayOnShowsContactsThenBirthdays() {
+    @Test func birthdayOnShowsContactsRemindersThenBirthdays() {
         let settings = FieldSettings(enabled: [.birthday], customFieldNames: [])
-        #expect(RootTab.visible(for: settings) == [.contacts, .birthdays])
+        #expect(RootTab.visible(for: settings) == [.contacts, .reminders, .birthdays])
     }
 
-    @Test func birthdayOffShowsOnlyContacts() {
+    /// Reminders has no field in Meerkat, so the tab bar never goes away.
+    @Test func birthdayOffStillShowsReminders() {
         let settings = FieldSettings(enabled: FieldSettings.default.enabled.subtracting([.birthday]), customFieldNames: [])
-        #expect(RootTab.visible(for: settings) == [.contacts])
+        #expect(RootTab.visible(for: settings) == [.contacts, .reminders])
+    }
+
+    @Test func noFieldsStillShowsReminders() {
+        #expect(RootTab.visible(for: FieldSettings(enabled: [], customFieldNames: [])) == [.contacts, .reminders])
     }
 
     /// The fallback before the snapshot loads, and Meerkat's default for an account that never chose.
     @Test func defaultSettingsShowBirthdays() {
-        #expect(RootTab.visible(for: .default) == [.contacts, .birthdays])
+        #expect(RootTab.visible(for: .default) == [.contacts, .reminders, .birthdays])
     }
 }

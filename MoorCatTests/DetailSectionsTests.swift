@@ -159,7 +159,7 @@ import Testing
             Reminder(id: 2, message: "Send a card", remindAt: utc("2026-12-05T00:00:00Z"), recurrence: .yearly),
             Reminder(id: 4, message: "Later", remindAt: utc("2027-02-01T00:00:00Z"), recurrence: .other("fortnightly")),
         ]))
-        let rows = reminderRows(for: person(details), now: utc("2026-12-05T18:00:00Z"), timeZone: .gmt)
+        let rows = reminderRows(for: person(details), today: CalendarDay(2026, 12, 5))
         #expect(rows == [
             ReminderRow(id: 1, message: "Call Ada\nabout the Engine", day: day("2026-11-30"), recurrence: nil,
                         isOverdue: true, byMail: false, isFlexible: false),
@@ -181,14 +181,14 @@ import Testing
                      reoccursFromCompletion: true),
             Reminder(id: 3, message: "Card", remindAt: utc("2026-12-03T00:00:00Z"), recurrence: .yearly),
         ]))
-        let rows = reminderRows(for: person(details), now: utc("2026-11-01T00:00:00Z"), timeZone: .gmt)
+        let rows = reminderRows(for: person(details), today: CalendarDay(2026, 11, 1))
         #expect(rows.map(\.byMail) == [true, false, false])
         #expect(rows.map(\.isFlexible) == [false, true, false])
     }
 
     @Test func noRemindersNoSection() {
         let details = ContactDetails(organization: "Acme", notes: ContactNotes([note(1, "2026-11-15T12:00:00Z", "Hi")]))
-        #expect(reminderRows(for: person(details), now: .now, timeZone: .current).isEmpty)
+        #expect(reminderRows(for: person(details), today: CalendarDay(2026, 12, 6)).isEmpty)
     }
 
     /// The day shown is the UTC day Meerkat stores, in any time zone, while overdue goes by the
@@ -198,10 +198,12 @@ import Testing
             Reminder(id: 1, message: "Call", remindAt: utc("2026-12-05T00:00:00Z"), recurrence: .once),
         ]))
         let losAngeles = TimeZone(identifier: "America/Los_Angeles")!
-        let evening = reminderRows(for: person(details), now: utc("2026-12-06T07:59:00Z"), timeZone: losAngeles)
+        let evening = reminderRows(for: person(details),
+                                   today: CalendarDay(utc("2026-12-06T07:59:00Z"), in: losAngeles))
         #expect(evening.map(\.day) == [day("2026-12-05")])
         #expect(evening.map(\.isOverdue) == [false])
-        let midnight = reminderRows(for: person(details), now: utc("2026-12-06T08:00:00Z"), timeZone: losAngeles)
+        let midnight = reminderRows(for: person(details),
+                                    today: CalendarDay(utc("2026-12-06T08:00:00Z"), in: losAngeles))
         #expect(midnight.map(\.isOverdue) == [true])
     }
 

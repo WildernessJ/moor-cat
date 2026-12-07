@@ -24,7 +24,7 @@ struct ContactView: View {
                 }
                 ForEach(sections.filter { $0.group != .communication && $0.group != .notes }, id: \.group,
                         content: DetailSectionView.init)
-                ReminderSection(rows: reminderRows(for: page.person, now: .now, timeZone: .current))
+                ReminderSection(rows: reminderRows(for: page.person, today: CalendarDay(.now, in: .current)))
                 ActivitySections(activities: page.activities)
                 ForEach(sections.filter { $0.group == .notes }, id: \.group, content: DetailSectionView.init)
             }
@@ -124,70 +124,11 @@ private struct ReminderSection: View {
     var body: some View {
         if !rows.isEmpty {
             Section("Reminders") {
-                ForEach(rows) { ReminderRowView(row: $0) }
-            }
-        }
-    }
-}
-
-/// Overdue is said in words beside the red date, not by colour alone.
-private struct ReminderRowView: View {
-    let row: ReminderRow
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(row.message)
-            labelLayout { due; recurrence }
-                .font(.subheadline)
-                .fixedSize(horizontal: false, vertical: true)
-            if row.byMail || row.isFlexible {
-                labelLayout {
-                    if row.byMail { Label("Email", systemImage: "envelope") }
-                    if row.isFlexible { Label("Flexible", systemImage: "arrow.uturn.forward") }
+                ForEach(rows) { row in
+                    ReminderRowView(row: row)
+                        .accessibilityIdentifier(row.isOverdue ? "reminder-overdue" : "reminder-row")
                 }
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
             }
-            if row.isFlexible {
-                Text("When completed, the next reminder counts from the completion date.")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-            }
-        }
-        .accessibilityElement(children: .combine)
-        .contextMenu {
-            Button("Copy", systemImage: "doc.on.doc") { UIPasteboard.general.string = row.message }
-        }
-        .accessibilityIdentifier(row.isOverdue ? "reminder-overdue" : "reminder-row")
-    }
-
-    /// Side by side at standard text sizes; one above the other at accessibility sizes, where
-    /// side by side would break words across lines.
-    private var labelLayout: AnyLayout {
-        dynamicTypeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
-            : AnyLayout(HStackLayout(spacing: 12))
-    }
-
-    private var due: some View {
-        Label {
-            if row.isOverdue {
-                Text("\(Text("Overdue").bold()) \(row.day)")
-            } else {
-                Text(row.day)
-            }
-        } icon: {
-            Image(systemName: row.isOverdue ? "exclamationmark.circle.fill" : "calendar")
-        }
-        .foregroundStyle(row.isOverdue ? Color.red : Color.secondary)
-    }
-
-    @ViewBuilder private var recurrence: some View {
-        if let recurrence = row.recurrence {
-            Label(recurrence, systemImage: "repeat")
-                .foregroundStyle(.secondary)
         }
     }
 }
