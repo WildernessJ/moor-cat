@@ -24,7 +24,7 @@ struct ContactView: View {
                 }
                 ForEach(sections.filter { $0.group != .communication && $0.group != .notes }, id: \.group,
                         content: DetailSectionView.init)
-                ReminderSection(rows: reminderRows(for: page.person, now: .now, timeZone: .current))
+                ReminderSection(rows: reminderRows(for: page.person, today: CalendarDay(.now, in: .current)))
                 ActivitySections(activities: page.activities)
                 ForEach(sections.filter { $0.group == .notes }, id: \.group, content: DetailSectionView.init)
             }

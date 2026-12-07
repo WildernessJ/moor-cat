@@ -111,7 +111,7 @@ struct LiveCheck {
         let orphans = Set(endpointReminders.filter { !snapshotIDs.contains($0.contact_id) }.map(\.ID))
         if !orphans.isEmpty { reminderProblems.append("reminders on no snapshot contact \(sorted(orphans))") }
         let remindersByContact = Dictionary(grouping: endpointReminders, by: \.contact_id)
-        let now = Date.now
+        let today = CalendarDay(.now, in: .current)
         var overdue = 0
         for id in directory.contactIDs {
             let derived = directory.page(for: id)!.person.details.reminders.reminders
@@ -119,7 +119,7 @@ struct LiveCheck {
                 .map { (id: $0.ID, at: time($0.remind_at), message: $0.message, recurrence: $0.recurrence,
                          byMail: $0.by_mail ?? false, reoccurs: $0.reoccur_from_completion ?? false) }
                 .sorted { a, b in a.at != b.at ? a.at < b.at : a.id < b.id }
-            overdue += derived.filter { $0.isOverdue(now: now, timeZone: .current) }.count
+            overdue += derived.filter { $0.isOverdue(on: today) }.count
             guard derived.map(\.id) == endpoint.map(\.id) else {
                 reminderProblems.append("contact \(id.rawValue): reminder order derived \(derived.map(\.id)), "
                     + "endpoint \(endpoint.map(\.id))")
