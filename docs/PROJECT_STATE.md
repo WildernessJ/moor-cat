@@ -14,7 +14,11 @@ _Last updated: 2026-12-07_
   with the other participants as links (#16, PR #48), and notes (#15, PR #46). Activities and
   notes are newest first. All three show the UTC day, as Meerkat's web UI does. Phone rows offer Message and FaceTime in the long-press menu; email rows offer no FaceTime (#44,
   PR #54: iOS starts no call from an email FaceTime link). Snapshot file format
-  version 8.
+  version 9.
+- Circle filter (#22, PR #65): a toolbar menu narrows the contact list to one circle, built from
+  the snapshot's non-archived contacts. Relationship rows show the gender ("Child · Female"),
+  hidden with the gender field off. The snapshot keeps circles and relationship gender.
+  Checked in the simulator against the dev server; not yet on the phone.
 - Birthdays tab (#20, PR #59, ADR-0007): every birthday once over the coming year, worked out
   from the snapshot, with unlinked relatives ("Child of …") and Feb 29 on Mar 1 in common years.
   With the birthday field off in Meerkat there is no Birthdays tab. Jason checked both on his
@@ -39,13 +43,12 @@ _Last updated: 2026-12-07_
 - Dev Meerkat server (#32), seeded by `make seed-dev` (#33): 1,008 made-up contacts, 1,448
   contact notes, 302 activities, 151 reminders. Use it for live checks; its access is in `CLAUDE.local.md`. `make live-check`
   takes about 45 minutes there (4 requests per contact at the rate limit). Last full run
-  2026-12-07, after #39 (PR #64): 0 mismatches.
+  2026-12-07, with the circle and relationship-gender checks (PR #65): 0 mismatches.
 
 ## Next up
 Plan to 1.0, approved by Jason 2026-12-04: the snapshot holds contact details (ADR-0004),
 TestFlight starts after group 3, and password sign-in is in 1.0.
-6. Screens: `[session]` #22 circle filter, `[pstack]` #23 journal, `[pstack]` #42 settings with
-   the maps app choice.
+6. Screens: `[pstack]` #23 journal, `[pstack]` #42 settings with the maps app choice.
 7. Sign-in and errors: **Decide first** `[pstack]` #24 password sign-in, `[session]` #25 feature
    detection, `[session]` #26 rate limit and unreachable messages.
 8. Timeline and badge: `[pstack]` #47 setting to merge notes and activities into one timeline
@@ -59,6 +62,9 @@ TestFlight starts after group 3, and password sign-in is in 1.0.
   duplicate cards). That bug is in CardDAV, not the REST API this app uses.
 
 ## Unverified
+- Circle filter and relationship gender (PR #65): not yet seen on the phone. The first launch
+  after the update drops the saved snapshot (format 9) and downloads it again.
+- The contact page does not show a contact's circles; Meerkat's web contact page does. Not filed.
 - Jason checked reminders, activities, notes, a web-made note, VoiceOver, the largest text size
   and cellular with VPN on his phone (2026-12-06) on dev-server contacts, then spot-checked his
   real server (2026-12-07). Only a spot check: no live-check has run against his real data.
