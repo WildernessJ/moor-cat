@@ -145,31 +145,50 @@ final class LiveUITests: XCTestCase {
             attach("12b participant")
         }
 
-        // #17: a contact's reminders, an overdue one marked in words, and a repeating one still to come.
+        // #17 and #21: the Reminders tab lists every contact's reminders, an overdue one first and
+        // marked in words, and a tap opens the contact page with its reminders.
         backToList(app)
-        let overdue = detail("reminder-overdue", app)
-        let upcoming = app.descendants(matching: .any).matching(identifier: "reminder-row")
-            .matching(NSPredicate(format: "label MATCHES %@", "(?s).*(Weekly|Monthly|Quarterly|Every 6 months|Yearly)$"))
-            .firstMatch
-        let reminders = openContactByLabel(app, rows: rows, showing: overdue)
-        XCTAssertTrue(reminders, "a contact with an overdue reminder")
-        if reminders {
+        app.tabBars.buttons["Reminders"].tap()
+        let agendaOverdue = detail("agenda-overdue", app)
+        XCTAssertTrue(agendaOverdue.waitForExistence(timeout: 5), "an overdue reminder on the Reminders tab")
+        if agendaOverdue.exists {
+            XCTAssertTrue(agendaOverdue.label.contains("Overdue"), "overdue said in words: \(agendaOverdue.label)")
+            XCTAssertTrue(app.staticTexts["Overdue"].exists, "Overdue header")
+            attach("13 reminders tab")
+            agendaOverdue.tap()
+            let overdue = detail("reminder-overdue", app)
+            _ = app.navigationBars.firstMatch.waitForExistence(timeout: 2)
+            for _ in 0..<5 where !overdue.exists { app.collectionViews.firstMatch.swipeUp() }
             for _ in 0..<4 where !overdue.isHittable { app.collectionViews.firstMatch.swipeUp(velocity: .slow) }
-            XCTAssertTrue(overdue.isHittable, "overdue reminder on screen")
+            XCTAssertTrue(overdue.isHittable, "overdue reminder on the contact page")
             XCTAssertTrue(overdue.label.contains("Overdue"), "overdue said in words: \(overdue.label)")
             XCTAssertTrue(app.staticTexts["Reminders"].exists, "Reminders header built")
-            attach("13 overdue reminder")
-            if !upcoming.exists {
-                backToList(app)
-                let found = openContactByLabel(app, rows: rows, showing: upcoming)
-                XCTAssertTrue(found, "a contact with a repeating reminder still to come")
-                if found {
-                    for _ in 0..<4 where !upcoming.isHittable { app.collectionViews.firstMatch.swipeUp(velocity: .slow) }
-                    XCTAssertFalse(upcoming.label.contains("Overdue"), "upcoming not marked: \(upcoming.label)")
-                    attach("13b upcoming reminder")
-                }
-            }
+            attach("13b overdue reminder")
         }
+        backToRoot("Reminders", app)
+        let upcoming = app.descendants(matching: .any).matching(identifier: "agenda-row")
+            .matching(NSPredicate(format: "label MATCHES %@", "(?s).*(Weekly|Monthly|Quarterly|Every 6 months|Yearly)$"))
+            .firstMatch
+        let tabBar = app.tabBars.firstMatch
+        func reachable(_ row: XCUIElement) -> Bool { row.exists && row.isHittable && !row.frame.intersects(tabBar.frame) }
+        for _ in 0..<15 where !reachable(upcoming) { app.collectionViews.firstMatch.swipeUp() }
+        XCTAssertTrue(reachable(upcoming), "a repeating reminder still to come on the Reminders tab")
+        if reachable(upcoming) {
+            XCTAssertFalse(upcoming.label.contains("Overdue"), "upcoming not marked: \(upcoming.label)")
+            // The row's Copy menu still opens inside the NavigationLink.
+            upcoming.press(forDuration: 1.2)
+            XCTAssertTrue(app.buttons["Copy"].waitForExistence(timeout: 3), "Copy in the reminder's context menu")
+            attach("13c reminder menu on the reminders tab")
+            app.buttons["Copy"].tap()
+            upcoming.tap()
+            let row = detail("reminder-row", app)
+            _ = app.navigationBars.firstMatch.waitForExistence(timeout: 2)
+            for _ in 0..<5 where !row.exists { app.collectionViews.firstMatch.swipeUp() }
+            XCTAssertTrue(row.exists, "the upcoming reminder opened a contact page with a reminder")
+            attach("13d upcoming reminder")
+        }
+        backToRoot("Reminders", app)
+        app.tabBars.buttons["Contacts"].tap()
 
         // #14: the contact page swaps the thumbnail for the full photo.
         backToList(app)
@@ -189,9 +208,7 @@ final class LiveUITests: XCTestCase {
             XCTAssertTrue(app.staticTexts["Relationships"].waitForExistence(timeout: 3), "the birthday opened a contact page")
             XCTAssertFalse(app.navigationBars["Birthdays"].exists, "left the Birthdays list")
             attach("14c birthday contact")
-            while !app.navigationBars["Birthdays"].exists && app.navigationBars.buttons.firstMatch.exists {
-                app.navigationBars.buttons.element(boundBy: 0).tap()
-            }
+            backToRoot("Birthdays", app)
         }
         app.tabBars.buttons["Contacts"].tap()
 
@@ -317,14 +334,19 @@ final class LiveUITests: XCTestCase {
 
     @MainActor
     private func backToList(_ app: XCUIApplication) {
-        while !app.navigationBars["Contacts"].exists && app.navigationBars.buttons.firstMatch.exists {
+        backToRoot("Contacts", app)
+    }
+
+    @MainActor
+    private func backToRoot(_ title: String, _ app: XCUIApplication) {
+        while !app.navigationBars[title].exists && app.navigationBars.buttons.firstMatch.exists {
             app.navigationBars.buttons.element(boundBy: 0).tap()
         }
     }
 
     @MainActor
     private func signOut(_ app: XCUIApplication) {
-        // A relaunch can restore the Birthdays tab, which has no account menu.
+        // A relaunch can restore the Reminders or Birthdays tab, which have no account menu.
         let contactsTab = app.tabBars.buttons["Contacts"]
         if contactsTab.exists { contactsTab.tap() }
         let menu = app.buttons["account-menu"]
