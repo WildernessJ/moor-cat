@@ -8,15 +8,7 @@ struct ContactListView: View {
     var body: some View {
         let people = model.directory.search(query)
         List {
-            if let error = model.refreshError, let snapshot = model.snapshot {
-                let age = snapshot.fetchedAt.formatted(.relative(presentation: .named))
-                Section {
-                    Label("\(AppModel.message(for: error)) Showing contacts from \(age).",
-                          systemImage: "exclamationmark.icloud")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                }
-            }
+            StaleSnapshotBanner()
             ForEach(people) { person in
                 NavigationLink(value: person.id) {
                     PersonRow(person: person)
@@ -28,7 +20,6 @@ struct ContactListView: View {
         .searchable(text: $query, prompt: "Name, email, phone or relative")
         .refreshable { await model.refresh() }
         .navigationTitle("Contacts")
-        .navigationDestination(for: ContactID.self) { ContactView(id: $0) }
         .toolbar {
             Menu {
                 Text(server.url.host() ?? server.url.absoluteString)
@@ -61,6 +52,22 @@ struct ContactListView: View {
                 ContentUnavailableView("No Contacts", systemImage: "person.2")
             } else {
                 ContentUnavailableView.search(text: query)
+            }
+        }
+    }
+}
+
+struct StaleSnapshotBanner: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        if let error = model.refreshError, let snapshot = model.snapshot {
+            let age = snapshot.fetchedAt.formatted(.relative(presentation: .named))
+            Section {
+                Label("\(AppModel.message(for: error)) Showing contacts from \(age).",
+                      systemImage: "exclamationmark.icloud")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
             }
         }
     }

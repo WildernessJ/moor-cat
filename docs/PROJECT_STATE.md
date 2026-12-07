@@ -15,6 +15,10 @@ _Last updated: 2026-12-06_
   notes are newest first. All three show the UTC day, as Meerkat's web UI does. Phone rows offer Message and FaceTime in the long-press menu; email rows offer no FaceTime (#44,
   PR #54: iOS starts no call from an email FaceTime link). Snapshot file format
   version 8.
+- Birthdays tab (#20, PR #59, ADR-0007): every birthday once over the coming year, worked out
+  from the snapshot, with unlinked relatives ("Child of …") and Feb 29 on Mar 1 in common years.
+  With the birthday field off in Meerkat there is no tab and no tab bar. Jason checked both on
+  his phone (2026-12-06, `make device` build).
 - Export compliance is settled (ADR-0006, PR #45): `ITSAppUsesNonExemptEncryption = NO`, no App
   Store in France for now, no BIS annual report. App Store Connect asked no encryption questions
   for the first build.
@@ -31,7 +35,7 @@ _Last updated: 2026-12-06_
 ## Next up
 Plan to 1.0, approved by Jason 2026-12-04: the snapshot holds contact details (ADR-0004),
 TestFlight starts after group 3, and password sign-in is in 1.0.
-5. Screens: `[pstack]` #20 birthdays, `[pstack]` #21 upcoming reminders, `[session]` #22 circle
+5. Screens: `[pstack]` #21 upcoming reminders, `[session]` #22 circle
    filter, `[pstack]` #23 journal, `[pstack]` #42 settings with the maps app choice,
    `[pstack]` #47 setting to merge notes and activities into one timeline (off by default).
 6. Sign-in and errors: **Decide first** `[pstack]` #24 password sign-in, `[session]` #25 feature
@@ -67,6 +71,12 @@ Not yet placed: `[session]` #39 live-check output when stdout is a file.
 - Reaching the server away from home without the VPN is untested.
 - `make device` over Jason's VPN, away from home: the phone was not reachable (2026-12-05).
 - `make device`: the Developer Mode message and the several-phones case are untested.
+- The live UI test's reminder step walks contacts for about 15 minutes, on main too (2026-12-06).
+  One branch run failed when Maps took more than 15 s to come to the front; the map then showed.
+- On a first launch with no saved snapshot and a failed download, the Birthdays tab spins; only
+  Contacts shows the error and Try Again.
+- A contact page's relationship rows show birthdays even when the account's birthday field is
+  off; the header hides them. No issue filed.
 - The live UI test has no search step: the bottom search field took no focus in 2 of 6 runs (#4).
 - The unit-test host hides the app UI by checking `XCTestConfigurationFilePath` (convention, not
   enforced).

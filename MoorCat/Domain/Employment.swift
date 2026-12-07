@@ -91,28 +91,20 @@ struct EmploymentHistory: Hashable, Sendable {
     }
 }
 
-private struct CalendarDay: Comparable {
-    let year: Int
-    let month: Int
-    let day: Int
-
-    static func < (a: Self, b: Self) -> Bool { (a.year, a.month, a.day) < (b.year, b.month, b.day) }
-}
-
 private extension JobDate {
     var firstDay: CalendarDay {
         switch self {
-        case .year(let year): CalendarDay(year: year, month: 1, day: 1)
-        case .month(let year, let month): CalendarDay(year: year, month: month, day: 1)
-        case .day(let year, let month, let day): CalendarDay(year: year, month: month, day: day)
+        case .year(let year): CalendarDay(year, 1, 1)
+        case .month(let year, let month): CalendarDay(year, month, 1)
+        case .day(let year, let month, let day): CalendarDay(year, month, day)
         }
     }
 
     var lastDay: CalendarDay {
         switch self {
-        case .year(let year): CalendarDay(year: year, month: 12, day: 31)
-        case .month(let year, let month): CalendarDay(year: year, month: month, day: daysIn(month: month, year: year))
-        case .day(let year, let month, let day): CalendarDay(year: year, month: month, day: day)
+        case .year(let year): CalendarDay(year, 12, 31)
+        case .month(let year, let month): CalendarDay(year, month, daysIn(month: month, year: year))
+        case .day(let year, let month, let day): CalendarDay(year, month, day)
         }
     }
 }

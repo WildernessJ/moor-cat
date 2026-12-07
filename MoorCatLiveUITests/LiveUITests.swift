@@ -178,6 +178,23 @@ final class LiveUITests: XCTestCase {
         XCTAssertTrue(photoShown, "a contact with a full photo among the first rows")
         if photoShown { attach("14 full photo") }
 
+        // #20: the Birthdays tab lists birthdays, and a tap opens a contact page.
+        backToList(app)
+        app.tabBars.buttons["Birthdays"].tap()
+        let birthday = detail("birthday-row", app)
+        XCTAssertTrue(birthday.waitForExistence(timeout: 5), "a birthday on the Birthdays tab")
+        if birthday.exists {
+            attach("14b birthdays")
+            birthday.tap()
+            XCTAssertTrue(app.staticTexts["Relationships"].waitForExistence(timeout: 3), "the birthday opened a contact page")
+            XCTAssertFalse(app.navigationBars["Birthdays"].exists, "left the Birthdays list")
+            attach("14c birthday contact")
+            while !app.navigationBars["Birthdays"].exists && app.navigationBars.buttons.firstMatch.exists {
+                app.navigationBars.buttons.element(boundBy: 0).tap()
+            }
+        }
+        app.tabBars.buttons["Contacts"].tap()
+
         signOut(app)
         XCTAssertTrue(serverField.waitForExistence(timeout: 5), "signed out at the end")
 
@@ -237,10 +254,11 @@ final class LiveUITests: XCTestCase {
     private func openContactByLabel(_ app: XCUIApplication, rows: XCUIElementQuery,
                                     showing element: XCUIElement) -> Bool {
         var tried = Set<String>()
-        // The search field floats over the bottom rows; a tap there opens the keyboard instead.
+        // The search field and the tab bar float over rows; a tap there lands on them instead.
         let search = app.searchFields.firstMatch
+        let tabBar = app.tabBars.firstMatch
         func reachable(_ row: XCUIElement) -> Bool {
-            row.isHittable && (!search.exists || row.frame.maxY < search.frame.minY)
+            row.isHittable && [search, tabBar].allSatisfy { !$0.exists || !row.frame.intersects($0.frame) }
         }
         for _ in 0..<15 {
             let labels = rows.allElementsBoundByIndex.filter(reachable).map(\.label)
@@ -306,6 +324,9 @@ final class LiveUITests: XCTestCase {
 
     @MainActor
     private func signOut(_ app: XCUIApplication) {
+        // A relaunch can restore the Birthdays tab, which has no account menu.
+        let contactsTab = app.tabBars.buttons["Contacts"]
+        if contactsTab.exists { contactsTab.tap() }
         let menu = app.buttons["account-menu"]
         while !menu.exists && app.navigationBars.buttons.firstMatch.exists {
             app.navigationBars.buttons.element(boundBy: 0).tap()
