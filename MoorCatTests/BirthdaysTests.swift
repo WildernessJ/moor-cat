@@ -233,21 +233,36 @@ private func row(_ rowID: UInt, owner: UInt, _ label: String, linked: UInt? = ni
 @Suite struct RootTabTests {
     @Test func birthdayOnShowsContactsRemindersThenBirthdays() {
         let settings = FieldSettings(enabled: [.birthday], customFieldNames: [])
-        #expect(RootTab.visible(for: settings) == [.contacts, .reminders, .birthdays])
+        #expect(RootTab.visible(for: snapshot(settings)) == [.contacts, .reminders, .birthdays])
     }
 
     /// Reminders has no field in Meerkat, so the tab bar never goes away.
     @Test func birthdayOffStillShowsReminders() {
         let settings = FieldSettings(enabled: FieldSettings.default.enabled.subtracting([.birthday]), customFieldNames: [])
-        #expect(RootTab.visible(for: settings) == [.contacts, .reminders])
+        #expect(RootTab.visible(for: snapshot(settings)) == [.contacts, .reminders])
     }
 
     @Test func noFieldsStillShowsReminders() {
-        #expect(RootTab.visible(for: FieldSettings(enabled: [], customFieldNames: [])) == [.contacts, .reminders])
+        let settings = FieldSettings(enabled: [], customFieldNames: [])
+        #expect(RootTab.visible(for: snapshot(settings)) == [.contacts, .reminders])
     }
 
-    /// The fallback before the snapshot loads, and Meerkat's default for an account that never chose.
     @Test func defaultSettingsShowBirthdays() {
-        #expect(RootTab.visible(for: .default) == [.contacts, .reminders, .birthdays])
+        #expect(RootTab.visible(for: snapshot(.default)) == [.contacts, .reminders, .birthdays])
+    }
+
+    @Test func beforeTheFirstSnapshotMeerkatsDefaultsAndNoJournal() {
+        #expect(RootTab.visible(for: nil) == [.contacts, .reminders, .birthdays])
+    }
+
+    @Test func aJournalNoteAddsTheJournalTabLast() {
+        let journal = Journal([Note(id: 1, date: .now, content: "Walk")])
+        #expect(RootTab.visible(for: snapshot(.default, journal: journal)) == [.contacts, .reminders, .birthdays, .journal])
+        let noBirthdays = FieldSettings(enabled: [], customFieldNames: [])
+        #expect(RootTab.visible(for: snapshot(noBirthdays, journal: journal)) == [.contacts, .reminders, .journal])
+    }
+
+    private func snapshot(_ settings: FieldSettings, journal: Journal = .empty) -> Snapshot {
+        Snapshot(directory: .empty, journal: journal, fieldSettings: settings, fetchedAt: .now)
     }
 }
