@@ -50,7 +50,18 @@ Reminders tab always shows. `RootTab.visible(for:)` always returns Contacts and 
 tab bar is now permanent, and the root with no tab bar is gone. Only Birthdays still depends on
 a field. When a refresh removes the selected tab, the root selects Contacts.
 
+## Addendum 2026-12-07: the Journal tab shows only when the account has a journal note
+
+The journal (#23) has no field in Meerkat. An account that has no journal note does not use the
+journal, and an empty tab takes space for nothing. So the Journal tab shows only when the
+snapshot holds at least one journal note. It comes last: Contacts, Reminders, Birthdays,
+Journal. `RootTab.visible(for:)` now takes the whole snapshot, because the journal is data, not
+a field setting. Before the first snapshot loads, no Journal tab shows. When a refresh brings
+the first journal note, or removes the last one, the tab bar changes and the root loses its
+navigation path, as it does for Birthdays.
+
 ## Links
 
 - PR #59 (#20).
 - #21: the Reminders tab.
+- #23: the Journal tab. ADR-0008: the journal rides in the snapshot.
