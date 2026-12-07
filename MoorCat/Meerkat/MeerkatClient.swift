@@ -153,7 +153,6 @@ struct MeerkatClient: Sendable {
         Journal(try await allPages("notes", query: [], as: WireNotePage.self).map(Note.init(wire:)))
     }
 
-    /// Pages from 1 until a page comes back empty or the items reach `total`.
     private func allPages<Page: WirePage>(_ path: String, query: [URLQueryItem], as _: Page.Type)
         async throws(MeerkatError) -> [Page.Item] {
         var items: [Page.Item] = []

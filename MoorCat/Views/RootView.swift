@@ -3,8 +3,8 @@ import SwiftUI
 enum RootTab: String {
     case contacts, reminders, birthdays, journal
 
-    /// Reminders has no field in Meerkat, so its tab always shows. Before the first snapshot:
-    /// Meerkat's default fields and no journal (ADR-0007).
+    /// Reminders has no field in Meerkat, so its tab always shows. An empty journal gets no tab
+    /// (ADR-0007).
     static func visible(for snapshot: Snapshot?) -> [RootTab] {
         var tabs: [RootTab] = [.contacts, .reminders]
         if (snapshot?.fieldSettings ?? .default).enabled.contains(.birthday) { tabs.append(.birthdays) }
