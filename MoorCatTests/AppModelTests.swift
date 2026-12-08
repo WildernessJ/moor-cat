@@ -395,6 +395,143 @@ import Testing
     }
 }
 
+@Suite @MainActor struct PasswordSessionTests {
+    private let minted = MintedToken(id: StubServer.mintedID, name: "Moor Cat 2026-12-08 14:05")
+
+    /// Meerkat with a password account: `/login`, `POST /api-tokens`, `/users/me`, and `revoke`
+    /// for `DELETE /api-tokens/:id`.
+    private func meerkat(revoke: @escaping StubServer.Handler = { _ in
+        .init(status: 200, body: Fixture.json(["message": "revoked"]))
+    }) -> StubServer {
+        StubServer { request in
+            let path = StubServer.path(request)
+            if path.hasSuffix("/login") { return .loggedIn }
+            if request.httpMethod == "POST" && path.hasSuffix("/api-tokens") { return .minted(for: request) }
+            if request.httpMethod == "DELETE" { return try revoke(request) }
+            return .init(status: 200, body: Fixture.me)
+        }
+    }
+
+    private func mintedCredentials(on server: StubServer) -> Credentials {
+        Credentials(server: server.credentials.server, token: APIToken(userInput: StubServer.mintedToken)!,
+                    origin: .minted(minted))
+    }
+
+    private func deletes(_ server: StubServer) -> [String] {
+        server.requests.filter { $0.httpMethod == "DELETE" }.map(StubServer.path)
+    }
+
+    @Test func passwordSignInKeepsOnlyTheTokenItMade() async throws {
+        let server = meerkat()
+        let store = InMemoryCredentialStore()
+        let model = makeModel(store)
+
+        let message = await model.signIn(serverInput: server.host, identifier: "jason", password: "secret")
+
+        #expect(message == nil)
+        #expect(model.phase == .signedIn(server: server.credentials.server))
+        let stored = try #require(store.stored)
+        #expect(stored.token == APIToken(userInput: StubServer.mintedToken))
+        guard case .minted(let token) = stored.origin else { Issue.record("stored as pasted"); return }
+        #expect(token.id == StubServer.mintedID)
+        #expect(token.name.hasPrefix("Moor Cat 20"))
+    }
+
+    @Test func wrongPasswordStoresNothing() async {
+        let server = StubServer { _ in .init(status: 401, body: Fixture.error("INVALID_CREDENTIALS")) }
+        let store = InMemoryCredentialStore()
+        let model = makeModel(store)
+
+        let message = await model.signIn(serverInput: server.host, identifier: "jason", password: "wrong")
+
+        #expect(message == AppModel.message(for: .wrongPassword))
+        #expect(model.phase == .signedOut(server: nil, notice: nil))
+        #expect(store.stored == nil)
+    }
+
+    @Test func emptyPasswordSendsNoRequest() async {
+        let server = meerkat()
+        let model = makeModel(InMemoryCredentialStore())
+        #expect(await model.signIn(serverInput: server.host, identifier: "jason", password: "") != nil)
+        #expect(server.requests.isEmpty)
+    }
+
+    @Test func tokenTheKeychainRefusesIsRevoked() async {
+        let server = meerkat()
+        let model = makeModel(InMemoryCredentialStore(failSave: true))
+
+        let message = await model.signIn(serverInput: server.host, identifier: "jason", password: "secret")
+
+        #expect(message == "Moor Cat couldn't save the token in the Keychain.")
+        #expect(model.phase == .signedOut(server: nil, notice: nil))
+        #expect(deletes(server) == ["/api/v1/api-tokens/\(StubServer.mintedID)"])
+    }
+
+    @Test func signOutLeavesAtOnceThenRevokesTheTokenItMade() async {
+        let server = meerkat()
+        let store = InMemoryCredentialStore(mintedCredentials(on: server))
+        let model = makeModel(store)
+
+        model.signOut()
+        #expect(model.phase == .signedOut(server: server.credentials.server, notice: nil))
+        #expect(store.stored == nil)
+
+        await model.revocation?.value
+        #expect(deletes(server) == ["/api/v1/api-tokens/\(StubServer.mintedID)"])
+        #expect(model.phase == .signedOut(server: server.credentials.server, notice: nil))
+    }
+
+    @Test func signOutLeavesAPastedTokenOnTheServer() async {
+        let server = meerkat()
+        let model = makeModel(InMemoryCredentialStore(server.credentials))
+
+        model.signOut()
+        await model.revocation?.value
+
+        #expect(server.requests.isEmpty)
+    }
+
+    @Test func offlineSignOutNamesTheTokenLeftOnTheServer() async {
+        let server = meerkat(revoke: { _ in throw URLError(.notConnectedToInternet) })
+        let store = InMemoryCredentialStore(mintedCredentials(on: server))
+        let model = makeModel(store)
+
+        model.signOut()
+        await model.revocation?.value
+
+        #expect(model.phase == .signedOut(server: server.credentials.server, notice: AppModel.unrevokedNotice(minted)))
+        #expect(store.stored == nil)
+    }
+
+    @Test func lateRevokeFailureLeavesTheNextSessionAlone() async {
+        let gate = DispatchSemaphore(value: 0)
+        let server = meerkat(revoke: { _ in
+            gate.wait()
+            throw URLError(.notConnectedToInternet)
+        })
+        let model = makeModel(InMemoryCredentialStore(mintedCredentials(on: server)))
+
+        model.signOut()
+        #expect(await model.signIn(serverInput: server.host, tokenInput: StubServer.token) == nil)
+        gate.signal()
+        await model.revocation?.value
+
+        #expect(model.phase == .signedIn(server: server.credentials.server))
+    }
+
+    @Test func rejectedTokenDuringRefreshIsNotRevoked() async {
+        let server = StubServer { _ in .init(status: 401, body: Fixture.error("TOKEN_INVALID")) }
+        let model = makeModel(InMemoryCredentialStore(mintedCredentials(on: server)))
+
+        await model.refresh()
+        await model.revocation?.value
+
+        #expect(model.phase == .signedOut(server: server.credentials.server,
+                                          notice: AppModel.message(for: .tokenRejected)))
+        #expect(deletes(server).isEmpty)
+    }
+}
+
 /// A server that answers `contacts` with one page of what `contacts` returns, and every photo
 /// request with `Fixture.jpeg(1)`.
 private func photoServer(
@@ -434,12 +571,19 @@ private func isPhotoRequest(_ request: URLRequest) -> Bool {
 
 final class InMemoryCredentialStore: CredentialStore {
     private let item: Mutex<Credentials?>
+    private let failSave: Bool
 
-    init(_ credentials: Credentials? = nil) { item = Mutex(credentials) }
+    init(_ credentials: Credentials? = nil, failSave: Bool = false) {
+        item = Mutex(credentials)
+        self.failSave = failSave
+    }
 
     var stored: Credentials? { item.withLock { $0 } }
     func load() throws -> Credentials? { stored }
-    func save(_ credentials: Credentials) throws { item.withLock { $0 = credentials } }
+    func save(_ credentials: Credentials) throws {
+        if failSave { throw KeychainError(status: errSecInteractionNotAllowed) }
+        item.withLock { $0 = credentials }
+    }
     func delete() throws { item.withLock { $0 = nil } }
 }
 
