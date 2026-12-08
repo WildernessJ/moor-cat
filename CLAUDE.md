@@ -41,7 +41,10 @@ WildernessJ/moor-cat (private until release); MIT license (ADR-0001). Meant for 
   reminders with `GET /reminders`, circle members with `GET /contacts?circle=`, and journal notes
   with `GET /notes`;
   `make live-ui-test` drives the app on the simulator and saves screenshots to
-  `build/LiveUI-*.xcresult`.
+  `build/LiveUI-*.xcresult`. With `MEERKAT_USERNAME` and `MEERKAT_PASSWORD` also set, live-check
+  creates a token by password sign-in, uses it, revokes it and expects 401, and the live UI test
+  signs in with the password and signs out. Never run either with a wrong password: Meerkat locks
+  the account from the 5th failed sign-in.
 - **Test data:** `make seed-dev` fills an empty Meerkat account with made-up contacts, links,
   notes, activities, reminders, jobs and pictures (`SEED_CONTACTS`, default 1000). It refuses an
   account that holds data. The same seed gives the same data. At Meerkat's rate limit, 1,000

@@ -41,15 +41,35 @@ struct APIToken: Hashable, Sendable, CustomStringConvertible, CustomDebugStringC
     var customMirror: Mirror { Mirror(self, children: []) }
 }
 
+struct MintedToken: Hashable, Sendable, Codable {
+    let id: UInt
+    let name: String
+
+    static func name(signedInAt date: Date, timeZone: TimeZone = .current) -> String {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        let c = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: date)
+        return String(format: "Moor Cat %04d-%02d-%02d %02d:%02d",
+                      c.year ?? 0, c.month ?? 0, c.day ?? 0, c.hour ?? 0, c.minute ?? 0)
+    }
+}
+
+enum TokenOrigin: Hashable, Sendable {
+    case pasted
+    case minted(MintedToken)
+}
+
 struct Credentials: Hashable, Sendable, Codable {
     let server: ServerURL
     let token: APIToken
+    let origin: TokenOrigin
 
-    private enum CodingKeys: String, CodingKey { case server, token }
+    private enum CodingKeys: String, CodingKey { case server, token, minted }
 
-    init(server: ServerURL, token: APIToken) {
+    init(server: ServerURL, token: APIToken, origin: TokenOrigin = .pasted) {
         self.server = server
         self.token = token
+        self.origin = origin
     }
 
     init(from decoder: any Decoder) throws {
@@ -60,13 +80,15 @@ struct Credentials: Hashable, Sendable, Codable {
             throw DecodingError.dataCorrupted(.init(codingPath: c.codingPath,
                                                     debugDescription: "invalid stored credentials"))
         }
-        self.init(server: server, token: token)
+        let minted = try c.decodeIfPresent(MintedToken.self, forKey: .minted)
+        self.init(server: server, token: token, origin: minted.map(TokenOrigin.minted) ?? .pasted)
     }
 
     func encode(to encoder: any Encoder) throws {
         var c = encoder.container(keyedBy: CodingKeys.self)
         try c.encode(server.url.absoluteString, forKey: .server)
         try c.encode(token.secret, forKey: .token)
+        if case .minted(let minted) = origin { try c.encode(minted, forKey: .minted) }
     }
 
     /// A key only these credentials give: the token is the secret and the server URL the salt,
@@ -90,8 +112,32 @@ enum MeerkatError: Error, Equatable, Sendable {
     case unexpectedResponse(context: String)
 }
 
+struct PasswordLogin: Sendable, CustomStringConvertible, CustomDebugStringConvertible, CustomReflectable {
+    let identifier: String
+    fileprivate let password: String
+
+    init?(identifier: String, password: String) {
+        let identifier = identifier.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !identifier.isEmpty, !password.isEmpty else { return nil }
+        self.identifier = identifier
+        self.password = password
+    }
+
+    var description: String { "PasswordLogin(<redacted>)" }
+    var debugDescription: String { description }
+    var customMirror: Mirror { Mirror(self, children: []) }
+}
+
+enum SignInError: Error, Equatable, Sendable {
+    case wrongPassword
+    case lockedOut(until: Date)
+    case noSessionCookie
+    case mintFailed(MeerkatError)
+    case meerkat(MeerkatError)
+}
+
 struct MeerkatClient: Sendable {
-    private let credentials: Credentials
+    let credentials: Credentials
     private let session: URLSession
 
     /// Meerkat's AuthMiddleware prefers an `auth_token` cookie over the Bearer header, so a
@@ -107,10 +153,14 @@ struct MeerkatClient: Sendable {
     }
 
     init(credentials: Credentials, stubProtocols: [AnyClass] = []) {
-        let configuration = Self.sessionConfiguration()
-        configuration.protocolClasses = stubProtocols + (configuration.protocolClasses ?? [])
         self.credentials = credentials
-        session = URLSession(configuration: configuration)
+        session = Self.session(stubProtocols: stubProtocols)
+    }
+
+    private static func session(stubProtocols: [AnyClass]) -> URLSession {
+        let configuration = sessionConfiguration()
+        configuration.protocolClasses = stubProtocols + (configuration.protocolClasses ?? [])
+        return URLSession(configuration: configuration)
     }
 
     var sessionConfiguration: URLSessionConfiguration { session.configuration }
@@ -218,38 +268,133 @@ struct MeerkatClient: Sendable {
         }
     }
 
+    static func mintCredentials(server: ServerURL, login: PasswordLogin, tokenName: String,
+                                stubProtocols: [AnyClass] = []) async throws(SignInError) -> Credentials {
+        let session = session(stubProtocols: stubProtocols)
+        let reply: Data
+        let response: HTTPURLResponse
+        do throws(Failure) {
+            (reply, response) = try await exchange(
+                post("login", on: server, body: WireLogin(identifier: login.identifier, password: login.password)),
+                on: session)
+        } catch {
+            throw signInError(error)
+        }
+        guard (try? JSONDecoder().decode(WireJSONObject.self, from: reply)) != nil else {
+            throw .meerkat(.notMeerkat(httpStatus: response.statusCode))
+        }
+        guard let jwt = sessionJWT(in: response) else { throw .noSessionCookie }
+
+        var mint = post("api-tokens", on: server, body: WireNewToken(name: tokenName))
+        mint.setValue("Bearer \(jwt)", forHTTPHeaderField: "Authorization")
+        let data: Data
+        do throws(Failure) {
+            (data, _) = try await exchange(mint, on: session)
+        } catch {
+            throw .mintFailed(meerkatError(error))
+        }
+        guard let created = try? JSONDecoder().decode(WireCreatedToken.self, from: data),
+              let token = APIToken(userInput: created.token)
+        else { throw .mintFailed(.unexpectedResponse(context: "api-tokens")) }
+        return Credentials(server: server, token: token,
+                           origin: .minted(MintedToken(id: created.id, name: created.name)))
+    }
+
+    func revokeOwnToken() async throws(MeerkatError) {
+        guard case .minted(let minted) = credentials.origin else { return }
+        do throws(MeerkatError) {
+            _ = try await send("api-tokens/\(minted.id)", method: "DELETE", query: [], accept: "application/json")
+        } catch .tokenRejected, .notFound {
+            return
+        }
+    }
+
+    private static func post(_ path: String, on server: ServerURL, body: some Encodable) -> URLRequest {
+        var request = URLRequest(url: server.url.appending(path: "api/v1/\(path)"))
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        request.httpBody = try? JSONEncoder().encode(body)
+        return request
+    }
+
+    private static func sessionJWT(in response: HTTPURLResponse) -> String? {
+        guard let url = response.url, let header = response.value(forHTTPHeaderField: "Set-Cookie") else { return nil }
+        return HTTPCookie.cookies(withResponseHeaderFields: ["Set-Cookie": header], for: url)
+            .first { $0.name == "auth_token" && !$0.value.isEmpty }?.value
+    }
+
+    private static func signInError(_ failure: Failure) -> SignInError {
+        guard case .http(let status, let envelope?) = failure else { return .meerkat(meerkatError(failure)) }
+        switch (status, envelope.error.code) {
+        case (401, "INVALID_CREDENTIALS"):
+            return .wrongPassword
+        case (429, "RATE_LIMIT_EXCEEDED"):
+            // Without details it is the per-address request limit, not a locked account.
+            let details = envelope.error.details
+            if let until = details?.retry_after_at.flatMap(WireTime.parse) { return .lockedOut(until: until) }
+            if let seconds = details?.retry_after { return .lockedOut(until: .now.addingTimeInterval(TimeInterval(seconds))) }
+            return .meerkat(.rateLimited)
+        default:
+            return .meerkat(meerkatError(failure))
+        }
+    }
+
     /// A 2xx body and its status; anything else as a `MeerkatError`.
-    private func send(_ path: String, query: [URLQueryItem], accept: String)
+    private func send(_ path: String, method: String = "GET", query: [URLQueryItem], accept: String)
         async throws(MeerkatError) -> (Data, status: Int) {
         var url = credentials.server.url.appending(path: "api/v1/\(path)")
         if !query.isEmpty { url.append(queryItems: query) }
         var request = URLRequest(url: url)
+        request.httpMethod = method
         request.setValue("Bearer \(credentials.token.secret)", forHTTPHeaderField: "Authorization")
         request.setValue(accept, forHTTPHeaderField: "Accept")
+        do throws(Failure) {
+            let (data, response) = try await Self.exchange(request, on: session)
+            return (data, response.statusCode)
+        } catch {
+            throw Self.meerkatError(error)
+        }
+    }
 
+    private enum Failure: Error {
+        case transport(URLError.Code)
+        case http(status: Int, envelope: WireErrorEnvelope?)
+    }
+
+    private static func exchange(_ request: URLRequest, on session: URLSession)
+        async throws(Failure) -> (Data, HTTPURLResponse) {
         let data: Data
         let response: URLResponse
         do {
             (data, response) = try await session.data(for: request)
         } catch let error as URLError {
-            throw .unreachable(error.code)
+            throw .transport(error.code)
         } catch {
-            throw .unreachable(.unknown)
+            throw .transport(.unknown)
         }
-        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        let http = response as? HTTPURLResponse
+        guard let http, (200..<300).contains(http.statusCode) else {
+            throw .http(status: http?.statusCode ?? 0,
+                        envelope: try? JSONDecoder().decode(WireErrorEnvelope.self, from: data))
+        }
+        return (data, http)
+    }
 
-        guard (200..<300).contains(status) else {
-            guard let envelope = try? JSONDecoder().decode(WireErrorEnvelope.self, from: data) else {
-                throw .notMeerkat(httpStatus: status)
-            }
+    private static func meerkatError(_ failure: Failure) -> MeerkatError {
+        switch failure {
+        case .transport(let code):
+            return .unreachable(code)
+        case .http(let status, nil):
+            return .notMeerkat(httpStatus: status)
+        case .http(_, let envelope?):
             switch envelope.error.code {
-            case "UNAUTHORIZED", "TOKEN_INVALID", "TOKEN_EXPIRED": throw .tokenRejected
-            case "NOT_FOUND": throw .notFound
-            case "RATE_LIMIT_EXCEEDED": throw .rateLimited
-            default: throw .server(code: envelope.error.code, message: envelope.error.message)
+            case "UNAUTHORIZED", "TOKEN_INVALID", "TOKEN_EXPIRED": return .tokenRejected
+            case "NOT_FOUND": return .notFound
+            case "RATE_LIMIT_EXCEEDED": return .rateLimited
+            default: return .server(code: envelope.error.code, message: envelope.error.message)
             }
         }
-        return (data, status)
     }
 
     private static func codingPath(of error: DecodingError) -> String {
@@ -385,11 +530,14 @@ private struct WireTime: Decodable {
 
     init(from decoder: any Decoder) throws {
         let container = try decoder.singleValueContainer()
-        let raw = try container.decode(String.self)
-        guard let date = (try? Self.fractional.parse(raw)) ?? (try? Self.whole.parse(raw)) else {
+        guard let date = Self.parse(try container.decode(String.self)) else {
             throw DecodingError.dataCorruptedError(in: container, debugDescription: "not an RFC 3339 time")
         }
         self.date = date
+    }
+
+    static func parse(_ raw: String) -> Date? {
+        (try? fractional.parse(raw)) ?? (try? whole.parse(raw))
     }
 
     private static let fractional = Date.ISO8601FormatStyle(includingFractionalSeconds: true)
@@ -406,8 +554,30 @@ private struct WireErrorEnvelope: Decodable {
     struct Body: Decodable {
         let code: String
         let message: String
+        let details: Details?
+    }
+    struct Details: Decodable {
+        let retry_after: Int?
+        let retry_after_at: String?
     }
     let error: Body
+}
+
+private struct WireLogin: Encodable {
+    let identifier: String
+    let password: String
+}
+
+private struct WireJSONObject: Decodable {}
+
+private struct WireNewToken: Encodable {
+    let name: String
+}
+
+private struct WireCreatedToken: Decodable {
+    let id: UInt
+    let name: String
+    let token: String
 }
 
 private extension Person {

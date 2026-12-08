@@ -1,12 +1,19 @@
 import SwiftUI
 
 struct SignInView: View {
+    private enum Method { case password, token }
+    private enum Field { case username, password }
+
     @Environment(AppModel.self) private var model
     let notice: String?
     @State private var server: String
+    @State private var method = Method.password
+    @State private var username = ""
+    @State private var password = ""
     @State private var token = ""
     @State private var error: String?
     @State private var isBusy = false
+    @FocusState private var focus: Field?
 
     init(prefill: ServerURL?, notice: String?) {
         _server = State(initialValue: prefill?.url.absoluteString ?? "")
@@ -19,6 +26,7 @@ struct SignInView: View {
                 if let notice {
                     Section {
                         Label(notice, systemImage: "exclamationmark.triangle")
+                            .accessibilityIdentifier("sign-in-notice")
                     }
                 }
                 Section {
@@ -28,10 +36,30 @@ struct SignInView: View {
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
                         .accessibilityIdentifier("server-field")
-                    SecureField("API token", text: $token, prompt: Text("meerkat_…"))
-                        .accessibilityIdentifier("token-field")
+                    switch method {
+                    case .password:
+                        TextField("Username or email", text: $username)
+                            .textContentType(.username)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                            .submitLabel(.next)
+                            .focused($focus, equals: .username)
+                            .accessibilityIdentifier("username-field")
+                        SecureField("Password", text: $password)
+                            .textContentType(.password)
+                            .focused($focus, equals: .password)
+                            .accessibilityIdentifier("password-field")
+                    case .token:
+                        SecureField("API token", text: $token, prompt: Text("meerkat_…"))
+                            .accessibilityIdentifier("token-field")
+                    }
                 } footer: {
-                    Text("Create an API token in your Meerkat server's settings. It stays in this iPhone's Keychain.")
+                    switch method {
+                    case .password:
+                        Text("Moor Cat keeps only an API token it creates for this iPhone, never your password.")
+                    case .token:
+                        Text("Create an API token in your Meerkat server's settings. It stays in this iPhone's Keychain.")
+                    }
                 }
                 Section {
                     Button(action: submit) {
@@ -41,7 +69,7 @@ struct SignInView: View {
                             Text("Sign In")
                         }
                     }
-                    .disabled(isBusy || server.isEmpty || token.isEmpty)
+                    .disabled(isBusy || server.isEmpty || !hasSecret)
                     .accessibilityIdentifier("sign-in-button")
                 } footer: {
                     if let error {
@@ -50,9 +78,41 @@ struct SignInView: View {
                             .accessibilityIdentifier("sign-in-error")
                     }
                 }
+                Section {
+                    Button(method == .password ? "Use an API token instead" : "Sign in with a password") {
+                        switchMethod()
+                    }
+                    .disabled(isBusy)
+                    .accessibilityIdentifier("sign-in-method-button")
+                }
             }
             .navigationTitle("Moor Cat")
-            .onSubmit(submit)
+            .onSubmit {
+                if focus == .username {
+                    focus = .password
+                } else {
+                    submit()
+                }
+            }
+        }
+    }
+
+    private var hasSecret: Bool {
+        switch method {
+        case .password: !username.isEmpty && !password.isEmpty
+        case .token: !token.isEmpty
+        }
+    }
+
+    private func switchMethod() {
+        error = nil
+        switch method {
+        case .password:
+            password = ""
+            method = .token
+        case .token:
+            token = ""
+            method = .password
         }
     }
 
@@ -60,14 +120,22 @@ struct SignInView: View {
         guard !isBusy else { return }
         isBusy = true
         error = nil
-        let entered = token
-        // Empty the secure field before the form goes away: otherwise AutoFill offers to save
-        // the token in Passwords. The token belongs only in Moor Cat's Keychain item.
-        token = ""
-        Task {
-            error = await model.signIn(serverInput: server, tokenInput: entered)
-            if error != nil { token = entered }
-            isBusy = false
+        switch method {
+        case .password:
+            Task {
+                error = await model.signIn(serverInput: server, identifier: username, password: password)
+                isBusy = false
+            }
+        case .token:
+            let entered = token
+            // Empty the secure field before the form goes away: otherwise AutoFill offers to save
+            // the token in Passwords. The token belongs only in Moor Cat's Keychain item.
+            token = ""
+            Task {
+                error = await model.signIn(serverInput: server, tokenInput: entered)
+                if error != nil { token = entered }
+                isBusy = false
+            }
         }
     }
 }

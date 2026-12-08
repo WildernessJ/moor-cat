@@ -16,6 +16,8 @@ final class LiveUITests: XCTestCase {
             XCTAssertTrue(serverField.waitForExistence(timeout: 5), "sign-in form after sign-out")
         }
         replaceText(in: serverField, with: url)
+        let method = app.buttons["sign-in-method-button"]
+        method.tap()
         let tokenField = app.secureTextFields["token-field"]
         paste(token, into: tokenField, app)
         attach("1 sign-in form")
@@ -282,12 +284,68 @@ final class LiveUITests: XCTestCase {
         XCTAssertTrue(serverField.waitForExistence(timeout: 5), "signed out at the end")
 
         // A failed sign-in gives the token back to the field, which sign-in empties (#6).
+        method.tap()
         paste("meerkat_moorcat-live-ui-invalid", into: tokenField, app)
         app.buttons["sign-in-button"].tap()
         XCTAssertTrue(signInError.waitForExistence(timeout: 30), "rejected token shows an error")
         let restored = (tokenField.value as? String) ?? ""
         XCTAssertFalse(restored.isEmpty || restored == tokenField.placeholderValue, "token restored after a failed sign-in")
         attach("15 failed sign-in")
+    }
+
+    /// Never run with a wrong password: Meerkat locks the account from the 5th failure.
+    @MainActor
+    func testPasswordSignIn() throws {
+        let env = ProcessInfo.processInfo.environment.filter { !$0.value.isEmpty }
+        let url = try XCTUnwrap(env["MEERKAT_URL"], "Run with make live-ui-test and MEERKAT_URL set.")
+        guard let username = env["MEERKAT_USERNAME"], let password = env["MEERKAT_PASSWORD"] else {
+            throw XCTSkip("Set MEERKAT_USERNAME and MEERKAT_PASSWORD to check password sign-in.")
+        }
+
+        let app = XCUIApplication()
+        app.launch()
+        let serverField = app.textFields["server-field"]
+        if !serverField.waitForExistence(timeout: 5) {
+            signOut(app)
+            XCTAssertTrue(serverField.waitForExistence(timeout: 5), "sign-in form after sign-out")
+        }
+        replaceText(in: serverField, with: url)
+        replaceText(in: app.textFields["username-field"], with: username)
+        paste(password, into: app.secureTextFields["password-field"], app)
+        attach("p1 password form")
+        app.buttons["sign-in-button"].tap()
+
+        // The password account may hold no contacts, so wait for the list screen, not a row.
+        let contacts = app.navigationBars["Contacts"]
+        let signInError = app.staticTexts["sign-in-error"]
+        let deadline = Date.now.addingTimeInterval(60)
+        while !contacts.exists && !signInError.exists && Date.now < deadline {
+            _ = contacts.waitForExistence(timeout: 1)
+        }
+        if signInError.exists {
+            attach("p sign-in failed")
+            XCTFail("Password sign-in failed: \(signInError.label)")
+            return
+        }
+        XCTAssertTrue(contacts.exists, "signed in to the contact list")
+        // iOS offers to save the password about 5 s after sign-in, from a system process, and
+        // the prompt takes the next tap.
+        let notNowButtons = [XCUIApplication(bundleIdentifier: "com.apple.springboard"), app].map { $0.buttons["Not Now"] }
+        let promptDeadline = Date.now.addingTimeInterval(12)
+        while !notNowButtons.contains(where: \.exists) && Date.now < promptDeadline {
+            _ = notNowButtons[0].waitForExistence(timeout: 1)
+        }
+        if let notNow = notNowButtons.first(where: \.exists) {
+            attach("p2 save password prompt")
+            notNow.tap()
+        }
+        attach("p3 contact list")
+
+        signOut(app)
+        XCTAssertTrue(serverField.waitForExistence(timeout: 5), "signed out")
+        XCTAssertFalse(detail("sign-in-notice", app).waitForExistence(timeout: 5),
+                       "the token was revoked: no notice to delete it by hand")
+        attach("p4 signed out")
     }
 
     /// Pastes text into a field. Never type a token: the result bundle logs the first characters
