@@ -509,6 +509,55 @@ import Testing
     }
 }
 
+/// #25, ADR-0009: Moor Cat supports Meerkat 1.5.0 and later, and finds out what an older
+/// server lacks from the replies the refresh already gets.
+@Suite struct ServerFeatureTests {
+    private func server(me: Data = Fixture.me, contacts: [[String: Any]]) -> StubServer {
+        let page = Fixture.page(contacts, total: contacts.count)
+        return StubServer(me: me) { _ in .init(status: 200, body: page) }
+    }
+
+    @Test func meerkat18LacksNothing() async throws {
+        let snapshot = try await server(contacts: [Fixture.contact(1, "Alice")]).client().snapshot()
+        #expect(snapshot.missingFeatures.isEmpty)
+    }
+
+    @Test func meerkat17LoadsWithoutJobsOrDeceasedFields() async throws {
+        let server = server(contacts: [Fixture.contactBefore18(1, "Alice"), Fixture.contactBefore18(2, "Bob")])
+        let snapshot = try await server.client().snapshot()
+
+        #expect(snapshot.missingFeatures == [.employmentHistory, .deceased])
+        #expect(snapshot.directory.contactIDs.count == 2)
+        let alice = try #require(snapshot.directory.page(for: ContactID(rawValue: 1))?.person.details)
+        #expect(!alice.isDeceased)
+        #expect(alice.deceasedDate == nil)
+        // No extra request: users/me, one contacts page, the journal.
+        #expect(server.requests.count == 3)
+    }
+
+    @Test func noContactsMeansNothingKnownMissing() async throws {
+        let snapshot = try await server(contacts: []).client().snapshot()
+        #expect(snapshot.missingFeatures.isEmpty)
+    }
+
+    @Test func serverBefore15IsTooOldToVerify() async {
+        let server = server(me: Fixture.meBefore15, contacts: [])
+        await #expect(throws: MeerkatError.serverTooOld) { try await server.client().verify() }
+    }
+
+    @Test func serverBefore15FailsTheRefreshBeforeTheContacts() async {
+        let server = server(me: Fixture.meBefore15, contacts: [Fixture.contactBefore18(1, "Alice")])
+        await #expect(throws: MeerkatError.serverTooOld) { try await server.client().snapshot() }
+        #expect(server.requests.map(StubServer.path) == ["/api/v1/users/me"])
+    }
+
+    @Test func noticeNamesWhatTheServerLacks() {
+        #expect(Set<ServerFeature>().notice == nil)
+        #expect(Set<ServerFeature>([.employmentHistory, .deceased]).notice
+            == "This server has no job history or deceased fields. They need Meerkat 1.8.0 or later.")
+    }
+}
+
 @Suite struct CredentialInputTests {
     @Test(arguments: [
         ("meerkat.example.org", "https://meerkat.example.org"),

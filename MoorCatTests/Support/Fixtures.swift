@@ -87,6 +87,20 @@ enum Fixture {
 
     static let me = user()
 
+    /// `GET /users/me` before Meerkat 1.5.0: no `enabled_contact_fields` key.
+    static let meBefore15 = json([
+        "id": 1, "username": "jason", "email": "", "language": "en", "date_format": "iso", "is_admin": false,
+        "custom_field_names": NSNull(), "created_at": "2026-05-01T10:00:00Z", "updated_at": "2026-05-01T10:00:00Z",
+    ])
+
+    /// A contact as Meerkat 1.5.0 to 1.7.x sends it: no deceased keys and no job history.
+    static func contactBefore18(_ id: Int, _ first: String) -> [String: Any] {
+        var contact = contact(id, first)
+        contact["is_deceased"] = nil
+        contact["deceased_date"] = nil
+        return contact
+    }
+
     static func user(enabledFields: [String]? = nil, customFieldNames: [String]? = nil) -> Data {
         json([
             "id": 1, "username": "jason", "email": "", "language": "en", "date_format": "iso",

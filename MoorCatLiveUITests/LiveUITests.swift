@@ -276,6 +276,8 @@ final class LiveUITests: XCTestCase {
                       "Apple Maps chosen: \(mapsPicker.label)")
         XCTAssertTrue(app.staticTexts["Install Google Maps or Waze to open addresses there."].exists,
                       "footer for a phone with no other maps app")
+        XCTAssertFalse(app.staticTexts["missing-features"].exists,
+                       "a Meerkat 1.8.0 server lacks nothing the app shows (#25)")
         attach("19 settings")
         app.buttons["settings-done"].tap()
         XCTAssertTrue(app.navigationBars["Contacts"].waitForExistence(timeout: 3), "Done closes Settings")
