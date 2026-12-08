@@ -43,6 +43,11 @@ _Last updated: 2026-12-08_
   real server, with 0 journal notes, shows no Journal tab. Jason checked the list, a full note,
   search, his text size, offline, and no tab on his real server on his phone (2026-12-07,
   `make device` build).
+- Password sign-in (#24, PR #71): username or email and password create an API token named
+  "Moor Cat <date> <time>"; only that token is kept, and Sign Out revokes it (the app's first
+  writes to Meerkat). Pasting a token stays, for OIDC accounts; a pasted token is never revoked.
+  Live-checked on the dev server with the test user `moorcat-signin` (its password is in
+  `CLAUDE.local.md`'s secret): live-check and both live UI tests passed (2026-12-08).
 - Settings (#42, PR #69): a gear on Contacts opens a sheet with the server, last update, Sign Out,
   the maps app for addresses (installed apps only, Apple Maps when the chosen one is gone) and
   About. It replaces the account menu. The choice is a device preference (UserDefaults).
@@ -65,8 +70,8 @@ _Last updated: 2026-12-08_
 ## Next up
 Plan to 1.0, approved by Jason 2026-12-04: the snapshot holds contact details (ADR-0004),
 TestFlight starts after group 3, and password sign-in is in 1.0.
-7. Sign-in and errors: **Decide first** `[pstack]` #24 password sign-in, `[session]` #25 feature
-   detection, `[session]` #26 rate limit and unreachable messages.
+7. Sign-in and errors: `[session]` #25 feature detection, `[session]` #26 rate limit and
+   unreachable messages.
 8. Timeline and badge: `[pstack]` #47 setting to merge notes and activities into one timeline
    (off by default), **Decide first** `[session]` #61 overdue badge on the Reminders tab (decide
    after some days of using the tab on real data).
@@ -78,6 +83,10 @@ TestFlight starts after group 3, and password sign-in is in 1.0.
   duplicate cards). That bug is in CardDAV, not the REST API this app uses.
 
 ## Unverified
+- Password sign-in (#24, PR #71) on Jason's phone: sign in, the iOS "Save Password?" prompt,
+  Sign Out, and the token gone from Meerkat's settings. Not yet tried against his real server.
+- Upstream request for a native-app sign-in flow (device code) for meerkat-crm: drafted
+  2026-12-08 and opened in Jason's browser; not known whether he submitted it.
 - Settings at the largest text sizes: the Server value wraps with false hyphens
   ("dev-meerkat.exam-ple.org", seen in a rendered snapshot). Not filed.
 - Jason checked reminders, activities, notes, a web-made note, VoiceOver, the largest text size
