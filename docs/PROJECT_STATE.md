@@ -38,6 +38,9 @@ _Last updated: 2026-12-07_
   real server, with 0 journal notes, shows no Journal tab. Jason checked the list, a full note,
   search, his text size, offline, and no tab on his real server on his phone (2026-12-07,
   `make device` build).
+- Settings (#42, PR #69): a gear on Contacts opens a sheet with the server, last update, Sign Out,
+  the maps app for addresses (installed apps only, Apple Maps when the chosen one is gone) and
+  About. It replaces the account menu. The choice is a device preference (UserDefaults).
 - Export compliance is settled (ADR-0006, PR #45): `ITSAppUsesNonExemptEncryption = NO`, no App
   Store in France for now, no BIS annual report. App Store Connect asked no encryption questions
   for the first build.
@@ -55,8 +58,7 @@ _Last updated: 2026-12-07_
 ## Next up
 Plan to 1.0, approved by Jason 2026-12-04: the snapshot holds contact details (ADR-0004),
 TestFlight starts after group 3, and password sign-in is in 1.0.
-6. Screens: `[pstack]` #42 settings with the maps app choice, `[session]` #66 a contact's circles
-   on the contact page.
+6. Screens: `[session]` #66 a contact's circles on the contact page.
 7. Sign-in and errors: **Decide first** `[pstack]` #24 password sign-in, `[session]` #25 feature
    detection, `[session]` #26 rate limit and unreachable messages.
 8. Timeline and badge: `[pstack]` #47 setting to merge notes and activities into one timeline
@@ -70,6 +72,11 @@ TestFlight starts after group 3, and password sign-in is in 1.0.
   duplicate cards). That bug is in CardDAV, not the REST API this app uses.
 
 ## Unverified
+- Settings (PR #69) on the phone: Google Maps or Waze in the picker, an address opening there,
+  the choice kept across launches, and Apple Maps after the chosen app is deleted. The simulator
+  has neither app, so only the Apple Maps path ran live.
+- Settings at the largest text sizes: the Server value wraps with false hyphens
+  ("dev-meerkat.exam-ple.org", seen in a rendered snapshot). Not filed.
 - Jason checked reminders, activities, notes, a web-made note, VoiceOver, the largest text size
   and cellular with VPN on his phone (2026-12-06) on dev-server contacts, then spot-checked his
   real server (2026-12-07). Only a spot check: no live-check has run against his real data.
