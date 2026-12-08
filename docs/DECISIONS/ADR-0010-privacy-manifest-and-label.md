@@ -1,7 +1,7 @@
 ---
-status: Proposed
+status: Accepted
 date: 2026-12-08
-deciders: Claude (issue #27); Jason to accept
+deciders: Jason (accepted 2026-12-08); Claude (issue #27)
 phase: —
 ---
 

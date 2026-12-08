@@ -73,14 +73,15 @@ _Last updated: 2026-12-08_
 - Export compliance is settled (ADR-0006, PR #45): `ITSAppUsesNonExemptEncryption = NO`, no App
   Store in France for now, no BIS annual report. App Store Connect asked no encryption questions
   for the first build.
-- TestFlight (#18): App Store Connect record "Moor Cat", `org.holdy.moorcat`, version 0.1.0. Build
-  `20261206.2223` (2026-12-06, the PR #57 code) is in the internal group, with automatic
-  distribution, and is installed on Jason's iPhone 17 Pro through TestFlight. Upload with
-  `make testflight`. TestFlight builds expire after 90 days. That build is far behind `main`
-  (no Reminders, Journal, Settings, circles, password sign-in, #25 or #26). An upload of `main`
-  failed twice on 2026-12-08: the archive built, then App Store Connect answered 500 to Xcode's
-  app-record download. Retry `make testflight`; if the 500 stays, check developer.apple.com and
-  App Store Connect for an agreement to accept.
+- TestFlight (#18): App Store Connect record "Moor Cat", `org.holdy.moorcat`, version 0.1.0,
+  internal group with automatic distribution. Build `20261208.2056` (commit `ccbcad2`, all of
+  `main` through #26) uploaded 2026-12-08 after two earlier tries got a 500 from App Store
+  Connect; it was processing when last seen. The earlier build `20261206.2223` is on Jason's
+  iPhone 17 Pro. Upload with `make testflight`. TestFlight builds expire after 90 days. The
+  privacy manifest (#27) came after this build.
+- Privacy (#27, PR #74, ADR-0010): `PrivacyInfo.xcprivacy` declares no tracking, no
+  collected data, and UserDefaults with `CA92.1` only. The App Store label answer is "Data Not
+  Collected"; Jason accepted ADR-0010 (2026-12-08).
 - The app icon is the full badge on black, with a dark-mode version on a
   transparent background (`design/README.md`); Jason approved both on the phone.
 - Dev Meerkat server (#32), seeded by `make seed-dev` (#33): 1,008 made-up contacts, 1,448
@@ -94,8 +95,8 @@ TestFlight starts after group 3, and password sign-in is in 1.0.
 8. Timeline and badge: `[pstack]` #47 setting to merge notes and activities into one timeline
    (off by default), **Decide first** `[session]` #61 overdue badge on the Reminders tab (decide
    after some days of using the tab on real data).
-9. Release: `[session]` #27 privacy manifest, **Decide first** `[session]` #28 listing (icon approved in #57),
-   **Decide first** `[session]` #29 public repo and submission.
+9. Release: **Decide first** `[session]` #28 listing (icon approved in #57; needs a privacy
+   policy URL, ADR-0010), **Decide first** `[session]` #29 public repo and submission.
 
 ## Holds
 - OIDC sign-in waits on meerkat-crm#348 (filed by Jason 2026-12-08): a sign-in flow for native
@@ -112,6 +113,9 @@ TestFlight starts after group 3, and password sign-in is in 1.0.
 - A contact page left open across local midnight keeps its old overdue marks until it redraws.
 - Same-day notes: the app orders ties by id, newest first. Meerkat's web timeline keeps fetch
   order, so two web notes from the same day can appear in the other order there.
+- ADR-0010's "Data Not Collected" rests on reading Apple's definition of "collect": Apple has no
+  statement about a server the user runs. App Review may read it more widely.
+- Build `20261208.2056`: not yet seen in TestFlight or on the phone.
 - ADR-0006 rests on reading CryptoKit as encryption within the OS; Apple has not said so. App
   Store Connect skipped the encryption questions for the first build; App Review may still ask.
 - No test tells PhotoStore's write gate apart from download cancellation: removing the gate still
