@@ -14,7 +14,7 @@ _Last updated: 2026-12-08_
   with the other participants as links (#16, PR #48), and notes (#15, PR #46). Activities and
   notes are newest first. All three show the UTC day, as Meerkat's web UI does. Phone rows offer Message and FaceTime in the long-press menu; email rows offer no FaceTime (#44,
   PR #54: iOS starts no call from an email FaceTime link). Snapshot file format
-  version 10.
+  version 11.
 - Circle filter (#22, PR #65): a toolbar menu narrows the contact list to one circle, built from
   the snapshot's non-archived contacts. Relationship rows show the gender ("Child · Female"),
   hidden with the gender field off. The snapshot keeps circles and relationship gender.
@@ -56,6 +56,11 @@ _Last updated: 2026-12-08_
   About. It replaces the account menu. The choice is a device preference (UserDefaults).
   Jason checked addresses opening in Waze and Google Maps, the choice kept across launches, and
   the fallback to Apple Maps on his phone (2026-12-07, `make device` build).
+- Server versions (#25, PR #72, ADR-0009): Meerkat 1.5.0 and later. On 1.5.0 to 1.7.x the app
+  works without job history and the deceased fields, and Settings says so in one line; an older
+  server gets "Moor Cat needs Meerkat 1.5.0 or later" at sign-in and refresh. Checked on
+  throwaway 1.7.0 and 1.4.1 servers (live-check and the app on the simulator) and on the dev
+  server (live UI test, password sign-in), 2026-12-08. Nothing new shows on a 1.8.0 server.
 - Export compliance is settled (ADR-0006, PR #45): `ITSAppUsesNonExemptEncryption = NO`, no App
   Store in France for now, no BIS annual report. App Store Connect asked no encryption questions
   for the first build.
@@ -73,8 +78,7 @@ _Last updated: 2026-12-08_
 ## Next up
 Plan to 1.0, approved by Jason 2026-12-04: the snapshot holds contact details (ADR-0004),
 TestFlight starts after group 3, and password sign-in is in 1.0.
-7. Sign-in and errors: `[session]` #25 feature detection, `[session]` #26 rate limit and
-   unreachable messages.
+7. Errors: `[session]` #26 rate limit and unreachable messages.
 8. Timeline and badge: `[pstack]` #47 setting to merge notes and activities into one timeline
    (off by default), **Decide first** `[session]` #61 overdue badge on the Reminders tab (decide
    after some days of using the tab on real data).
@@ -103,7 +107,9 @@ TestFlight starts after group 3, and password sign-in is in 1.0.
 - The live UI photo step finds no photo in the first 12 rows about 1.4% of the time (estimate).
 - With two current jobs, Meerkat copies the one with the latest start into the Work fields. That
   this is the first job under Employment History is read from the source, not seen on data.
-- The refresh needs every Meerkat 1.8.0 contact key; an older server fails it. #25 covers this.
+- Meerkat 1.5.0 to 1.6.x were not run, only read from the source: 1.5.0 has no published image.
+- A Meerkat release after 1.8.0 that removes or renames a key the app reads still fails the
+  refresh with "couldn't be read" (ADR-0009 consequences).
 - Reminders tab (PR #62): the change at midnight was not seen in the running app.
 - Away from home without the VPN, the app keeps the saved contacts and says "Can't reach the
   server. Check the address and your connection." The address part misleads when only the VPN
