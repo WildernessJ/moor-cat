@@ -76,7 +76,11 @@ _Last updated: 2026-12-08_
 - TestFlight (#18): App Store Connect record "Moor Cat", `org.holdy.moorcat`, version 0.1.0. Build
   `20261206.2223` (2026-12-06, the PR #57 code) is in the internal group, with automatic
   distribution, and is installed on Jason's iPhone 17 Pro through TestFlight. Upload with
-  `make testflight`. TestFlight builds expire after 90 days.
+  `make testflight`. TestFlight builds expire after 90 days. That build is far behind `main`
+  (no Reminders, Journal, Settings, circles, password sign-in, #25 or #26). An upload of `main`
+  failed twice on 2026-12-08: the archive built, then App Store Connect answered 500 to Xcode's
+  app-record download. Retry `make testflight`; if the 500 stays, check developer.apple.com and
+  App Store Connect for an agreement to accept.
 - The app icon is the full badge on black, with a dark-mode version on a
   transparent background (`design/README.md`); Jason approved both on the phone.
 - Dev Meerkat server (#32), seeded by `make seed-dev` (#33): 1,008 made-up contacts, 1,448
