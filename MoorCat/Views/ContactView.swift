@@ -4,6 +4,7 @@ struct ContactView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.installedMaps) private var installedMaps
     @AppStorage() private var mapsChoice: MapsApp
+    @AppStorage() private var historyLayout: ContactHistoryLayout
     let id: ContactID
 
     var body: some View {
@@ -29,8 +30,13 @@ struct ContactView: View {
                 ForEach(sections.filter { $0.group != .communication && $0.group != .notes }, id: \.group,
                         content: DetailSectionView.init)
                 ReminderSection(rows: reminderRows(for: page.person, today: CalendarDay(.now, in: .current)))
-                ActivitySections(activities: page.activities)
-                ForEach(sections.filter { $0.group == .notes }, id: \.group, content: DetailSectionView.init)
+                switch historyLayout {
+                case .separate:
+                    ActivitySections(activities: page.activities)
+                    ForEach(sections.filter { $0.group == .notes }, id: \.group, content: DetailSectionView.init)
+                case .timeline:
+                    TimelineSections(items: page.timeline)
+                }
             }
             .navigationTitle(page.person.displayName)
             .navigationBarTitleDisplayMode(.inline)
@@ -151,17 +157,48 @@ private struct ActivitySections: View {
 
     var body: some View {
         ForEach(Array(activities.enumerated()), id: \.element.id) { index, item in
-            Section {
-                ActivityRow(activity: item.activity)
-                ForEach(item.others) { person in
-                    NavigationLink(value: person.id) {
-                        Label(person.displayName, systemImage: "person")
-                    }
-                    .accessibilityIdentifier("activity-participant")
+            ActivitySection(item: item, header: index == 0 ? "Activities" : nil)
+        }
+    }
+}
+
+/// One section per entry, like the cards on Meerkat's web timeline; only the first carries the
+/// header.
+private struct TimelineSections: View {
+    let items: [TimelineItem]
+
+    var body: some View {
+        ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
+            let header = index == 0 ? "Timeline" : nil
+            switch item {
+            case .note(_, let row):
+                Section {
+                    DetailRowView(row: row)
+                } header: {
+                    if let header { Text(header) }
                 }
-            } header: {
-                if index == 0 { Text("Activities") }
+            case .activity(let activity):
+                ActivitySection(item: activity, header: header)
             }
+        }
+    }
+}
+
+private struct ActivitySection: View {
+    let item: ContactActivity
+    let header: String?
+
+    var body: some View {
+        Section {
+            ActivityRow(activity: item.activity)
+            ForEach(item.others) { person in
+                NavigationLink(value: person.id) {
+                    Label(person.displayName, systemImage: "person")
+                }
+                .accessibilityIdentifier("activity-participant")
+            }
+        } header: {
+            if let header { Text(header) }
         }
     }
 }
