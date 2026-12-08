@@ -41,6 +41,8 @@ _Last updated: 2026-12-07_
 - Settings (#42, PR #69): a gear on Contacts opens a sheet with the server, last update, Sign Out,
   the maps app for addresses (installed apps only, Apple Maps when the chosen one is gone) and
   About. It replaces the account menu. The choice is a device preference (UserDefaults).
+  Jason checked addresses opening in Waze and Google Maps, the choice kept across launches, and
+  the fallback to Apple Maps on his phone (2026-12-07, `make device` build).
 - Export compliance is settled (ADR-0006, PR #45): `ITSAppUsesNonExemptEncryption = NO`, no App
   Store in France for now, no BIS annual report. App Store Connect asked no encryption questions
   for the first build.
@@ -72,9 +74,6 @@ TestFlight starts after group 3, and password sign-in is in 1.0.
   duplicate cards). That bug is in CardDAV, not the REST API this app uses.
 
 ## Unverified
-- Settings (PR #69) on the phone: Google Maps or Waze in the picker, an address opening there,
-  the choice kept across launches, and Apple Maps after the chosen app is deleted. The simulator
-  has neither app, so only the Apple Maps path ran live.
 - Settings at the largest text sizes: the Server value wraps with false hyphens
   ("dev-meerkat.exam-ple.org", seen in a rendered snapshot). Not filed.
 - Jason checked reminders, activities, notes, a web-made note, VoiceOver, the largest text size
