@@ -557,6 +557,190 @@ import Testing
         let stored = Fixture.json(["server": "http://insecure.example.org", "token": "meerkat_abc"])
         #expect(throws: DecodingError.self) { try JSONDecoder().decode(Credentials.self, from: stored) }
     }
+
+    @Test func credentialsSavedBeforePasswordSignInLoadAsPasted() throws {
+        let stored = Fixture.json(["server": "https://meerkat.example.org", "token": "meerkat_abc"])
+        let credentials = try JSONDecoder().decode(Credentials.self, from: stored)
+        #expect(credentials.origin == .pasted)
+        #expect(credentials.token == APIToken(userInput: "meerkat_abc"))
+    }
+
+    @Test func mintedCredentialsRoundTripWithTheirTokenId() throws {
+        let pasted = StubServer { _ in .init(status: 200, body: Data()) }.credentials
+        let minted = Credentials(server: pasted.server, token: pasted.token,
+                                 origin: .minted(MintedToken(id: 42, name: "Moor Cat 2026-12-08 14:05")))
+        let decoded = try JSONDecoder().decode(Credentials.self, from: JSONEncoder().encode(minted))
+        #expect(decoded.origin == .minted(MintedToken(id: 42, name: "Moor Cat 2026-12-08 14:05")))
+        #expect(decoded == minted)
+    }
+
+    @Test func storedMintedTokenWithoutAnIdIsRejected() {
+        let stored = Fixture.json(["server": "https://meerkat.example.org", "token": "meerkat_abc",
+                                   "minted": ["name": "Moor Cat"]])
+        #expect(throws: DecodingError.self) { try JSONDecoder().decode(Credentials.self, from: stored) }
+    }
+}
+
+@Suite struct PasswordSignInTests {
+    private let login = PasswordLogin(identifier: " jason ", password: " pass word ")!
+
+    private func mint(on server: StubServer, name: String = "Moor Cat 2026-12-08 14:05")
+        async throws(SignInError) -> Credentials {
+        try await MeerkatClient.mintCredentials(server: ServerURL(userInput: server.host)!, login: login,
+                                                tokenName: name, stubProtocols: [StubProtocol.self])
+    }
+
+    @Test func logsInThenCreatesATokenWithTheSessionCookie() async throws {
+        let server = StubServer { request in
+            StubServer.path(request).hasSuffix("/login") ? .loggedIn : .minted(for: request)
+        }
+        let credentials = try await mint(on: server)
+
+        #expect(credentials.server == ServerURL(userInput: server.host))
+        #expect(credentials.token == APIToken(userInput: StubServer.mintedToken))
+        #expect(credentials.origin == .minted(MintedToken(id: 42, name: "Moor Cat 2026-12-08 14:05")))
+        #expect(server.requests.count == 2)
+        let login = server.requests[0], create = server.requests[1]
+        #expect(login.httpMethod == "POST")
+        #expect(login.url?.path() == "/api/v1/login")
+        #expect(login.value(forHTTPHeaderField: "Authorization") == nil)
+        #expect(StubServer.json(login)["identifier"] as? String == "jason")
+        #expect(StubServer.json(login)["password"] as? String == " pass word ")
+        #expect(create.httpMethod == "POST")
+        #expect(create.url?.path() == "/api/v1/api-tokens")
+        #expect(create.value(forHTTPHeaderField: "Authorization") == "Bearer \(StubServer.jwt)")
+        #expect(create.value(forHTTPHeaderField: "Cookie") == nil)
+        #expect(StubServer.json(create)["name"] as? String == "Moor Cat 2026-12-08 14:05")
+    }
+
+    @Test func wrongPasswordSendsNothingMore() async {
+        let server = StubServer { _ in .init(status: 401, body: Fixture.error("INVALID_CREDENTIALS")) }
+        await #expect(throws: SignInError.wrongPassword) { try await mint(on: server) }
+        #expect(server.requests.count == 1)
+    }
+
+    @Test func lockoutGivesTheTimeMeerkatNames() async throws {
+        let body = Fixture.json(["error": ["code": "RATE_LIMIT_EXCEEDED", "message": "locked",
+                                           "details": ["retry_after": 60, "retry_after_at": "2026-12-08T14:06:00Z"]]])
+        let server = StubServer { _ in .init(status: 429, body: body) }
+        let until = try Date.ISO8601FormatStyle().parse("2026-12-08T14:06:00Z")
+        await #expect(throws: SignInError.lockedOut(until: until)) { try await mint(on: server) }
+    }
+
+    @Test func lockoutWithOnlySecondsCountsFromNow() async throws {
+        let body = Fixture.json(["error": ["code": "RATE_LIMIT_EXCEEDED", "message": "locked",
+                                           "details": ["retry_after": 120]]])
+        let server = StubServer { _ in .init(status: 429, body: body) }
+        let before = Date.now
+        let error = await #expect(throws: SignInError.self) { try await mint(on: server) }
+        guard case .lockedOut(let until) = error else { Issue.record("not a lockout: \(String(describing: error))"); return }
+        #expect(until >= before.addingTimeInterval(120) && until <= Date.now.addingTimeInterval(120))
+    }
+
+    @Test func requestLimitWithoutDetailsIsNotALockout() async {
+        let server = StubServer { _ in .init(status: 429, body: Fixture.error("RATE_LIMIT_EXCEEDED")) }
+        await #expect(throws: SignInError.meerkat(.rateLimited)) { try await mint(on: server) }
+    }
+
+    @Test func loginWithoutSessionCookieMintsNothing() async {
+        let server = StubServer { _ in .init(status: 200, body: Fixture.json(["language": "en", "date_format": "iso"])) }
+        await #expect(throws: SignInError.noSessionCookie) { try await mint(on: server) }
+        #expect(server.requests.count == 1)
+    }
+
+    @Test func htmlPageOn200IsNotMeerkat() async {
+        let server = StubServer { _ in
+            .init(status: 200, body: Data("<html>Sign in</html>".utf8), headers: ["Content-Type": "text/html"])
+        }
+        await #expect(throws: SignInError.meerkat(.notMeerkat(httpStatus: 200))) { try await mint(on: server) }
+        #expect(server.requests.count == 1)
+    }
+
+    @Test func unreachableServerIsAMeerkatError() async {
+        let server = StubServer { _ in throw URLError(.notConnectedToInternet) }
+        await #expect(throws: SignInError.meerkat(.unreachable(.notConnectedToInternet))) { try await mint(on: server) }
+    }
+
+    @Test func failedTokenCreationAfterAGoodPassword() async {
+        let server = StubServer { request in
+            StubServer.path(request).hasSuffix("/login")
+                ? .loggedIn : .init(status: 500, body: Fixture.error("DATABASE_ERROR", "db down"))
+        }
+        await #expect(throws: SignInError.mintFailed(.server(code: "DATABASE_ERROR", message: "db down"))) {
+            try await mint(on: server)
+        }
+    }
+
+    @Test func createdTokenThatIsNotAMeerkatTokenFails() async {
+        let server = StubServer { request in
+            StubServer.path(request).hasSuffix("/login")
+                ? .loggedIn : .init(status: 201, body: Fixture.json(["id": 42, "name": "Moor Cat", "token": "abc"]))
+        }
+        await #expect(throws: SignInError.mintFailed(.unexpectedResponse(context: "api-tokens"))) {
+            try await mint(on: server)
+        }
+    }
+
+    @Test func tokenNameIsTheLocalSignInTimeInGregorianDigits() throws {
+        let date = try Date.ISO8601FormatStyle().parse("2026-12-08T19:05:00Z")
+        #expect(MintedToken.name(signedInAt: date, timeZone: TimeZone(identifier: "America/Chicago")!)
+            == "Moor Cat 2026-12-08 13:05")
+        #expect(MintedToken.name(signedInAt: date, timeZone: TimeZone(identifier: "Asia/Tokyo")!)
+            == "Moor Cat 2026-12-09 04:05")
+    }
+
+    @Test(arguments: [("", "secret"), ("  ", "secret"), ("jason", "")])
+    func emptyIdentifierOrPasswordIsNoLogin(_ identifier: String, _ password: String) {
+        #expect(PasswordLogin(identifier: identifier, password: password) == nil)
+    }
+
+    @Test func loginNeverPrintsThePassword() {
+        let login = PasswordLogin(identifier: "jason", password: "hunter2-SECRET")!
+        var dumped = ""
+        dump(login, to: &dumped)
+        for text in [String(describing: login), String(reflecting: login), "\(login)", dumped] {
+            #expect(!text.contains("SECRET"))
+        }
+    }
+}
+
+@Suite struct RevokeTests {
+    private func client(_ server: StubServer, origin: TokenOrigin) -> MeerkatClient {
+        let stub = server.credentials
+        return MeerkatClient(credentials: Credentials(server: stub.server, token: stub.token, origin: origin),
+                             stubProtocols: [StubProtocol.self])
+    }
+
+    private let minted = TokenOrigin.minted(MintedToken(id: 42, name: "Moor Cat 2026-12-08 14:05"))
+
+    @Test func pastedTokenIsNeverRevoked() async throws {
+        let server = StubServer { _ in .init(status: 200, body: Fixture.json(["message": "revoked"])) }
+        try await client(server, origin: .pasted).revokeOwnToken()
+        #expect(server.requests.isEmpty)
+    }
+
+    @Test func mintedTokenRevokesItselfById() async throws {
+        let server = StubServer { _ in .init(status: 200, body: Fixture.json(["message": "revoked"])) }
+        try await client(server, origin: minted).revokeOwnToken()
+        let request = try #require(server.requests.first)
+        #expect(server.requests.count == 1)
+        #expect(request.httpMethod == "DELETE")
+        #expect(request.url?.path() == "/api/v1/api-tokens/42")
+        #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer \(StubServer.token)")
+    }
+
+    @Test(arguments: [(401, "TOKEN_INVALID"), (404, "NOT_FOUND")])
+    func tokenAlreadyGoneCountsAsRevoked(_ status: Int, _ code: String) async throws {
+        let server = StubServer { _ in .init(status: status, body: Fixture.error(code)) }
+        try await client(server, origin: minted).revokeOwnToken()
+    }
+
+    @Test func serverErrorIsReported() async {
+        let server = StubServer { _ in .init(status: 500, body: Fixture.error("DATABASE_ERROR", "db down")) }
+        await #expect(throws: MeerkatError.server(code: "DATABASE_ERROR", message: "db down")) {
+            try await client(server, origin: minted).revokeOwnToken()
+        }
+    }
 }
 
 private func query(_ request: URLRequest) -> [String: String] {

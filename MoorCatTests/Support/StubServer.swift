@@ -49,11 +49,28 @@ final class StubServer: Sendable {
     static let token = "meerkat_STUBSECRET0123456789abcdef"
 
     fileprivate func respond(to request: URLRequest) throws -> Reply {
+        var request = request
+        // URLSession hands a protocol the body as a stream; read it once so tests can see it.
+        if request.httpBody == nil, let stream = request.httpBodyStream {
+            request.httpBody = Self.read(stream)
+        }
         let handler = state.withLock { state in
             state.requests.append(request)
             return state.handler
         }
         return try handler(request)
+    }
+
+    private static func read(_ stream: InputStream) -> Data {
+        stream.open()
+        defer { stream.close() }
+        var data = Data()
+        var buffer = [UInt8](repeating: 0, count: 4096)
+        while true {
+            let count = stream.read(&buffer, maxLength: buffer.count)
+            guard count > 0 else { return data }
+            data.append(buffer, count: count)
+        }
     }
 }
 
@@ -68,6 +85,7 @@ final class StubProtocol: URLProtocol, @unchecked Sendable {
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
     override func stopLoading() {}
 
+    /// Replies go back on the thread that started loading, as URLProtocol requires.
     override func startLoading() {
         guard let url = request.url, let host = url.host(),
               let server = Self.servers.withLock({ $0[host] })
@@ -75,15 +93,61 @@ final class StubProtocol: URLProtocol, @unchecked Sendable {
             client?.urlProtocol(self, didFailWithError: URLError(.cannotFindHost))
             return
         }
-        do {
-            let reply = try server.respond(to: request)
-            let response = HTTPURLResponse(url: url, statusCode: reply.status, httpVersion: "HTTP/1.1",
+        let request = request
+        nonisolated(unsafe) let thread = Thread.current
+        let modes = [RunLoop.current.currentMode ?? .default].map(\.rawValue)
+        DispatchQueue.global().async {
+            let outcome = Outcome(url: url, result: Result { try server.respond(to: request) })
+            self.perform(#selector(self.deliver), on: thread, with: outcome, waitUntilDone: false, modes: modes)
+        }
+    }
+
+    @objc private func deliver(_ outcome: Outcome) {
+        switch outcome.result {
+        case .success(let reply):
+            let response = HTTPURLResponse(url: outcome.url, statusCode: reply.status, httpVersion: "HTTP/1.1",
                                            headerFields: reply.headers)!
             client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
             client?.urlProtocol(self, didLoad: reply.body)
             client?.urlProtocolDidFinishLoading(self)
-        } catch {
+        case .failure(let error):
             client?.urlProtocol(self, didFailWithError: error)
         }
+    }
+}
+
+private final class Outcome: NSObject, Sendable {
+    let url: URL
+    let result: Result<StubServer.Reply, any Error>
+
+    init(url: URL, result: Result<StubServer.Reply, any Error>) {
+        self.url = url
+        self.result = result
+    }
+}
+
+extension StubServer {
+    static let jwt = "eyJhbGciOiJIUzI1NiJ9.STUBJWT.c2lnbmF0dXJl"
+    static let mintedToken = "meerkat_MINTEDSECRET0123456789abcdef"
+    static let mintedID: UInt = 42
+
+    static func path(_ request: URLRequest) -> String { request.url?.path() ?? "" }
+
+    static func json(_ request: URLRequest) -> [String: Any] {
+        request.httpBody.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] } ?? [:]
+    }
+}
+
+extension StubServer.Reply {
+    static let loggedIn = Self(
+        status: 200, body: Fixture.json(["language": "en", "date_format": "iso"]),
+        headers: ["Content-Type": "application/json",
+                  "Set-Cookie": "auth_token=\(StubServer.jwt); Path=/; Max-Age=345600; HttpOnly; SameSite=Lax"])
+
+    static func minted(for request: URLRequest) -> Self {
+        Self(status: 201, body: Fixture.json([
+            "id": StubServer.mintedID, "name": StubServer.json(request)["name"] ?? "", "token": StubServer.mintedToken,
+            "created_at": "2026-12-08T14:05:00Z", "last_used_at": NSNull(), "revoked_at": NSNull(),
+        ]))
     }
 }
