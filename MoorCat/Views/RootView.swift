@@ -26,9 +26,9 @@ struct RootView: View {
         case .signedIn(let server):
             signedIn(server: server)
                 .environment(\.installedMaps, installedMaps)
-                .task { await model.refresh() }
+                .task { await model.refreshIfDue() }
                 .onChange(of: scenePhase) { _, phase in
-                    if phase == .active { Task { await model.refresh() } }
+                    if phase == .active { Task { await model.refreshIfDue() } }
                 }
                 // Each return to the app, since a maps app may have been deleted or installed meanwhile.
                 .onChange(of: scenePhase, initial: true) { _, phase in
