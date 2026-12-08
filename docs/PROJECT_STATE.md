@@ -82,12 +82,12 @@ TestFlight starts after group 3, and password sign-in is in 1.0.
    **Decide first** `[session]` #29 public repo and submission.
 
 ## Holds
+- OIDC sign-in waits on meerkat-crm#348 (filed by Jason 2026-12-08): a sign-in flow for native
+  apps that ends with an API token. Until then OIDC accounts paste a token.
 - Jason's own Meerkat use is still on trial; it waits on meerkat-crm#345 (Mac CardDAV edits
   duplicate cards). That bug is in CardDAV, not the REST API this app uses.
 
 ## Unverified
-- Upstream request for a native-app sign-in flow (device code) for meerkat-crm: drafted
-  2026-12-08 and opened in Jason's browser; not known whether he submitted it.
 - Settings at the largest text sizes: the Server value wraps with false hyphens
   ("dev-meerkat.exam-ple.org", seen in a rendered snapshot). Not filed.
 - Jason checked reminders, activities, notes, a web-made note, VoiceOver, the largest text size
