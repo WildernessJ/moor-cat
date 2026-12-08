@@ -258,6 +258,19 @@ final class LiveUITests: XCTestCase {
                            "All Contacts clears the filter")
         }
 
+        // #42: Settings offers the maps apps on the phone; the simulator has only Apple Maps.
+        backToList(app)
+        app.buttons["settings-button"].tap()
+        let mapsPicker = detail("maps-app-picker", app)
+        XCTAssertTrue(mapsPicker.waitForExistence(timeout: 3), "Settings shows the maps picker")
+        XCTAssertTrue(mapsPicker.label.contains("Apple Maps") || (mapsPicker.value as? String) == "Apple Maps",
+                      "Apple Maps chosen: \(mapsPicker.label)")
+        XCTAssertTrue(app.staticTexts["Install Google Maps or Waze to open addresses there."].exists,
+                      "footer for a phone with no other maps app")
+        attach("19 settings")
+        app.buttons["settings-done"].tap()
+        XCTAssertTrue(app.navigationBars["Contacts"].waitForExistence(timeout: 3), "Done closes Settings")
+
         signOut(app)
         XCTAssertTrue(serverField.waitForExistence(timeout: 5), "signed out at the end")
 
@@ -289,7 +302,7 @@ final class LiveUITests: XCTestCase {
         for index in 0..<min(rows.count, 12) {
             rows.element(boundBy: index).tap()
             if element.waitForExistence(timeout: 2) { return true }
-            // Only go back from a contact page: on Contacts, the first bar button is the account menu.
+            // Only go back from a contact page: on Contacts, the first bar button is Settings.
             if !app.navigationBars["Contacts"].exists {
                 app.navigationBars.buttons.element(boundBy: 0).tap()
             }
@@ -392,15 +405,17 @@ final class LiveUITests: XCTestCase {
 
     @MainActor
     private func signOut(_ app: XCUIApplication) {
-        // A relaunch can restore another tab, which has no account menu.
+        // A relaunch can restore another tab, which has no Settings button.
         let contactsTab = app.tabBars.buttons["Contacts"]
         if contactsTab.exists { contactsTab.tap() }
-        let menu = app.buttons["account-menu"]
-        while !menu.exists && app.navigationBars.buttons.firstMatch.exists {
+        let settings = app.buttons["settings-button"]
+        while !settings.exists && app.navigationBars.buttons.firstMatch.exists {
             app.navigationBars.buttons.element(boundBy: 0).tap()
         }
-        menu.tap()
-        app.buttons["sign-out-button"].tap()
+        settings.tap()
+        let signOut = app.buttons["sign-out-button"]
+        XCTAssertTrue(signOut.waitForExistence(timeout: 3), "Sign Out in Settings")
+        signOut.tap()
     }
 
     /// The only place a test may type (`scripts/check-typetext.sh` fails the build otherwise).
