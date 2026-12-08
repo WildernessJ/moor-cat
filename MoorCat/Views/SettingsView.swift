@@ -25,6 +25,11 @@ struct SettingsView: View {
                     LabeledContent("Server", value: server.url.host() ?? server.url.absoluteString)
                     LabeledContent("Last updated", value: model.snapshot?.fetchedAt
                         .formatted(date: .abbreviated, time: .shortened) ?? "Not yet")
+                    if let notice = model.snapshot?.missingFeatures.notice {
+                        Text(notice)
+                            .foregroundStyle(.secondary)
+                            .accessibilityIdentifier("missing-features")
+                    }
                     // No dismiss: signing out removes the tab view that presents this sheet.
                     Button("Sign Out", role: .destructive) { model.signOut() }
                         .accessibilityIdentifier("sign-out-button")

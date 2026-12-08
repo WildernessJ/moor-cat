@@ -28,6 +28,8 @@ struct LiveCheck {
             exit("Snapshot fetch failed: \(error)", 2)
         }
         let directory = snapshot.directory
+        let hasJobs = !snapshot.missingFeatures.contains(.employmentHistory)
+        print("server lacks: \(snapshot.missingFeatures.map(\.rawValue).sorted())")
 
         let session = URLSession(configuration: MeerkatClient.sessionConfiguration())
         func fetch<T: Decodable>(_ path: String, query: [URLQueryItem] = [], as _: T.Type) async -> T {
@@ -237,8 +239,11 @@ struct LiveCheck {
                 .relationships ?? []
             let incoming = await fetch("contacts/\(id.rawValue)/incoming-relationships", as: IncomingReply.self)
                 .incoming_relationships ?? []
-            let endpointJobs = await fetch("contacts/\(id.rawValue)/employment-history", as: EmploymentReply.self)
-                .employment_history?.map(\.ID) ?? []
+            // Before Meerkat 1.8.0 the route doesn't exist; the snapshot then has no jobs either.
+            let endpointJobs = hasJobs
+                ? await fetch("contacts/\(id.rawValue)/employment-history", as: EmploymentReply.self)
+                    .employment_history?.map(\.ID) ?? []
+                : []
             let endpointNotes = (await fetch("contacts/\(id.rawValue)/notes", as: NotesReply.self).notes ?? [])
                 .map { (id: $0.ID, date: time($0.date), content: $0.content) }
                 .sorted { a, b in a.date != b.date ? a.date > b.date : a.id > b.id }

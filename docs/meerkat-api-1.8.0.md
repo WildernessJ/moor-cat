@@ -206,8 +206,11 @@ the JWT itself stays valid until `exp`. No auth required.
   `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`, HSTS when `COOKIE_SECURE`.
 - Probed 2026-12-02 against a 1.8.0 server: `/health` returned `"version":"0.1.0"`, and
   `/api/v1/auth/config` returned 404 (that route exists only after 1.8.0).
-- **No way to detect the Meerkat version from the API.** Feature-detect instead **(inferred
-  suggestion)**: e.g. presence of `employment_histories`/`impps` keys, or 404 vs 401 on a route.
+- **No way to detect the Meerkat version from the API.** Moor Cat detects features instead
+  (ADR-0009): no `enabled_contact_fields` key on `/users/me` means older than 1.5.0; no
+  `is_deceased` key on a contact means older than 1.8.0 (no job history or deceased fields).
+  Before 1.8.0, `GET /contacts` drops `fields=` and `includes=` names it doesn't know. Checked on
+  live 1.7.0 and 1.4.1 servers, 2026-12-08.
 
 ---
 
