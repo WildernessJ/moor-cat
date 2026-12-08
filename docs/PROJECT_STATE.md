@@ -61,6 +61,15 @@ _Last updated: 2026-12-08_
   server gets "Moor Cat needs Meerkat 1.5.0 or later" at sign-in and refresh. Checked on
   throwaway 1.7.0 and 1.4.1 servers (live-check and the app on the simulator) and on the dev
   server (live UI test, password sign-in), 2026-12-08. Nothing new shows on a 1.8.0 server.
+- Error messages (#26, PR #73): an unreachable server keeps the saved contacts and names the
+  likely cause by error code: offline, name not found, or no answer. The last two say a server
+  reachable only at home or through a VPN needs that connection first. After a 429, the app
+  starts no refresh by itself for a minute; a pull or Try Again still goes out. Every tab shows
+  the error and Try Again on a failed first load. Checked on the simulator (unresolvable name,
+  silent private IP) and with the live UI test on dev. Jason checked on his phone: every tab's
+  error and Try Again on a first launch offline, Airplane Mode and VPN-off away from home with
+  the saved contacts, recovery with the VPN on, and no Settings line on his 1.8.0 server
+  (2026-12-08, `make device` build).
 - Export compliance is settled (ADR-0006, PR #45): `ITSAppUsesNonExemptEncryption = NO`, no App
   Store in France for now, no BIS annual report. App Store Connect asked no encryption questions
   for the first build.
@@ -78,7 +87,6 @@ _Last updated: 2026-12-08_
 ## Next up
 Plan to 1.0, approved by Jason 2026-12-04: the snapshot holds contact details (ADR-0004),
 TestFlight starts after group 3, and password sign-in is in 1.0.
-7. Errors: `[session]` #26 rate limit and unreachable messages.
 8. Timeline and badge: `[pstack]` #47 setting to merge notes and activities into one timeline
    (off by default), **Decide first** `[session]` #61 overdue badge on the Reminders tab (decide
    after some days of using the tab on real data).
@@ -111,17 +119,10 @@ TestFlight starts after group 3, and password sign-in is in 1.0.
 - A Meerkat release after 1.8.0 that removes or renames a key the app reads still fails the
   refresh with "couldn't be read" (ADR-0009 consequences).
 - Reminders tab (PR #62): the change at midnight was not seen in the running app.
-- Away from home without the VPN, the app keeps the saved contacts and says "Can't reach the
-  server. Check the address and your connection." The address part misleads when only the VPN
-  is missing (noted on #26).
 - `make device` over Jason's VPN, away from home: the phone was not reachable (2026-12-05).
 - `make device`: the Developer Mode message and the several-phones case are untested.
 - The live UI test now takes about 6 minutes (PR #62).
   One earlier branch run failed when Maps took more than 15 s to come to the front; the map then showed.
-- On a first launch with no saved snapshot and a failed download, the Birthdays and Reminders
-  tabs spin; only
-  Contacts shows the error and Try Again
-  (noted on #26).
 - The live UI test has no search step: the bottom search field took no focus in 2 of 6 runs (#4).
 - The unit-test host hides the app UI by checking `XCTestConfigurationFilePath` (convention, not
   enforced).
