@@ -151,6 +151,19 @@ import Testing
         #expect(rows(detailSections(for: person(details), settings: .default, maps: .apple)).map(\.value) == [long])
     }
 
+    @Test func circlesShowInMeerkatsOrder() {
+        var contact = person(ContactDetails())
+        contact.circles = ["Work", " Family ", "  ", "Book Club"]
+        #expect(headerCircles(for: contact) == "Work, Family, Book Club")
+    }
+
+    @Test func noCirclesNoLine() {
+        var contact = person(ContactDetails())
+        #expect(headerCircles(for: contact) == nil)
+        contact.circles = [" "]
+        #expect(headerCircles(for: contact) == nil)
+    }
+
     @Test func remindersShowSoonestFirstWithTheirDayRecurrenceAndOverdueMark() {
         let details = ContactDetails(reminders: ContactReminders([
             Reminder(id: 3, message: "Plan a visit", remindAt: utc("2027-01-10T00:00:00Z"), recurrence: .quarterly),
