@@ -22,6 +22,7 @@
 		4398EDDEA907A3D841A941B6 /* RemindersView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E985E7AC7F01023544C8EED9 /* RemindersView.swift */; };
 		482E09F9A5E5053A78862726 /* MapsAppTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1D4B6F24D7D0C0BCD0E950C6 /* MapsAppTests.swift */; };
 		55AC5E02A14DD761FD643265 /* AppModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B70561A527C1ED81CEB53248 /* AppModelTests.swift */; };
+		5AA861629BDE17AF46ACEEAB /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 7839AB348D6ABF8C930C2FB8 /* PrivacyInfo.xcprivacy */; };
 		5AC43EC5915D7A1128C1BD14 /* DetailSectionsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8BF3CD3BA18077790172E3FC /* DetailSectionsTests.swift */; };
 		5D58F1E60C9E33780D13E113 /* MeerkatClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = D51DF4A64E22570DD15497D5 /* MeerkatClient.swift */; };
 		63B911C285937D1257146EBC /* RemindersTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A48FF555E6F8B5CDCB940C62 /* RemindersTests.swift */; };
@@ -48,6 +49,7 @@
 		D7C0784C594EE74D5013422B /* CalendarDay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4CBF1D23D5312D146EE9A311 /* CalendarDay.swift */; };
 		DB6E7CBAC78D72D74F507E0D /* Timeline.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7500136B125B580C18BAB668 /* Timeline.swift */; };
 		DDAAD693007C378BE20D22BD /* JournalView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9463F1F6F45984B32053B876 /* JournalView.swift */; };
+		DF8CE7001B3C35C525E341CA /* PrivacyManifestTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 22FAA6DAB6398AC169674B22 /* PrivacyManifestTests.swift */; };
 		E12B9BFE32B038A4D4D631D6 /* NotesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A5DE526574B8820DD3530EA0 /* NotesTests.swift */; };
 		E472F52F4050392299496495 /* MoorCatApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2ACEBF3DB86D847299774DDC /* MoorCatApp.swift */; };
 		E908143A46702D4EB0EDC42C /* TracksToday.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0202B2819C77CCDE7841E9A6 /* TracksToday.swift */; };
@@ -79,6 +81,7 @@
 		1C4BC054C2EE0252C0E62058 /* ReminderRowView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReminderRowView.swift; sourceTree = "<group>"; };
 		1D4B6F24D7D0C0BCD0E950C6 /* MapsAppTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MapsAppTests.swift; sourceTree = "<group>"; };
 		224BC56F40067A94BD5D204E /* MoorCatTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = MoorCatTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		22FAA6DAB6398AC169674B22 /* PrivacyManifestTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrivacyManifestTests.swift; sourceTree = "<group>"; };
 		28312D79ADA75F452546DBA1 /* CredentialStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CredentialStore.swift; sourceTree = "<group>"; };
 		28942E93A6E8E0725D25E20C /* PhotoStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoStoreTests.swift; sourceTree = "<group>"; };
 		2ACEBF3DB86D847299774DDC /* MoorCatApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MoorCatApp.swift; sourceTree = "<group>"; };
@@ -96,6 +99,7 @@
 		619AB3D31724982A89DFD154 /* Fixtures.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Fixtures.swift; sourceTree = "<group>"; };
 		689207150040A810171D1B24 /* BirthdaysView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BirthdaysView.swift; sourceTree = "<group>"; };
 		7500136B125B580C18BAB668 /* Timeline.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Timeline.swift; sourceTree = "<group>"; };
+		7839AB348D6ABF8C930C2FB8 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		7BE12DCE16C34DB5A4BAE8D5 /* EmploymentTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EmploymentTests.swift; sourceTree = "<group>"; };
 		84B6D82E910581D4114A4A22 /* LiveUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveUITests.swift; sourceTree = "<group>"; };
 		877CD585C2305C30FF3DAB12 /* MapsApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MapsApp.swift; sourceTree = "<group>"; };
@@ -159,6 +163,7 @@
 				D467C63A461E7F24C60B3579 /* MeerkatClientTests.swift */,
 				A5DE526574B8820DD3530EA0 /* NotesTests.swift */,
 				28942E93A6E8E0725D25E20C /* PhotoStoreTests.swift */,
+				22FAA6DAB6398AC169674B22 /* PrivacyManifestTests.swift */,
 				B1028AF23430C554D22BE536 /* ReminderAgendaTests.swift */,
 				A48FF555E6F8B5CDCB940C62 /* RemindersTests.swift */,
 				466B0B2A6149675BE7292379 /* SnapshotFileTests.swift */,
@@ -250,6 +255,7 @@
 				5ED714A9E71569D5799FB092 /* Assets.xcassets */,
 				3FD3B7C2A2F8D7400AAC695C /* Info.plist */,
 				2ACEBF3DB86D847299774DDC /* MoorCatApp.swift */,
+				7839AB348D6ABF8C930C2FB8 /* PrivacyInfo.xcprivacy */,
 			);
 			path = MoorCat;
 			sourceTree = "<group>";
@@ -362,6 +368,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				9CD03D1FF3F26486429F623B /* Assets.xcassets in Resources */,
+				5AA861629BDE17AF46ACEEAB /* PrivacyInfo.xcprivacy in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -382,6 +389,7 @@
 				0C5771CE00981117D8CBD444 /* MeerkatClientTests.swift in Sources */,
 				E12B9BFE32B038A4D4D631D6 /* NotesTests.swift in Sources */,
 				A69C40EDA03911903735A709 /* PhotoStoreTests.swift in Sources */,
+				DF8CE7001B3C35C525E341CA /* PrivacyManifestTests.swift in Sources */,
 				154A7368FF4BB70BB91D3226 /* ReminderAgendaTests.swift in Sources */,
 				63B911C285937D1257146EBC /* RemindersTests.swift in Sources */,
 				BB1043F27552838F19C04CC4 /* SnapshotFileTests.swift in Sources */,
