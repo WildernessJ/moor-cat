@@ -151,17 +151,26 @@ private struct ActivitySections: View {
 
     var body: some View {
         ForEach(Array(activities.enumerated()), id: \.element.id) { index, item in
-            Section {
-                ActivityRow(activity: item.activity)
-                ForEach(item.others) { person in
-                    NavigationLink(value: person.id) {
-                        Label(person.displayName, systemImage: "person")
-                    }
-                    .accessibilityIdentifier("activity-participant")
+            ActivitySection(item: item, header: index == 0 ? "Activities" : nil)
+        }
+    }
+}
+
+private struct ActivitySection: View {
+    let item: ContactActivity
+    let header: String?
+
+    var body: some View {
+        Section {
+            ActivityRow(activity: item.activity)
+            ForEach(item.others) { person in
+                NavigationLink(value: person.id) {
+                    Label(person.displayName, systemImage: "person")
                 }
-            } header: {
-                if index == 0 { Text("Activities") }
+                .accessibilityIdentifier("activity-participant")
             }
+        } header: {
+            if let header { Text(header) }
         }
     }
 }
