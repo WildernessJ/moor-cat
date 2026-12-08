@@ -7,6 +7,12 @@ extension AppStorage where Value == MapsApp {
     init() { self.init(wrappedValue: .apple, "maps-app") }
 }
 
+extension AppStorage where Value == ContactHistoryLayout {
+    /// The one place that names the contact page layout's key and default. A stored value that no
+    /// case matches reads as `.separate`.
+    init() { self.init(wrappedValue: .separate, "contact-history-layout") }
+}
+
 extension EnvironmentValues {
     @Entry var installedMaps: InstalledMaps = .appleOnly
 }
@@ -16,6 +22,7 @@ struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.installedMaps) private var installed
     @AppStorage() private var mapsChoice: MapsApp
+    @AppStorage() private var historyLayout: ContactHistoryLayout
     let server: ServerURL
 
     var body: some View {
@@ -44,6 +51,15 @@ struct SettingsView: View {
                     Text("Addresses")
                 } footer: {
                     Text(installed.footer)
+                }
+                Section {
+                    Toggle("Timeline", isOn: Binding(get: { historyLayout == .timeline },
+                                                     set: { historyLayout = $0 ? .timeline : .separate }))
+                        .accessibilityIdentifier("timeline-toggle")
+                } header: {
+                    Text("Contact Page")
+                } footer: {
+                    Text("Shows notes and activities in one list, newest first, as Meerkat's web page does.")
                 }
                 Section("About") {
                     LabeledContent("Version", value: Self.version)

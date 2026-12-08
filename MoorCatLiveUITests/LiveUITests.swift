@@ -147,6 +147,25 @@ final class LiveUITests: XCTestCase {
             attach("12b participant")
         }
 
+        // #47: the Timeline setting shows a contact's notes and activities in one list under one
+        // header. It goes back off, so the next run starts from the default.
+        backToList(app)
+        setTimeline(true, app)
+        let timelineNote = app.descendants(matching: .any).matching(identifier: "detail-text")
+            .matching(NSPredicate(format: "label MATCHES %@", "(?s)[A-Z][a-z]+ \\d{1,2}, \\d{4}, .*")).firstMatch
+        let mixed = openContactByLabel(app, rows: rows, showing: detail("activity-row", app), timelineNote)
+        XCTAssertTrue(mixed, "a contact with both notes and activities")
+        if mixed {
+            XCTAssertFalse(app.staticTexts["Activities"].exists, "no Activities header in the timeline")
+            XCTAssertFalse(app.staticTexts["Notes"].exists, "no Notes header in the timeline")
+            let header = app.staticTexts["Timeline"]
+            for _ in 0..<6 where !header.isHittable { app.collectionViews.firstMatch.swipeDown() }
+            XCTAssertTrue(header.isHittable, "Timeline header on screen")
+            attach("12c timeline")
+        }
+        backToList(app)
+        setTimeline(false, app)
+
         // #17 and #21: the Reminders tab lists every contact's reminders, an overdue one first and
         // marked in words, and a tap opens the contact page with its reminders.
         backToList(app)
@@ -391,11 +410,11 @@ final class LiveUITests: XCTestCase {
         return false
     }
 
-    /// Opens contacts down the list, by row label, until one builds the element somewhere on its
+    /// Opens contacts down the list, by row label, until one builds every element somewhere on its
     /// page. A List builds only the rows on screen, so each page is swiped through.
     @MainActor
     private func openContactByLabel(_ app: XCUIApplication, rows: XCUIElementQuery,
-                                    showing element: XCUIElement) -> Bool {
+                                    showing elements: XCUIElement...) -> Bool {
         var tried = Set<String>()
         // The search field and the tab bar float over rows; a tap there lands on them instead.
         let search = app.searchFields.firstMatch
@@ -412,8 +431,12 @@ final class LiveUITests: XCTestCase {
                 tried.insert(label)
                 row.tap()
                 _ = app.navigationBars.firstMatch.waitForExistence(timeout: 2)
-                for _ in 0..<5 where !element.exists { app.collectionViews.firstMatch.swipeUp() }
-                if element.exists { return true }
+                var seen = elements.map(\.exists)
+                for _ in 0..<5 where seen.contains(false) {
+                    app.collectionViews.firstMatch.swipeUp()
+                    seen = zip(seen, elements).map { $0 || $1.exists }
+                }
+                if !seen.contains(false) { return true }
                 backToList(app)
             }
             app.collectionViews.firstMatch.swipeUp()
@@ -448,6 +471,19 @@ final class LiveUITests: XCTestCase {
             app.collectionViews.firstMatch.swipeUp()
         }
         return false
+    }
+
+    @MainActor
+    private func setTimeline(_ on: Bool, _ app: XCUIApplication) {
+        app.buttons["settings-button"].tap()
+        let toggle = detail("timeline-toggle", app)
+        XCTAssertTrue(toggle.waitForExistence(timeout: 3), "Settings shows the Timeline toggle")
+        if (toggle.value as? String == "1") != on {
+            toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
+        }
+        XCTAssertEqual(toggle.value as? String, on ? "1" : "0", "Timeline toggle \(on ? "on" : "off")")
+        app.buttons["settings-done"].tap()
+        XCTAssertTrue(app.navigationBars["Contacts"].waitForExistence(timeout: 3), "Done closes Settings")
     }
 
     /// Scrolls the page down until the element is on screen, up to three swipes.
