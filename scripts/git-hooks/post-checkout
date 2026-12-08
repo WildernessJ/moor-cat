@@ -1,0 +1,15 @@
+#!/bin/sh
+# Links the gitignored doctrine file into a new worktree, so the CLAUDE.md import finds it.
+# `make hooks` turns this hook on. Git runs it in the new worktree's top folder.
+
+# A fresh checkout (git worktree add, git clone) has an all-zero previous HEAD.
+case "$1" in *[!0]*) exit 0 ;; esac
+
+link=docs/coding-workflow.md
+main=$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")
+
+# Only when the main checkout has the link and this checkout has nothing at that path.
+if [ -L "$main/$link" ] && [ ! -e "$link" ] && [ ! -L "$link" ]; then
+  ln -s "$(readlink "$main/$link")" "$link"
+fi
+exit 0

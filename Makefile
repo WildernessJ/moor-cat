@@ -3,10 +3,13 @@ PROJECT := MoorCat.xcodeproj
 SCHEME  := MoorCat
 SIM     ?= iPhone 17
 .DEFAULT_GOAL := help
-.PHONY: help build device testflight test-build test live-check live-check-build live-ui-test seed-dev
+.PHONY: help hooks build device testflight test-build test live-check live-check-build live-ui-test seed-dev
 
 help: ## List available targets
 	@grep -E '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*## "}{printf "  %-16s %s\n",$$1,$$2}'
+
+hooks: ## Turn on the repo's git hooks (once per clone)
+	git config core.hooksPath scripts/git-hooks
 
 build: ## Build for a generic iOS device, unsigned
 	xcodebuild -project $(PROJECT) -scheme $(SCHEME) -destination 'generic/platform=iOS' \
