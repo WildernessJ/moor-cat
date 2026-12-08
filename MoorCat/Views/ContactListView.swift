@@ -5,6 +5,7 @@ struct ContactListView: View {
     let server: ServerURL
     @State private var query = ""
     @State private var chosenCircle: String?
+    @State private var showsSettings = false
 
     var body: some View {
         let circles = model.directory.circles
@@ -38,17 +39,10 @@ struct ContactListView: View {
                 }
                 .accessibilityIdentifier("circle-filter")
             }
-            Menu {
-                Text(server.url.host() ?? server.url.absoluteString)
-                Button("Sign Out", systemImage: "rectangle.portrait.and.arrow.right", role: .destructive) {
-                    model.signOut()
-                }
-                .accessibilityIdentifier("sign-out-button")
-            } label: {
-                Label("Account", systemImage: "person.crop.circle")
-            }
-            .accessibilityIdentifier("account-menu")
+            Button("Settings", systemImage: "gearshape") { showsSettings = true }
+                .accessibilityIdentifier("settings-button")
         }
+        .sheet(isPresented: $showsSettings) { SettingsView(server: server) }
     }
 
     @ViewBuilder private func emptyState(noMatches: Bool, circle: String?) -> some View {

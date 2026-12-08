@@ -17,6 +17,7 @@ struct RootView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.scenePhase) private var scenePhase
     @SceneStorage("root-tab") private var tab = RootTab.contacts
+    @State private var installedMaps = InstalledMaps.appleOnly
 
     var body: some View {
         switch model.phase {
@@ -24,9 +25,14 @@ struct RootView: View {
             SignInView(prefill: server, notice: notice)
         case .signedIn(let server):
             signedIn(server: server)
+                .environment(\.installedMaps, installedMaps)
                 .task { await model.refresh() }
                 .onChange(of: scenePhase) { _, phase in
                     if phase == .active { Task { await model.refresh() } }
+                }
+                // Each return to the app, since a maps app may have been deleted or installed meanwhile.
+                .onChange(of: scenePhase, initial: true) { _, phase in
+                    if phase == .active { installedMaps = InstalledMaps(canOpen: UIApplication.shared.canOpenURL) }
                 }
         }
     }

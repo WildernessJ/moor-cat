@@ -24,7 +24,7 @@ struct MenuLink: Hashable, Sendable {
 enum DetailAction: Hashable, Sendable {
     case call(String)
     case mail(String)
-    case map(String)
+    case map(String, MapsApp)
     case open(String)
 
     /// Nil when the value can't make a safe link: a phone with no digits, a website that isn't
@@ -35,9 +35,8 @@ enum DetailAction: Hashable, Sendable {
             return Self.phoneURL("tel", number, keeping: "+*#")
         case .mail(let address):
             return Self.mailURL("mailto", address)
-        case .map(let oneLine):
-            guard let query = oneLine.addingPercentEncoding(withAllowedCharacters: Self.unreserved) else { return nil }
-            return URL(string: "https://maps.apple.com/?q=\(query)")
+        case .map(let oneLine, let app):
+            return app.url(for: oneLine)
         case .open(let website):
             return Self.webURL(website)
         }
@@ -74,9 +73,6 @@ enum DetailAction: Hashable, Sendable {
         return parts.url
     }
 
-    private static let unreserved = CharacterSet(charactersIn:
-        "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~")
-
     private static func webURL(_ text: String) -> URL? {
         // `mailto:x`, `javascript:x`: another scheme, not a bare host. `host:8080` is a bare host.
         let otherScheme = /^[A-Za-z][A-Za-z0-9+.\-]*:(?![0-9])/
@@ -100,7 +96,8 @@ enum DetailAction: Hashable, Sendable {
 
 /// What the contact page shows below its header, in order. The only place that decides which
 /// fields show: a field shows when the account enables it and it holds more than whitespace.
-func detailSections(for person: Person, settings: FieldSettings) -> [DetailSection] {
+/// `maps` has no default, so a caller can't ignore the chosen app by leaving it out.
+func detailSections(for person: Person, settings: FieldSettings, maps: MapsApp) -> [DetailSection] {
     let groups: [(DetailGroup, String)] = [
         (.communication, "Communication"), (.name, "Name"), (.work, "Work"),
         (.employment, "Employment History"), (.personal, "Personal"), (.about, "About"),
@@ -108,7 +105,7 @@ func detailSections(for person: Person, settings: FieldSettings) -> [DetailSecti
     var sections = groups.map { group, title in
         let fieldRows = ContactField.allCases
             .filter { $0.group == group && settings.enabled.contains($0) }
-            .flatMap { rows(for: $0, of: person) }
+            .flatMap { rows(for: $0, of: person, maps: maps) }
         let extra: [DetailRow] = switch group {
         case .name: fullNameRow(person, settings: settings)
         case .employment: person.details.employment.jobs.map(jobRow)
@@ -152,12 +149,12 @@ func reminderRows(for person: Person, today: CalendarDay) -> [ReminderRow] {
     person.details.reminders.reminders.map { ReminderRow($0, today: today) }
 }
 
-private func rows(for field: ContactField, of person: Person) -> [DetailRow] {
+private func rows(for field: ContactField, of person: Person, maps: MapsApp) -> [DetailRow] {
     let details = person.details
     switch field {
     case .emails: return details.emails.flatMap { typedRow($0, fallback: "Email", action: DetailAction.mail) }
     case .phones: return details.phones.flatMap { typedRow($0, fallback: "Phone", action: DetailAction.call) }
-    case .addresses: return details.addresses.flatMap(addressRow)
+    case .addresses: return details.addresses.flatMap { addressRow($0, maps: maps) }
     case .urls: return details.urls.flatMap { typedRow($0, fallback: "Website", action: DetailAction.open) }
     case .impps: return details.impps.flatMap { typedRow($0, fallback: "Messaging", action: nil) }
     case .prefix, .middleName, .suffix: return [] // Parts of the Full Name row.
@@ -210,14 +207,14 @@ private func typedRow(_ item: LabeledValue, fallback: String, action: ((String) 
     return textRow(typeLabel(item.label, fallback: fallback), value, action: action?(value))
 }
 
-private func addressRow(_ address: PostalAddress) -> [DetailRow] {
+private func addressRow(_ address: PostalAddress, maps: MapsApp) -> [DetailRow] {
     let cityLine = [address.city, address.region, address.postal].map(trimmed).filter { !$0.isEmpty }
     let lines = [trimmed(address.street), cityLine.joined(separator: " "), trimmed(address.country)]
         .filter { !$0.isEmpty }
     let oneLine = [address.street, address.city, address.region, address.postal, address.country]
         .map(trimmed).filter { !$0.isEmpty }.joined(separator: ", ")
     return textRow(typeLabel(address.label, fallback: "Address"), lines.joined(separator: "\n"),
-                   action: .map(oneLine))
+                   action: .map(oneLine, maps))
 }
 
 private func typeLabel(_ type: String, fallback: String) -> String {
