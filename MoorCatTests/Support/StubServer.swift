@@ -85,6 +85,8 @@ final class StubProtocol: URLProtocol, @unchecked Sendable {
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
     override func stopLoading() {}
 
+    /// The handler runs off URLSession's loading thread, so a handler that stalls one request
+    /// stalls no other. Replies go back on the thread that started loading, as URLProtocol requires.
     override func startLoading() {
         guard let url = request.url, let host = url.host(),
               let server = Self.servers.withLock({ $0[host] })
@@ -92,16 +94,36 @@ final class StubProtocol: URLProtocol, @unchecked Sendable {
             client?.urlProtocol(self, didFailWithError: URLError(.cannotFindHost))
             return
         }
-        do {
-            let reply = try server.respond(to: request)
-            let response = HTTPURLResponse(url: url, statusCode: reply.status, httpVersion: "HTTP/1.1",
+        let request = request
+        nonisolated(unsafe) let thread = Thread.current
+        let modes = [RunLoop.current.currentMode ?? .default].map(\.rawValue)
+        DispatchQueue.global().async {
+            let outcome = Outcome(url: url, result: Result { try server.respond(to: request) })
+            self.perform(#selector(self.deliver), on: thread, with: outcome, waitUntilDone: false, modes: modes)
+        }
+    }
+
+    @objc private func deliver(_ outcome: Outcome) {
+        switch outcome.result {
+        case .success(let reply):
+            let response = HTTPURLResponse(url: outcome.url, statusCode: reply.status, httpVersion: "HTTP/1.1",
                                            headerFields: reply.headers)!
             client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
             client?.urlProtocol(self, didLoad: reply.body)
             client?.urlProtocolDidFinishLoading(self)
-        } catch {
+        case .failure(let error):
             client?.urlProtocol(self, didFailWithError: error)
         }
+    }
+}
+
+private final class Outcome: NSObject, Sendable {
+    let url: URL
+    let result: Result<StubServer.Reply, any Error>
+
+    init(url: URL, result: Result<StubServer.Reply, any Error>) {
+        self.url = url
+        self.result = result
     }
 }
 

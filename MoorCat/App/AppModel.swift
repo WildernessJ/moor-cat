@@ -22,6 +22,7 @@ final class AppModel {
     private let stubProtocols: [AnyClass]
     private var account: Account?
     private var inFlight: Task<Void, Never>?
+    private(set) var revocation: Task<Void, Never>?
     private static let log = Logger(subsystem: "org.holdy.moorcat", category: "snapshot")
 
     /// Does no file I/O: the unit-test host builds one too.
@@ -39,6 +40,25 @@ final class AppModel {
         }
     }
 
+    /// Creates an API token from the password and keeps only that token.
+    func signIn(serverInput: String, identifier: String, password: String) async -> String? {
+        guard let server = ServerURL(userInput: serverInput) else {
+            return "Enter the server's https:// address."
+        }
+        guard let login = PasswordLogin(identifier: identifier, password: password) else {
+            return "Enter your username or email and your password."
+        }
+        let credentials: Credentials
+        do throws(SignInError) {
+            credentials = try await MeerkatClient.mintCredentials(
+                server: server, login: login, tokenName: MintedToken.name(signedInAt: .now),
+                stubProtocols: stubProtocols)
+        } catch {
+            return Self.message(for: error)
+        }
+        return await adopt(credentials, client: MeerkatClient(credentials: credentials, stubProtocols: stubProtocols))
+    }
+
     func signIn(serverInput: String, tokenInput: String) async -> String? {
         guard let server = ServerURL(userInput: serverInput) else {
             return "Enter the server's https:// address."
@@ -53,19 +73,38 @@ final class AppModel {
         } catch {
             return Self.message(for: error)
         }
+        return await adopt(credentials, client: candidate)
+    }
+
+    private func adopt(_ credentials: Credentials, client: MeerkatClient) async -> String? {
         do {
             try store.save(credentials)
         } catch {
+            // A token the app just made and can't keep would be left on the server.
+            try? await client.revokeOwnToken()
             return "Moor Cat couldn't save the token in the Keychain."
         }
         resetSession()
-        account = Account(credentials, client: candidate, snapshotFolder: file.folder)
-        phase = .signedIn(server: server)
+        account = Account(credentials, client: client, snapshotFolder: file.folder)
+        phase = .signedIn(server: credentials.server)
         return nil
     }
 
+    /// Signs out at once, then revokes a token the app made. Offline, the token stays on the
+    /// server and the sign-in screen names it.
     func signOut() {
+        let client = account?.client
         forgetCredentials(notice: nil)
+        guard let client, case .minted(let minted) = client.credentials.origin else { return }
+        revocation = Task {
+            do throws(MeerkatError) {
+                try await client.revokeOwnToken()
+            } catch {
+                // Only the sign-in screen this sign-out made: a later sign-in owns the screen.
+                guard case .signedOut(let server, .none) = phase else { return }
+                phase = .signedOut(server: server, notice: Self.unrevokedNotice(minted))
+            }
+        }
     }
 
     func refresh() async {
@@ -141,7 +180,7 @@ final class AppModel {
     static func message(for error: MeerkatError) -> String {
         switch error {
         case .tokenRejected:
-            "The server rejected the API token. Paste a new one."
+            "The server rejected the API token. Sign in again."
         case .notFound:
             "The server couldn't find that."
         case .rateLimited:
@@ -153,12 +192,31 @@ final class AppModel {
         case .unreachable(.serverCertificateUntrusted), .unreachable(.serverCertificateHasBadDate),
              .unreachable(.serverCertificateHasUnknownRoot), .unreachable(.serverCertificateNotYetValid),
              .unreachable(.secureConnectionFailed):
-            "The server's certificate isn't trusted, so Moor Cat won't send it your token."
+            "The server's certificate isn't trusted, so Moor Cat won't send it your sign-in."
         case .unreachable:
             "Can't reach the server. Check the address and your connection."
         case .unexpectedResponse(let context):
             "The server's reply couldn't be read (\(context)). Moor Cat supports Meerkat 1.8."
         }
+    }
+
+    static func message(for error: SignInError) -> String {
+        switch error {
+        case .wrongPassword:
+            "The username or password is wrong."
+        case .lockedOut(let until):
+            "Too many failed sign-ins. Try again at \(until.formatted(date: .omitted, time: .shortened))."
+        case .noSessionCookie:
+            "The server accepted the password but sent no session. Paste an API token instead."
+        case .mintFailed(let error):
+            "Signed in, but Moor Cat couldn't create an API token. \(message(for: error))"
+        case .meerkat(let error):
+            message(for: error)
+        }
+    }
+
+    static func unrevokedNotice(_ token: MintedToken) -> String {
+        "Signed out, but Moor Cat couldn't delete its API token “\(token.name)” on the server. Delete it in Meerkat's settings."
     }
 }
 
