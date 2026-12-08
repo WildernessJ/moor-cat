@@ -252,6 +252,13 @@ final class LiveUITests: XCTestCase {
                           "the title names the chosen circle")
             XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 3), "the circle has members")
             attach("17 one circle")
+            // #66: a member's contact page names the circle in its header.
+            rows.firstMatch.tap()
+            let circles = detail("contact-circles", app)
+            XCTAssertTrue(circles.waitForExistence(timeout: 3), "the contact page shows circles")
+            XCTAssertTrue(circles.label.contains(circle), "the header names \(circle): \(circles.label)")
+            attach("17b contact circles")
+            backToList(app)
             filter.tap()
             if all.waitForExistence(timeout: 3) { all.tap() }
             XCTAssertFalse(app.navigationBars.staticTexts[circle].waitForExistence(timeout: 2),

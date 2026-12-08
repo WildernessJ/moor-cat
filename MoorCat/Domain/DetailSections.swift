@@ -122,6 +122,14 @@ func detailSections(for person: Person, settings: FieldSettings, maps: MapsApp) 
     return sections.filter { !$0.rows.isEmpty }
 }
 
+/// The contact's circles as one line for the page header, in Meerkat's order; nil when there are
+/// none. Meerkat's web UI shows circles in the header whatever the field settings, and no field
+/// setting names them.
+func headerCircles(for person: Person) -> String? {
+    let names = person.circles.map(trimmed).filter { !$0.isEmpty }
+    return names.isEmpty ? nil : names.joined(separator: ", ")
+}
+
 /// A reminder as the contact page and the reminders list show it.
 struct ReminderRow: Identifiable, Hashable, Sendable {
     let id: UInt
