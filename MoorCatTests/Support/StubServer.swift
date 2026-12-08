@@ -49,11 +49,28 @@ final class StubServer: Sendable {
     static let token = "meerkat_STUBSECRET0123456789abcdef"
 
     fileprivate func respond(to request: URLRequest) throws -> Reply {
+        var request = request
+        // URLSession hands a protocol the body as a stream; read it once so tests can see it.
+        if request.httpBody == nil, let stream = request.httpBodyStream {
+            request.httpBody = Self.read(stream)
+        }
         let handler = state.withLock { state in
             state.requests.append(request)
             return state.handler
         }
         return try handler(request)
+    }
+
+    private static func read(_ stream: InputStream) -> Data {
+        stream.open()
+        defer { stream.close() }
+        var data = Data()
+        var buffer = [UInt8](repeating: 0, count: 4096)
+        while true {
+            let count = stream.read(&buffer, maxLength: buffer.count)
+            guard count > 0 else { return data }
+            data.append(buffer, count: count)
+        }
     }
 }
 
@@ -85,5 +102,33 @@ final class StubProtocol: URLProtocol, @unchecked Sendable {
         } catch {
             client?.urlProtocol(self, didFailWithError: error)
         }
+    }
+}
+
+/// Meerkat's replies for a password sign-in: the session JWT comes only as a cookie.
+extension StubServer {
+    static let jwt = "eyJhbGciOiJIUzI1NiJ9.STUBJWT.c2lnbmF0dXJl"
+    static let mintedToken = "meerkat_MINTEDSECRET0123456789abcdef"
+    static let mintedID: UInt = 42
+
+    static func path(_ request: URLRequest) -> String { request.url?.path() ?? "" }
+
+    static func json(_ request: URLRequest) -> [String: Any] {
+        request.httpBody.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] } ?? [:]
+    }
+}
+
+extension StubServer.Reply {
+    static let loggedIn = Self(
+        status: 200, body: Fixture.json(["language": "en", "date_format": "iso"]),
+        headers: ["Content-Type": "application/json",
+                  "Set-Cookie": "auth_token=\(StubServer.jwt); Path=/; Max-Age=345600; HttpOnly; SameSite=Lax"])
+
+    /// `POST /api-tokens`: token 42, named as the request asked.
+    static func minted(for request: URLRequest) -> Self {
+        Self(status: 201, body: Fixture.json([
+            "id": StubServer.mintedID, "name": StubServer.json(request)["name"] ?? "", "token": StubServer.mintedToken,
+            "created_at": "2026-12-08T14:05:00Z", "last_used_at": NSNull(), "revoked_at": NSNull(),
+        ]))
     }
 }
