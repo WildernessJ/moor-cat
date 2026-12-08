@@ -557,6 +557,28 @@ import Testing
         let stored = Fixture.json(["server": "http://insecure.example.org", "token": "meerkat_abc"])
         #expect(throws: DecodingError.self) { try JSONDecoder().decode(Credentials.self, from: stored) }
     }
+
+    @Test func credentialsSavedBeforePasswordSignInLoadAsPasted() throws {
+        let stored = Fixture.json(["server": "https://meerkat.example.org", "token": "meerkat_abc"])
+        let credentials = try JSONDecoder().decode(Credentials.self, from: stored)
+        #expect(credentials.origin == .pasted)
+        #expect(credentials.token == APIToken(userInput: "meerkat_abc"))
+    }
+
+    @Test func mintedCredentialsRoundTripWithTheirTokenId() throws {
+        let pasted = StubServer { _ in .init(status: 200, body: Data()) }.credentials
+        let minted = Credentials(server: pasted.server, token: pasted.token,
+                                 origin: .minted(MintedToken(id: 42, name: "Moor Cat 2026-12-08 14:05")))
+        let decoded = try JSONDecoder().decode(Credentials.self, from: JSONEncoder().encode(minted))
+        #expect(decoded.origin == .minted(MintedToken(id: 42, name: "Moor Cat 2026-12-08 14:05")))
+        #expect(decoded == minted)
+    }
+
+    @Test func storedMintedTokenWithoutAnIdIsRejected() {
+        let stored = Fixture.json(["server": "https://meerkat.example.org", "token": "meerkat_abc",
+                                   "minted": ["name": "Moor Cat"]])
+        #expect(throws: DecodingError.self) { try JSONDecoder().decode(Credentials.self, from: stored) }
+    }
 }
 
 private func query(_ request: URLRequest) -> [String: String] {

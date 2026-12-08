@@ -41,17 +41,32 @@ struct APIToken: Hashable, Sendable, CustomStringConvertible, CustomDebugStringC
     var customMirror: Mirror { Mirror(self, children: []) }
 }
 
+/// Meerkat's `api_tokens` row for a token Moor Cat created. Only such a token has an id in the app.
+struct MintedToken: Hashable, Sendable, Codable {
+    let id: UInt
+    let name: String
+}
+
+/// Only `.minted` carries a server id, so the app can revoke only a token it made.
+enum TokenOrigin: Hashable, Sendable {
+    case pasted
+    case minted(MintedToken)
+}
+
 struct Credentials: Hashable, Sendable, Codable {
     let server: ServerURL
     let token: APIToken
+    let origin: TokenOrigin
 
-    private enum CodingKeys: String, CodingKey { case server, token }
+    private enum CodingKeys: String, CodingKey { case server, token, minted }
 
-    init(server: ServerURL, token: APIToken) {
+    init(server: ServerURL, token: APIToken, origin: TokenOrigin = .pasted) {
         self.server = server
         self.token = token
+        self.origin = origin
     }
 
+    /// Items saved before password sign-in have no `minted` key and load as pasted.
     init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         guard let server = ServerURL(userInput: try c.decode(String.self, forKey: .server)),
@@ -60,13 +75,15 @@ struct Credentials: Hashable, Sendable, Codable {
             throw DecodingError.dataCorrupted(.init(codingPath: c.codingPath,
                                                     debugDescription: "invalid stored credentials"))
         }
-        self.init(server: server, token: token)
+        let minted = try c.decodeIfPresent(MintedToken.self, forKey: .minted)
+        self.init(server: server, token: token, origin: minted.map(TokenOrigin.minted) ?? .pasted)
     }
 
     func encode(to encoder: any Encoder) throws {
         var c = encoder.container(keyedBy: CodingKeys.self)
         try c.encode(server.url.absoluteString, forKey: .server)
         try c.encode(token.secret, forKey: .token)
+        if case .minted(let minted) = origin { try c.encode(minted, forKey: .minted) }
     }
 
     /// A key only these credentials give: the token is the secret and the server URL the salt,
@@ -91,7 +108,7 @@ enum MeerkatError: Error, Equatable, Sendable {
 }
 
 struct MeerkatClient: Sendable {
-    private let credentials: Credentials
+    let credentials: Credentials
     private let session: URLSession
 
     /// Meerkat's AuthMiddleware prefers an `auth_token` cookie over the Bearer header, so a
@@ -107,10 +124,14 @@ struct MeerkatClient: Sendable {
     }
 
     init(credentials: Credentials, stubProtocols: [AnyClass] = []) {
-        let configuration = Self.sessionConfiguration()
-        configuration.protocolClasses = stubProtocols + (configuration.protocolClasses ?? [])
         self.credentials = credentials
-        session = URLSession(configuration: configuration)
+        session = Self.session(stubProtocols: stubProtocols)
+    }
+
+    private static func session(stubProtocols: [AnyClass]) -> URLSession {
+        let configuration = sessionConfiguration()
+        configuration.protocolClasses = stubProtocols + (configuration.protocolClasses ?? [])
+        return URLSession(configuration: configuration)
     }
 
     var sessionConfiguration: URLSessionConfiguration { session.configuration }
@@ -226,30 +247,53 @@ struct MeerkatClient: Sendable {
         var request = URLRequest(url: url)
         request.setValue("Bearer \(credentials.token.secret)", forHTTPHeaderField: "Authorization")
         request.setValue(accept, forHTTPHeaderField: "Accept")
+        do throws(Failure) {
+            let (data, response) = try await Self.exchange(request, on: session)
+            return (data, response.statusCode)
+        } catch {
+            throw Self.meerkatError(error)
+        }
+    }
 
+    private enum Failure: Error {
+        case transport(URLError.Code)
+        case http(status: Int, envelope: WireErrorEnvelope?)
+    }
+
+    /// The one place a request goes out, so every request uses a cookie-refusing session.
+    private static func exchange(_ request: URLRequest, on session: URLSession)
+        async throws(Failure) -> (Data, HTTPURLResponse) {
         let data: Data
         let response: URLResponse
         do {
             (data, response) = try await session.data(for: request)
         } catch let error as URLError {
-            throw .unreachable(error.code)
+            throw .transport(error.code)
         } catch {
-            throw .unreachable(.unknown)
+            throw .transport(.unknown)
         }
-        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        let http = response as? HTTPURLResponse
+        guard let http, (200..<300).contains(http.statusCode) else {
+            throw .http(status: http?.statusCode ?? 0,
+                        envelope: try? JSONDecoder().decode(WireErrorEnvelope.self, from: data))
+        }
+        return (data, http)
+    }
 
-        guard (200..<300).contains(status) else {
-            guard let envelope = try? JSONDecoder().decode(WireErrorEnvelope.self, from: data) else {
-                throw .notMeerkat(httpStatus: status)
-            }
+    private static func meerkatError(_ failure: Failure) -> MeerkatError {
+        switch failure {
+        case .transport(let code):
+            return .unreachable(code)
+        case .http(let status, nil):
+            return .notMeerkat(httpStatus: status)
+        case .http(_, let envelope?):
             switch envelope.error.code {
-            case "UNAUTHORIZED", "TOKEN_INVALID", "TOKEN_EXPIRED": throw .tokenRejected
-            case "NOT_FOUND": throw .notFound
-            case "RATE_LIMIT_EXCEEDED": throw .rateLimited
-            default: throw .server(code: envelope.error.code, message: envelope.error.message)
+            case "UNAUTHORIZED", "TOKEN_INVALID", "TOKEN_EXPIRED": return .tokenRejected
+            case "NOT_FOUND": return .notFound
+            case "RATE_LIMIT_EXCEEDED": return .rateLimited
+            default: return .server(code: envelope.error.code, message: envelope.error.message)
             }
         }
-        return (data, status)
     }
 
     private static func codingPath(of error: DecodingError) -> String {
