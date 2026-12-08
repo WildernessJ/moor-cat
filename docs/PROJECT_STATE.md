@@ -1,6 +1,6 @@
 # Project State — Moor Cat
 
-_Last updated: 2026-12-07_
+_Last updated: 2026-12-08_
 
 ## Live now
 - Nothing is released; the GitHub repo is still private. Goals: `docs/GOALS.md` (public,
@@ -20,6 +20,11 @@ _Last updated: 2026-12-07_
   hidden with the gender field off. The snapshot keeps circles and relationship gender.
   Jason checked the filter, the gender on rows, and the gender field off on his phone
   (2026-12-07, `make device` build).
+- The contact page header shows the contact's circles on one line, in Meerkat's order; no line
+  when there are none (#66, PR #70). Meerkat's web UI shows them in the header whatever the
+  field settings. The live UI test checks the line on the dev server. Jason checked a contact
+  with circles, one without, and the largest text size on his phone (2026-12-08, `make device`
+  build).
 - Birthdays tab (#20, PR #59, ADR-0007): every birthday once over the coming year, worked out
   from the snapshot, with unlinked relatives ("Child of …") and Feb 29 on Mar 1 in common years.
   With the birthday field off in Meerkat there is no Birthdays tab. Jason checked both on his
@@ -60,7 +65,6 @@ _Last updated: 2026-12-07_
 ## Next up
 Plan to 1.0, approved by Jason 2026-12-04: the snapshot holds contact details (ADR-0004),
 TestFlight starts after group 3, and password sign-in is in 1.0.
-6. Screens: `[session]` #66 a contact's circles on the contact page.
 7. Sign-in and errors: **Decide first** `[pstack]` #24 password sign-in, `[session]` #25 feature
    detection, `[session]` #26 rate limit and unreachable messages.
 8. Timeline and badge: `[pstack]` #47 setting to merge notes and activities into one timeline

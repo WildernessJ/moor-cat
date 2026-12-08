@@ -77,7 +77,9 @@ WildernessJ/moor-cat (private until release); MIT license (ADR-0001). Meant for 
   `AnyLayout`, not `ViewThatFits`. Text that can wrap always "fits", so `ViewThatFits` picks the
   first choice and breaks words; `fixedSize` on that choice hid the text on the phone (PR #55).
   To check a layout before it goes to the phone, render the view with `ImageRenderer` in a
-  scratch unit test at both sizes. Convention, not enforced.
+  scratch unit test at both sizes. `ImageRenderer` cannot draw a `Form` or `List`: it draws a
+  yellow "unsupported view" placeholder. For those, host the view in a `UIWindow` with
+  `UIHostingController` and use `drawHierarchy` (#42). Convention, not enforced.
 - UI tests: on the Journal tab, `app.searchFields` is empty until `swipeDown()` on the list opens
   the iOS search drawer. The Contacts tab shows its search field at launch.
 - Don't call the app "official", and don't use the Meerkat name or logo as its branding
