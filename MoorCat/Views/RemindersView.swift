@@ -30,7 +30,7 @@ struct RemindersView: View {
             }
             .refreshable { await model.refresh() }
         } else {
-            ProgressView("Loading contacts…")
+            FirstLoadView()
         }
     }
 }
