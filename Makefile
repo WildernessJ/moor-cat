@@ -37,16 +37,17 @@ test: ## Run the tests on a simulator (needs an iOS Simulator runtime)
 live-check-build: ## Compile live-check only (no credentials, no network)
 	scripts/live-check-build.sh
 
-live-check: ## Compare derived relationships, job order, notes, activities and reminders with a real server (MEERKAT_URL, MEERKAT_TOKEN)
+live-check: ## Compare derived relationships, job order, notes, activities and reminders with a real server (MEERKAT_URL, MEERKAT_TOKEN; MEERKAT_USERNAME and MEERKAT_PASSWORD add a password sign-in check)
 	scripts/live-check.sh
 
 seed-dev: ## Fill an empty account with made-up test data (MEERKAT_URL, MEERKAT_TOKEN, SEED_CONTACTS)
 	scripts/seed-dev.sh
 
-live-ui-test: ## Drive the app against a real server (MEERKAT_URL, MEERKAT_TOKEN)
+live-ui-test: ## Drive the app against a real server (MEERKAT_URL, MEERKAT_TOKEN; MEERKAT_USERNAME and MEERKAT_PASSWORD add a password sign-in)
 	@test -n "$$MEERKAT_URL" && test -n "$$MEERKAT_TOKEN" || \
 	  { echo "live-ui-test: set MEERKAT_URL and MEERKAT_TOKEN in the environment" >&2; exit 2; }
 	scripts/check-typetext.sh
 	TEST_RUNNER_MEERKAT_URL="$$MEERKAT_URL" TEST_RUNNER_MEERKAT_TOKEN="$$MEERKAT_TOKEN" \
+	  TEST_RUNNER_MEERKAT_USERNAME="$$MEERKAT_USERNAME" TEST_RUNNER_MEERKAT_PASSWORD="$$MEERKAT_PASSWORD" \
 	  xcodebuild -project $(PROJECT) -scheme MoorCatLiveUI -destination 'platform=iOS Simulator,name=$(SIM)' \
 	  -resultBundlePath build/LiveUI-$$(date +%Y%m%d-%H%M%S).xcresult test CODE_SIGN_IDENTITY=-

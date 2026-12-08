@@ -16,6 +16,10 @@ struct LiveCheck {
         guard let server = ServerURL(userInput: rawURL) else { exit("MEERKAT_URL must be an https:// address.", 2) }
         guard let token = APIToken(userInput: rawToken) else { exit("MEERKAT_TOKEN must start with meerkat_.", 2) }
         let secret = rawToken.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let username = env["MEERKAT_USERNAME"], let password = env["MEERKAT_PASSWORD"],
+           !username.isEmpty, !password.isEmpty {
+            await checkPasswordSignIn(server: server, username: username, password: password)
+        }
 
         let snapshot: Snapshot
         do {
@@ -316,6 +320,41 @@ struct LiveCheck {
             print("A contact edited during the check can mismatch; rerun before trusting a single one.")
         }
         Foundation.exit(clean ? 0 : 1)
+    }
+
+    /// #24: create a token from the password, use it, revoke it, and see it refused. One sign-in
+    /// attempt only: Meerkat locks the account from the 5th failure, so never probe a wrong password.
+    static func checkPasswordSignIn(server: ServerURL, username: String, password: String) async {
+        guard let login = PasswordLogin(identifier: username, password: password) else {
+            exit("MEERKAT_USERNAME and MEERKAT_PASSWORD must not be blank.", 2)
+        }
+        let credentials: Credentials
+        do throws(SignInError) {
+            credentials = try await MeerkatClient.mintCredentials(server: server, login: login,
+                                                                  tokenName: MintedToken.name(signedInAt: .now))
+        } catch {
+            exit("Password sign-in failed: \(error)", 2)
+        }
+        guard case .minted(let minted) = credentials.origin else { exit("Password sign-in made no token.", 2) }
+        let leftover = "Delete the token \"\(minted.name)\" in Meerkat's settings."
+        let client = MeerkatClient(credentials: credentials)
+        do throws(MeerkatError) {
+            try? await Task.sleep(for: pause)
+            try await client.verify()
+            try? await Task.sleep(for: pause)
+            try await client.revokeOwnToken()
+        } catch {
+            exit("The new token failed: \(error). \(leftover)", 1)
+        }
+        try? await Task.sleep(for: pause)
+        do throws(MeerkatError) {
+            try await client.verify()
+            exit("The token still works after it was revoked. \(leftover)", 1)
+        } catch .tokenRejected {
+            print("password sign-in: created \"\(minted.name)\", used it, revoked it, refused after: ok")
+        } catch {
+            exit("Checking the revoked token failed: \(error). \(leftover)", 1)
+        }
     }
 
     static func exit(_ message: String, _ code: Int32) -> Never {
