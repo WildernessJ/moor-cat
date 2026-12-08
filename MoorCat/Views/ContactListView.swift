@@ -47,17 +47,7 @@ struct ContactListView: View {
 
     @ViewBuilder private func emptyState(noMatches: Bool, circle: String?) -> some View {
         if model.snapshot == nil {
-            if let error = model.refreshError, !model.isRefreshing {
-                ContentUnavailableView {
-                    Label("Couldn't Load Contacts", systemImage: "exclamationmark.icloud")
-                } description: {
-                    Text(AppModel.message(for: error))
-                } actions: {
-                    Button("Try Again") { Task { await model.refresh() } }
-                }
-            } else {
-                ProgressView("Loading contacts…")
-            }
+            FirstLoadView()
         } else if noMatches {
             if query.isEmpty, let circle {
                 ContentUnavailableView("No Contacts in \(circle)", systemImage: "person.2")
@@ -66,6 +56,25 @@ struct ContactListView: View {
             } else {
                 ContentUnavailableView.search(text: query)
             }
+        }
+    }
+}
+
+/// What every tab shows before the first snapshot: the spinner, or the error and Try Again (#26).
+struct FirstLoadView: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        if let error = model.refreshError, !model.isRefreshing {
+            ContentUnavailableView {
+                Label("Couldn't Load Contacts", systemImage: "exclamationmark.icloud")
+            } description: {
+                Text(AppModel.message(for: error))
+            } actions: {
+                Button("Try Again") { Task { await model.refresh() } }
+            }
+        } else {
+            ProgressView("Loading contacts…")
         }
     }
 }

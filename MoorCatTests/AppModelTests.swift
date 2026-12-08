@@ -132,6 +132,99 @@ import Testing
         #expect(model.directory.search("").isEmpty)
     }
 
+    /// #26: Meerkat sends no Retry-After, so the app waits a minute before it starts a refresh
+    /// by itself; a pull or Try Again still goes out.
+    @Test func automaticRefreshWaitsAMinuteAfterA429() async {
+        let calls = Counter()
+        let server = StubServer(contacts: { _ in
+            calls.next() == 1
+                ? .init(status: 429, body: Fixture.error("RATE_LIMIT_EXCEEDED"))
+                : .init(status: 200, body: Fixture.page([], total: 0))
+        })
+        let model = makeModel(InMemoryCredentialStore(server.credentials))
+
+        await model.refreshIfDue()
+        #expect(model.refreshError == .rateLimited)
+        let afterLimit = server.requests.count
+
+        await model.refreshIfDue(now: .now.addingTimeInterval(30))
+        #expect(server.requests.count == afterLimit, "no request within the minute")
+        #expect(model.refreshError == .rateLimited)
+
+        await model.refreshIfDue(now: .now.addingTimeInterval(AppModel.rateLimitPause + 1))
+        #expect(model.refreshError == nil)
+        #expect(model.snapshot != nil)
+    }
+
+    @Test func pullToRefreshIgnoresTheRateLimitPause() async {
+        let calls = Counter()
+        let server = StubServer(contacts: { _ in
+            calls.next() == 1
+                ? .init(status: 429, body: Fixture.error("RATE_LIMIT_EXCEEDED"))
+                : .init(status: 200, body: Fixture.page([], total: 0))
+        })
+        let model = makeModel(InMemoryCredentialStore(server.credentials))
+
+        await model.refreshIfDue()
+        await model.refresh()
+
+        #expect(model.refreshError == nil)
+        #expect(model.snapshot != nil)
+    }
+
+    @Test func otherFailuresDontPauseAutomaticRefresh() async {
+        let calls = Counter()
+        let server = StubServer(contacts: { _ in
+            calls.next() == 1
+                ? .init(status: 500, body: Fixture.error("INTERNAL_ERROR", "boom"))
+                : .init(status: 200, body: Fixture.page([], total: 0))
+        })
+        let model = makeModel(InMemoryCredentialStore(server.credentials))
+
+        await model.refreshIfDue()
+        await model.refreshIfDue()
+
+        #expect(model.refreshError == nil)
+    }
+
+    @Test func unreachableServerKeepsTheSavedContactsAndNamesTheLikelyCause() async {
+        let calls = Counter()
+        let body = Fixture.page([Fixture.contact(1, "Alice")], total: 1)
+        let server = StubServer { request in
+            guard calls.next() <= 3 else { throw URLError(.timedOut) }
+            let path = StubServer.path(request)
+            if path.hasSuffix("/users/me") { return .init(status: 200, body: Fixture.me) }
+            if path.hasSuffix("/notes") { return .init(status: 200, body: Fixture.journal([])) }
+            return .init(status: 200, body: body)
+        }
+        let model = makeModel(InMemoryCredentialStore(server.credentials))
+
+        await model.refresh()
+        await model.refresh()
+
+        #expect(model.directory.search("").map(\.firstName) == ["Alice"])
+        #expect(model.refreshError == .unreachable(.timedOut))
+        #expect(AppModel.message(for: .unreachable(.timedOut)).contains("VPN"))
+    }
+
+    @Test func unreachableMessagesNameTheLikelyCause() {
+        let offline = "This iPhone is offline."
+        for code: URLError.Code in [.notConnectedToInternet, .dataNotAllowed, .internationalRoamingOff] {
+            #expect(AppModel.message(for: .unreachable(code)) == offline)
+        }
+        for code: URLError.Code in [.cannotFindHost, .dnsLookupFailed] {
+            #expect(AppModel.message(for: .unreachable(code)).hasPrefix("Can't find the server."))
+            #expect(AppModel.message(for: .unreachable(code)).contains("VPN"))
+        }
+        for code: URLError.Code in [.timedOut, .cannotConnectToHost] {
+            #expect(AppModel.message(for: .unreachable(code)).hasPrefix("The server didn't answer."))
+            #expect(AppModel.message(for: .unreachable(code)).contains("VPN"))
+        }
+        #expect(AppModel.message(for: .unreachable(.unknown))
+            == "Can't reach the server. Check the address and your connection.")
+        #expect(AppModel.message(for: .rateLimited).contains("Wait a minute"))
+    }
+
     @Test func concurrentRefreshesShareOneRequestSet() async {
         let body = Fixture.page([Fixture.contact(1, "Alice")], total: 1)
         let server = StubServer(contacts: { _ in
