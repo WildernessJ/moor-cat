@@ -60,6 +60,16 @@ import Testing
         #expect(restored.directory.page(for: ada.id)?.person.details == Sample.fullDetails)
     }
 
+    @Test func roundTripKeepsWhatTheServerLacks() throws {
+        let key = SnapshotKey(Sample.credentials)
+        let snapshot = Snapshot(directory: Sample.family, journal: .empty, fieldSettings: .default,
+                                missingFeatures: [.employmentHistory, .deceased], fetchedAt: .now)
+
+        let restored = try SnapshotFile.open(try SnapshotFile.seal(snapshot, key: key), key: key)
+
+        #expect(restored.missingFeatures == [.employmentHistory, .deceased])
+    }
+
     @Test func roundTripKeepsTheJournal() throws {
         let journal = Journal([
             Note(id: 70, date: Date(timeIntervalSince1970: 1_796_157_657.746), content: "Walked to the moor.\n\nRain."),
