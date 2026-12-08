@@ -48,6 +48,9 @@ WildernessJ/moor-cat (private until release); MIT license (ADR-0001). Meant for 
   contacts take about an hour; while it runs, other requests to that server get 429. To reseed,
   recreate the account or the server's database.
 - **Worktrees:** `git worktree add .worktrees/<slug> -b feat/<slug>` (or `fix/`).
+  Run `make hooks` once per clone. Its `post-checkout` hook links `docs/coding-workflow.md`
+  (gitignored) into each new worktree, so a session there gets the coding workflow. Convention,
+  not enforced: a clone without `make hooks`, or `git worktree add --no-checkout`, gets no link.
 - **Merge:** run `gh pr merge` as its own command. The repo allows `Bash(gh pr merge:*)`, but a
   command that adds other steps (`--delete-branch`, `git worktree remove`, `git pull`) goes to the
   auto-mode classifier, which can refuse it. Clean up in separate commands after the merge.
@@ -75,6 +78,8 @@ WildernessJ/moor-cat (private until release); MIT license (ADR-0001). Meant for 
   first choice and breaks words; `fixedSize` on that choice hid the text on the phone (PR #55).
   To check a layout before it goes to the phone, render the view with `ImageRenderer` in a
   scratch unit test at both sizes. Convention, not enforced.
+- UI tests: on the Journal tab, `app.searchFields` is empty until `swipeDown()` on the list opens
+  the iOS search drawer. The Contacts tab shows its search field at launch.
 - Don't call the app "official", and don't use the Meerkat name or logo as its branding
   (meerkat-crm#107: allowed only for open-source clients).
 
