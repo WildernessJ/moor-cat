@@ -54,6 +54,13 @@ struct ContactView: View {
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                 }
+                if let circles = headerCircles(for: person) {
+                    Label(circles, systemImage: "circle.grid.2x2")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .accessibilityLabel("Circles: \(circles)")
+                        .accessibilityIdentifier("contact-circles")
+                }
                 if person.isArchived {
                     Text("Archived")
                         .font(.caption)
