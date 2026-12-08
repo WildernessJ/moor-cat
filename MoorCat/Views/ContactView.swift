@@ -2,12 +2,15 @@ import SwiftUI
 
 struct ContactView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.installedMaps) private var installedMaps
+    @AppStorage() private var mapsChoice: MapsApp
     let id: ContactID
 
     var body: some View {
         if let page = model.directory.page(for: id) {
             let settings = model.snapshot?.fieldSettings ?? .default
-            let sections = detailSections(for: page.person, settings: settings)
+            let sections = detailSections(for: page.person, settings: settings,
+                                          maps: installedMaps.effective(mapsChoice))
             List {
                 Section {
                     header(page.person, birthday: settings.shownBirthday(page.person.birthday))
