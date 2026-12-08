@@ -55,7 +55,16 @@ final class AppModel {
         } catch {
             return Self.message(for: error)
         }
-        return await adopt(credentials, client: MeerkatClient(credentials: credentials, stubProtocols: stubProtocols))
+        let client = MeerkatClient(credentials: credentials, stubProtocols: stubProtocols)
+        // Meerkat 1.2.0 to 1.4.x can make a token but are too old for the app: delete it again.
+        // Any other failure here is left to the first refresh, as before.
+        do throws(MeerkatError) {
+            try await client.verify()
+        } catch .serverTooOld {
+            try? await client.revokeOwnToken()
+            return Self.message(for: .serverTooOld)
+        } catch {}
+        return await adopt(credentials, client: client)
     }
 
     func signIn(serverInput: String, tokenInput: String) async -> String? {
@@ -191,7 +200,9 @@ final class AppModel {
         case .unreachable:
             "Can't reach the server. Check the address and your connection."
         case .unexpectedResponse(let context):
-            "The server's reply couldn't be read (\(context)). Moor Cat supports Meerkat 1.8."
+            "The server's reply couldn't be read (\(context)). Moor Cat supports Meerkat 1.5.0 to 1.8.0."
+        case .serverTooOld:
+            "Moor Cat needs Meerkat 1.5.0 or later. This server is older."
         }
     }
 

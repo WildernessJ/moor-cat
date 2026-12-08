@@ -447,6 +447,36 @@ import Testing
         #expect(store.stored == nil)
     }
 
+    @Test func passwordSignInToAServerBefore15DeletesTheTokenItMade() async {
+        let server = StubServer { request in
+            let path = StubServer.path(request)
+            if path.hasSuffix("/login") { return .loggedIn }
+            if request.httpMethod == "POST" && path.hasSuffix("/api-tokens") { return .minted(for: request) }
+            if request.httpMethod == "DELETE" { return .init(status: 200, body: Fixture.json(["message": "revoked"])) }
+            return .init(status: 200, body: Fixture.meBefore15)
+        }
+        let store = InMemoryCredentialStore()
+        let model = makeModel(store)
+
+        let message = await model.signIn(serverInput: server.host, identifier: "jason", password: "secret")
+
+        #expect(message == AppModel.message(for: .serverTooOld))
+        #expect(model.phase == .signedOut(server: nil, notice: nil))
+        #expect(store.stored == nil)
+        #expect(deletes(server) == ["/api/v1/api-tokens/\(StubServer.mintedID)"])
+    }
+
+    @Test func pastedTokenOnAServerBefore15StoresNothing() async {
+        let server = StubServer { _ in .init(status: 200, body: Fixture.meBefore15) }
+        let store = InMemoryCredentialStore()
+        let model = makeModel(store)
+
+        let message = await model.signIn(serverInput: server.host, tokenInput: StubServer.token)
+
+        #expect(message == AppModel.message(for: .serverTooOld))
+        #expect(store.stored == nil)
+    }
+
     @Test func emptyPasswordSendsNoRequest() async {
         let server = meerkat()
         let model = makeModel(InMemoryCredentialStore())
