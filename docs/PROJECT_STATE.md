@@ -47,7 +47,10 @@ _Last updated: 2026-12-08_
   "Moor Cat <date> <time>"; only that token is kept, and Sign Out revokes it (the app's first
   writes to Meerkat). Pasting a token stays, for OIDC accounts; a pasted token is never revoked.
   Live-checked on the dev server with the test user `moorcat-signin` (its password is in
-  `CLAUDE.local.md`'s secret): live-check and both live UI tests passed (2026-12-08).
+  `CLAUDE.local.md`'s secret): live-check and both live UI tests passed (2026-12-08). Jason
+  checked it on his phone against his real server: a pasted token kept after Sign Out, password
+  sign-in, Save Password, the new token in Meerkat's settings, and that token revoked on Sign Out
+  (2026-12-08, `make device` build).
 - Settings (#42, PR #69): a gear on Contacts opens a sheet with the server, last update, Sign Out,
   the maps app for addresses (installed apps only, Apple Maps when the chosen one is gone) and
   About. It replaces the account menu. The choice is a device preference (UserDefaults).
@@ -83,8 +86,6 @@ TestFlight starts after group 3, and password sign-in is in 1.0.
   duplicate cards). That bug is in CardDAV, not the REST API this app uses.
 
 ## Unverified
-- Password sign-in (#24, PR #71) on Jason's phone: sign in, the iOS "Save Password?" prompt,
-  Sign Out, and the token gone from Meerkat's settings. Not yet tried against his real server.
 - Upstream request for a native-app sign-in flow (device code) for meerkat-crm: drafted
   2026-12-08 and opened in Jason's browser; not known whether he submitted it.
 - Settings at the largest text sizes: the Server value wraps with false hyphens
