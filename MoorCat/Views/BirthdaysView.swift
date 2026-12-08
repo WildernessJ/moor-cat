@@ -30,7 +30,7 @@ struct BirthdaysView: View {
             }
             .refreshable { await model.refresh() }
         } else {
-            ProgressView("Loading contacts…")
+            FirstLoadView()
         }
     }
 

@@ -22,6 +22,9 @@ final class AppModel {
     private let stubProtocols: [AnyClass]
     private var account: Account?
     private var inFlight: Task<Void, Never>?
+    /// Set by a 429. Meerkat sends no Retry-After; its bucket refills 100 requests a minute.
+    private var rateLimitedAt: Date?
+    static let rateLimitPause: TimeInterval = 60
     private(set) var revocation: Task<Void, Never>?
     private static let log = Logger(subsystem: "org.holdy.moorcat", category: "snapshot")
 
@@ -111,6 +114,14 @@ final class AppModel {
         }
     }
 
+    /// For the refreshes the app starts by itself (launch, return to the app). Within a minute of a
+    /// 429 it sends nothing, so returning to the app again and again can't keep the server's bucket
+    /// empty. A pull or Try Again still calls `refresh()`.
+    func refreshIfDue(now: Date = .now) async {
+        if let rateLimitedAt, now.timeIntervalSince(rateLimitedAt) < Self.rateLimitPause { return }
+        await refresh()
+    }
+
     func refresh() async {
         if let inFlight { return await inFlight.value }
         guard let account else { return }
@@ -137,6 +148,7 @@ final class AppModel {
             guard !Task.isCancelled else { return }
             snapshot = fresh
             refreshError = nil
+            rateLimitedAt = nil
             do {
                 try await file.save(fresh, key: account.key)
             } catch {
@@ -150,6 +162,7 @@ final class AppModel {
         } catch {
             guard !Task.isCancelled else { return }
             refreshError = error
+            if error == .rateLimited { rateLimitedAt = .now }
         }
     }
 
@@ -175,6 +188,7 @@ final class AppModel {
         account = nil
         snapshot = nil
         refreshError = nil
+        rateLimitedAt = nil
         // Tidiness only: a file this misses, or a save that lands after it, is sealed with a key
         // the next account can't derive.
         file.remove()
@@ -188,7 +202,7 @@ final class AppModel {
         case .notFound:
             "The server couldn't find that."
         case .rateLimited:
-            "The server is limiting requests. Try again in a minute."
+            "The server is limiting requests. Wait a minute, then pull down to refresh."
         case .notMeerkat(let status):
             "That address answered, but not as a Meerkat server (HTTP \(status)). Check the address."
         case .server(_, let message):
@@ -197,6 +211,15 @@ final class AppModel {
              .unreachable(.serverCertificateHasUnknownRoot), .unreachable(.serverCertificateNotYetValid),
              .unreachable(.secureConnectionFailed):
             "The server's certificate isn't trusted, so Moor Cat won't send it your sign-in."
+        case .unreachable(.notConnectedToInternet), .unreachable(.dataNotAllowed),
+             .unreachable(.internationalRoamingOff):
+            "This iPhone is offline."
+        // Away from home, a name that resolves only at home fails the lookup, and a home address
+        // that answers only there or through a VPN times out or refuses (#26).
+        case .unreachable(.cannotFindHost), .unreachable(.dnsLookupFailed):
+            "Can't find the server. If it's only reachable at home or through a VPN, connect to that first. Otherwise check the address."
+        case .unreachable(.timedOut), .unreachable(.cannotConnectToHost):
+            "The server didn't answer. If it's only reachable at home or through a VPN, connect to that first."
         case .unreachable:
             "Can't reach the server. Check the address and your connection."
         case .unexpectedResponse(let context):
