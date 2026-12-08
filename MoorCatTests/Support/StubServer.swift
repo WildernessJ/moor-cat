@@ -85,8 +85,7 @@ final class StubProtocol: URLProtocol, @unchecked Sendable {
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
     override func stopLoading() {}
 
-    /// The handler runs off URLSession's loading thread, so a handler that stalls one request
-    /// stalls no other. Replies go back on the thread that started loading, as URLProtocol requires.
+    /// Replies go back on the thread that started loading, as URLProtocol requires.
     override func startLoading() {
         guard let url = request.url, let host = url.host(),
               let server = Self.servers.withLock({ $0[host] })
@@ -127,7 +126,6 @@ private final class Outcome: NSObject, Sendable {
     }
 }
 
-/// Meerkat's replies for a password sign-in: the session JWT comes only as a cookie.
 extension StubServer {
     static let jwt = "eyJhbGciOiJIUzI1NiJ9.STUBJWT.c2lnbmF0dXJl"
     static let mintedToken = "meerkat_MINTEDSECRET0123456789abcdef"
@@ -146,7 +144,6 @@ extension StubServer.Reply {
         headers: ["Content-Type": "application/json",
                   "Set-Cookie": "auth_token=\(StubServer.jwt); Path=/; Max-Age=345600; HttpOnly; SameSite=Lax"])
 
-    /// `POST /api-tokens`: token 42, named as the request asked.
     static func minted(for request: URLRequest) -> Self {
         Self(status: 201, body: Fixture.json([
             "id": StubServer.mintedID, "name": StubServer.json(request)["name"] ?? "", "token": StubServer.mintedToken,

@@ -322,8 +322,7 @@ struct LiveCheck {
         Foundation.exit(clean ? 0 : 1)
     }
 
-    /// #24: create a token from the password, use it, revoke it, and see it refused. One sign-in
-    /// attempt only: Meerkat locks the account from the 5th failure, so never probe a wrong password.
+    /// One sign-in attempt only: Meerkat locks the account from the 5th failure, so never probe a wrong password.
     static func checkPasswordSignIn(server: ServerURL, username: String, password: String) async {
         guard let login = PasswordLogin(identifier: username, password: password) else {
             exit("MEERKAT_USERNAME and MEERKAT_PASSWORD must not be blank.", 2)

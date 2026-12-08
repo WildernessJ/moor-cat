@@ -40,7 +40,6 @@ final class AppModel {
         }
     }
 
-    /// Creates an API token from the password and keeps only that token.
     func signIn(serverInput: String, identifier: String, password: String) async -> String? {
         guard let server = ServerURL(userInput: serverInput) else {
             return "Enter the server's https:// address."
@@ -80,7 +79,6 @@ final class AppModel {
         do {
             try store.save(credentials)
         } catch {
-            // A token the app just made and can't keep would be left on the server.
             try? await client.revokeOwnToken()
             return "Moor Cat couldn't save the token in the Keychain."
         }
@@ -90,8 +88,6 @@ final class AppModel {
         return nil
     }
 
-    /// Signs out at once, then revokes a token the app made. Offline, the token stays on the
-    /// server and the sign-in screen names it.
     func signOut() {
         let client = account?.client
         forgetCredentials(notice: nil)
@@ -100,7 +96,6 @@ final class AppModel {
             do throws(MeerkatError) {
                 try await client.revokeOwnToken()
             } catch {
-                // Only the sign-in screen this sign-out made: a later sign-in owns the screen.
                 guard case .signedOut(let server, .none) = phase else { return }
                 phase = .signedOut(server: server, notice: Self.unrevokedNotice(minted))
             }

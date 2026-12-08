@@ -398,8 +398,6 @@ import Testing
 @Suite @MainActor struct PasswordSessionTests {
     private let minted = MintedToken(id: StubServer.mintedID, name: "Moor Cat 2026-12-08 14:05")
 
-    /// Meerkat with a password account: `/login`, `POST /api-tokens`, `/users/me`, and `revoke`
-    /// for `DELETE /api-tokens/:id`.
     private func meerkat(revoke: @escaping StubServer.Handler = { _ in
         .init(status: 200, body: Fixture.json(["message": "revoked"]))
     }) -> StubServer {

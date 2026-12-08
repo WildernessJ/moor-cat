@@ -41,13 +41,10 @@ struct APIToken: Hashable, Sendable, CustomStringConvertible, CustomDebugStringC
     var customMirror: Mirror { Mirror(self, children: []) }
 }
 
-/// Meerkat's `api_tokens` row for a token Moor Cat created. Only such a token has an id in the app.
 struct MintedToken: Hashable, Sendable, Codable {
     let id: UInt
     let name: String
 
-    /// "Moor Cat 2026-12-08 14:05": the time tells two sign-ins on one day apart. Gregorian and
-    /// ASCII digits whatever the phone's calendar and locale, so Meerkat's list sorts and reads alike.
     static func name(signedInAt date: Date, timeZone: TimeZone = .current) -> String {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = timeZone
@@ -57,7 +54,6 @@ struct MintedToken: Hashable, Sendable, Codable {
     }
 }
 
-/// Only `.minted` carries a server id, so the app can revoke only a token it made.
 enum TokenOrigin: Hashable, Sendable {
     case pasted
     case minted(MintedToken)
@@ -76,7 +72,6 @@ struct Credentials: Hashable, Sendable, Codable {
         self.origin = origin
     }
 
-    /// Items saved before password sign-in have no `minted` key and load as pasted.
     init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         guard let server = ServerURL(userInput: try c.decode(String.self, forKey: .server)),
@@ -117,13 +112,10 @@ enum MeerkatError: Error, Equatable, Sendable {
     case unexpectedResponse(context: String)
 }
 
-/// Lives for one sign-in; the password is never printed.
 struct PasswordLogin: Sendable, CustomStringConvertible, CustomDebugStringConvertible, CustomReflectable {
     let identifier: String
     fileprivate let password: String
 
-    /// Nil when either is empty, which Meerkat would refuse anyway. The password is not trimmed:
-    /// spaces can be part of it.
     init?(identifier: String, password: String) {
         let identifier = identifier.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !identifier.isEmpty, !password.isEmpty else { return nil }
@@ -138,11 +130,8 @@ struct PasswordLogin: Sendable, CustomStringConvertible, CustomDebugStringConver
 
 enum SignInError: Error, Equatable, Sendable {
     case wrongPassword
-    /// Meerkat locks an identifier from its 5th failed sign-in.
     case lockedOut(until: Date)
-    /// `/login` answered as Meerkat but set no `auth_token` cookie.
     case noSessionCookie
-    /// The password was right but no token was made, so there is nothing to clean up.
     case mintFailed(MeerkatError)
     case meerkat(MeerkatError)
 }
@@ -279,8 +268,6 @@ struct MeerkatClient: Sendable {
         }
     }
 
-    /// `POST /login`, then `POST /api-tokens` with the session JWT from the `auth_token` cookie.
-    /// The JWT stays a local here: it is never returned, stored or kept as a cookie.
     static func mintCredentials(server: ServerURL, login: PasswordLogin, tokenName: String,
                                 stubProtocols: [AnyClass] = []) async throws(SignInError) -> Credentials {
         let session = session(stubProtocols: stubProtocols)
@@ -293,7 +280,7 @@ struct MeerkatClient: Sendable {
         } catch {
             throw signInError(error)
         }
-        guard (try? JSONDecoder().decode(WireLoginReply.self, from: reply)) != nil else {
+        guard (try? JSONDecoder().decode(WireJSONObject.self, from: reply)) != nil else {
             throw .meerkat(.notMeerkat(httpStatus: response.statusCode))
         }
         guard let jwt = sessionJWT(in: response) else { throw .noSessionCookie }
@@ -313,8 +300,6 @@ struct MeerkatClient: Sendable {
                            origin: .minted(MintedToken(id: created.id, name: created.name)))
     }
 
-    /// `DELETE /api-tokens/:id`, sent with the token itself. A pasted token is never revoked.
-    /// A token already gone (401 or 404) counts as revoked, so a retry is harmless.
     func revokeOwnToken() async throws(MeerkatError) {
         guard case .minted(let minted) = credentials.origin else { return }
         do throws(MeerkatError) {
@@ -377,7 +362,6 @@ struct MeerkatClient: Sendable {
         case http(status: Int, envelope: WireErrorEnvelope?)
     }
 
-    /// The one place a request goes out, so every request uses a cookie-refusing session.
     private static func exchange(_ request: URLRequest, on session: URLSession)
         async throws(Failure) -> (Data, HTTPURLResponse) {
         let data: Data
@@ -584,8 +568,7 @@ private struct WireLogin: Encodable {
     let password: String
 }
 
-/// Any JSON object: Meerkat's 200 body holds only settings, and the session is in the cookie.
-private struct WireLoginReply: Decodable {}
+private struct WireJSONObject: Decodable {}
 
 private struct WireNewToken: Encodable {
     let name: String
