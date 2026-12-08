@@ -37,6 +37,7 @@
 		885014CF1D5C080AC3C14F0F /* MapsApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 877CD585C2305C30FF3DAB12 /* MapsApp.swift */; };
 		8BDB2FDDD5DC642F9F8F3BB3 /* Birthdays.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1515DD4E696697E4CEC54B4 /* Birthdays.swift */; };
 		9CD03D1FF3F26486429F623B /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 5ED714A9E71569D5799FB092 /* Assets.xcassets */; };
+		A51D69B18E1DD209C7010C8A /* ContactHistoryLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF86D5CFD09A22E344856408 /* ContactHistoryLayout.swift */; };
 		A66DD5B1CC67C48D8B88E2D1 /* ReminderAgenda.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1D14FB7529E36890BE4276D /* ReminderAgenda.swift */; };
 		A69C40EDA03911903735A709 /* PhotoStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 28942E93A6E8E0725D25E20C /* PhotoStoreTests.swift */; };
 		A863F655AAEA0B309F547210 /* BirthdaysTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 88096538EAF6E4AE98468C52 /* BirthdaysTests.swift */; };
@@ -131,6 +132,7 @@
 		F86DBF52037270E126CFD639 /* DetailSections.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DetailSections.swift; sourceTree = "<group>"; };
 		FC4C18AB9FAB0F404D42A99C /* Avatar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Avatar.swift; sourceTree = "<group>"; };
 		FEADB3DE6B0BAC8484749C51 /* JobDate+Formatted.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "JobDate+Formatted.swift"; sourceTree = "<group>"; };
+		FF86D5CFD09A22E344856408 /* ContactHistoryLayout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContactHistoryLayout.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
@@ -182,6 +184,7 @@
 				C1515DD4E696697E4CEC54B4 /* Birthdays.swift */,
 				4CBF1D23D5312D146EE9A311 /* CalendarDay.swift */,
 				DA37373AB594A86146553C94 /* ContactDetails.swift */,
+				FF86D5CFD09A22E344856408 /* ContactHistoryLayout.swift */,
 				3609D58E036F136012D47C0E /* ContactTimeline.swift */,
 				F86DBF52037270E126CFD639 /* DetailSections.swift */,
 				CA40A2152A925A47A832C700 /* Directory.swift */,
@@ -414,6 +417,7 @@
 				C384F664E232F842E709ECC4 /* BirthdaysView.swift in Sources */,
 				D7C0784C594EE74D5013422B /* CalendarDay.swift in Sources */,
 				166EE2038841D5E3C903051C /* ContactDetails.swift in Sources */,
+				A51D69B18E1DD209C7010C8A /* ContactHistoryLayout.swift in Sources */,
 				7744B68508DA46BBD52E7444 /* ContactListView.swift in Sources */,
 				FBF590D08123453C90C6B670 /* ContactTimeline.swift in Sources */,
 				0BC45C87A37B0F2D35F87201 /* ContactView.swift in Sources */,
