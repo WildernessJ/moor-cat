@@ -293,8 +293,7 @@ final class LiveUITests: XCTestCase {
         attach("15 failed sign-in")
     }
 
-    /// #24: a password sign-in creates a token, and Sign Out revokes it. Never run with a wrong
-    /// password: Meerkat locks the account from the 5th failure.
+    /// Never run with a wrong password: Meerkat locks the account from the 5th failure.
     @MainActor
     func testPasswordSignIn() throws {
         let env = ProcessInfo.processInfo.environment.filter { !$0.value.isEmpty }
@@ -328,7 +327,6 @@ final class LiveUITests: XCTestCase {
             return
         }
         XCTAssertTrue(rows.firstMatch.exists, "contact list loaded")
-        // Saving the password is welcome here, unlike a token; its prompt takes the next taps.
         if app.sheets.staticTexts["Save Password?"].waitForExistence(timeout: 4) {
             attach("p2 save password prompt")
             let notNow = app.sheets.buttons["Not Now"]
