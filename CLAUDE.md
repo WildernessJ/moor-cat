@@ -85,6 +85,9 @@ WildernessJ/moor-cat (private until release); MIT license (ADR-0001). Meant for 
   `UIHostingController` and use `drawHierarchy` (#42). Convention, not enforced.
 - UI tests: on the Journal tab, `app.searchFields` is empty until `swipeDown()` on the list opens
   the iOS search drawer. The Contacts tab shows its search field at launch.
+- UI tests: about 5 s after a password sign-in, iOS shows "Save Password?" from a system
+  process. `app.sheets` does not see it, and it takes the next tap. Wait for its "Not Now"
+  button in SpringBoard or the app and tap it, as `testPasswordSignIn` does (#24).
 - Don't call the app "official", and don't use the Meerkat name or logo as its branding
   (meerkat-crm#107: allowed only for open-source clients).
 
