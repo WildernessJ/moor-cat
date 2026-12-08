@@ -315,23 +315,29 @@ final class LiveUITests: XCTestCase {
         attach("p1 password form")
         app.buttons["sign-in-button"].tap()
 
-        let rows = app.descendants(matching: .any).matching(identifier: "contact-row")
+        // The password account may hold no contacts, so wait for the list screen, not a row.
+        let contacts = app.navigationBars["Contacts"]
         let signInError = app.staticTexts["sign-in-error"]
         let deadline = Date.now.addingTimeInterval(60)
-        while !rows.firstMatch.exists && !signInError.exists && Date.now < deadline {
-            _ = rows.firstMatch.waitForExistence(timeout: 1)
+        while !contacts.exists && !signInError.exists && Date.now < deadline {
+            _ = contacts.waitForExistence(timeout: 1)
         }
         if signInError.exists {
             attach("p sign-in failed")
             XCTFail("Password sign-in failed: \(signInError.label)")
             return
         }
-        XCTAssertTrue(rows.firstMatch.exists, "contact list loaded")
-        if app.sheets.staticTexts["Save Password?"].waitForExistence(timeout: 4) {
+        XCTAssertTrue(contacts.exists, "signed in to the contact list")
+        // iOS offers to save the password about 5 s after sign-in, from a system process, and
+        // the prompt takes the next tap.
+        let notNowButtons = [XCUIApplication(bundleIdentifier: "com.apple.springboard"), app].map { $0.buttons["Not Now"] }
+        let promptDeadline = Date.now.addingTimeInterval(12)
+        while !notNowButtons.contains(where: \.exists) && Date.now < promptDeadline {
+            _ = notNowButtons[0].waitForExistence(timeout: 1)
+        }
+        if let notNow = notNowButtons.first(where: \.exists) {
             attach("p2 save password prompt")
-            let notNow = app.sheets.buttons["Not Now"]
-            XCTAssertTrue(notNow.exists, "Not Now on the Save Password prompt")
-            if notNow.exists { notNow.tap() }
+            notNow.tap()
         }
         attach("p3 contact list")
 
