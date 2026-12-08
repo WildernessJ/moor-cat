@@ -6,7 +6,7 @@ import Testing
     @Test func emptyAndWhitespaceFieldsDoNotShow() {
         let details = ContactDetails(phones: [LabeledValue(label: "cell", value: "  ")],
                                      organization: " \n", department: "Research")
-        let sections = detailSections(for: person(details), settings: .default)
+        let sections = detailSections(for: person(details), settings: .default, maps: .apple)
         #expect(rows(sections) == [Pair("Department", "Research")])
         #expect(sections.map(\.group) == [.work])
     }
@@ -16,16 +16,16 @@ import Testing
                                      phones: [LabeledValue(label: "", value: "555 0100")],
                                      organization: "Analytical Society")
         let settings = FieldSettings(enabled: [.phones], customFieldNames: [])
-        #expect(rows(detailSections(for: person(details), settings: settings)) == [Pair("Phone", "555 0100")])
+        #expect(rows(detailSections(for: person(details), settings: settings, maps: .apple)) == [Pair("Phone", "555 0100")])
     }
 
     @Test func neverChosenSettingsHideRoleAndWorkInformation() {
         let details = ContactDetails(jobTitle: "Engineer", role: "Lead", workInformation: "Night shifts")
         let settings = FieldSettings(meerkatEnabled: nil, customFieldNames: nil)
-        #expect(rows(detailSections(for: person(details), settings: settings)) == [Pair("Job Title", "Engineer")])
+        #expect(rows(detailSections(for: person(details), settings: settings, maps: .apple)) == [Pair("Job Title", "Engineer")])
 
         let chosen = FieldSettings(meerkatEnabled: ["role", "work_information"], customFieldNames: nil)
-        #expect(rows(detailSections(for: person(details), settings: chosen))
+        #expect(rows(detailSections(for: person(details), settings: chosen, maps: .apple))
             == [Pair("Role", "Lead"), Pair("Work Information", "Night shifts")])
     }
 
@@ -38,7 +38,7 @@ import Testing
         let details = ContactDetails(organization: "Acme",
                                      customFields: ["Allergies": "Nuts", "Shirt size": "M", "Pet": " ", "Old": "x"])
         let settings = FieldSettings(enabled: [.organization], customFieldNames: ["Shirt size", "Pet", "Allergies"])
-        let sections = detailSections(for: person(details), settings: settings)
+        let sections = detailSections(for: person(details), settings: settings, maps: .apple)
         #expect(sections.map(\.group) == [.work, .custom])
         #expect(rows(Array(sections.suffix(1))) == [Pair("Shirt size", "M"), Pair("Allergies", "Nuts")])
     }
@@ -49,7 +49,7 @@ import Testing
                                      customFields: ["Pet": "Cat"],
                                      employment: EmploymentHistory([job(1, organization: "Acme", start: "2021")]))
         let settings = FieldSettings(enabled: FieldSettings.default.enabled, customFieldNames: ["Pet"])
-        let sections = detailSections(for: person(details), settings: settings)
+        let sections = detailSections(for: person(details), settings: settings, maps: .apple)
         #expect(sections.map(\.group) == [.communication, .name, .work, .employment, .personal, .about, .custom])
         #expect(sections.first { $0.group == .employment }?.title == "Employment History")
     }
@@ -60,7 +60,7 @@ import Testing
             job(2, organization: "Acme", start: "2021"),
             job(3, organization: "Initech", start: "2016", end: "2019"),
         ])
-        #expect(rows(detailSections(for: person(ContactDetails(employment: history)), settings: .default)) == [
+        #expect(rows(detailSections(for: person(ContactDetails(employment: history)), settings: .default, maps: .apple)) == [
             Pair("2021 – Current", "Acme"), Pair("2016 – 2019", "Initech"), Pair("2012 – 2015", "Globex"),
         ])
     }
@@ -69,7 +69,7 @@ import Testing
         let details = ContactDetails(organization: "Acme",
                                      employment: EmploymentHistory([job(1, organization: "Acme", start: "2021")]))
         let none = FieldSettings(enabled: [], customFieldNames: [])
-        #expect(rows(detailSections(for: person(details), settings: none)) == [Pair("2021 – Current", "Acme")])
+        #expect(rows(detailSections(for: person(details), settings: none, maps: .apple)) == [Pair("2021 – Current", "Acme")])
     }
 
     @Test func jobLinesFollowMeerkatsWebUI() {
@@ -80,7 +80,7 @@ import Testing
             job(3, department: " ", jobTitle: "Tutor", start: "2017", end: "2018"),
             job(4, start: "2015", end: "2016"),
         ])
-        #expect(rows(detailSections(for: person(ContactDetails(employment: history)), settings: .default)) == [
+        #expect(rows(detailSections(for: person(ContactDetails(employment: history)), settings: .default, maps: .apple)) == [
             Pair("2021 – Current", "Acme\nEngineer · Research · Lead\nBadge 7\nRemote"),
             Pair("2019 – 2020", "Sales\nCloser"),
             Pair("2017 – 2018", "Tutor"),
@@ -94,13 +94,13 @@ import Testing
             job(2, organization: "Globex", start: "2015", end: "someday"),
             job(3, organization: "Initech", start: "2015-02-30", end: "2014"),
         ])
-        #expect(rows(detailSections(for: person(ContactDetails(employment: history)), settings: .default)).map(\.label)
+        #expect(rows(detailSections(for: person(ContactDetails(employment: history)), settings: .default, maps: .apple)).map(\.label)
             == ["Unknown – Current", "Unknown – 2014", "2015 – Unknown"])
     }
 
     @Test func monthAndDayDatesNameTheMonth() throws {
         let history = EmploymentHistory([job(1, organization: "Acme", start: "2015-03", end: "2019-11-15")])
-        let label = try #require(detailSections(for: person(ContactDetails(employment: history)), settings: .default)
+        let label = try #require(detailSections(for: person(ContactDetails(employment: history)), settings: .default, maps: .apple)
             .first?.rows.first?.label)
         var calendar = Calendar(identifier: .gregorian)
         calendar.locale = .current
@@ -117,7 +117,7 @@ import Testing
             note(2, "2026-11-15T12:00:00Z", "  Newer\n\nSecond paragraph \n"),
         ]))
         let settings = FieldSettings(enabled: FieldSettings.default.enabled, customFieldNames: ["Pet"])
-        let sections = detailSections(for: person(details), settings: settings)
+        let sections = detailSections(for: person(details), settings: settings, maps: .apple)
         #expect(sections.map(\.group) == [.custom, .notes])
         #expect(sections.last?.title == "Notes")
         #expect(rows(Array(sections.suffix(1))) == [
@@ -126,14 +126,14 @@ import Testing
     }
 
     @Test func noNotesNoSection() {
-        let sections = detailSections(for: person(ContactDetails(organization: "Acme")), settings: .default)
+        let sections = detailSections(for: person(ContactDetails(organization: "Acme")), settings: .default, maps: .apple)
         #expect(!sections.map(\.group).contains(.notes))
     }
 
     @Test func notesShowWhateverTheFieldSettings() {
         let details = ContactDetails(notes: ContactNotes([note(1, "2026-11-15T12:00:00Z", "Hi")]))
         let none = FieldSettings(enabled: [], customFieldNames: [])
-        #expect(rows(detailSections(for: person(details), settings: none)) == [Pair(day("2026-11-15"), "Hi")])
+        #expect(rows(detailSections(for: person(details), settings: none, maps: .apple)) == [Pair(day("2026-11-15"), "Hi")])
     }
 
     /// The web UI saves a picked day as midnight UTC and shows the UTC day, so a note shows the
@@ -141,14 +141,14 @@ import Testing
     @Test(arguments: ["2026-11-15T00:00:00Z", "2026-11-15T00:30:00Z", "2026-11-15T23:30:00Z"])
     func noteShowsTheUTCDayLikeMeerkatsWebUI(_ date: String) {
         let details = ContactDetails(notes: ContactNotes([note(1, date, "Hi")]))
-        #expect(rows(detailSections(for: person(details), settings: .default)).map(\.label) == [day("2026-11-15")])
+        #expect(rows(detailSections(for: person(details), settings: .default, maps: .apple)).map(\.label) == [day("2026-11-15")])
     }
 
     @Test func aLongNoteShowsInFull() {
         let long = String(repeating: "Lorem ipsum dolor sit amet.\n", count: 178) + "End of the note."
         let details = ContactDetails(notes: ContactNotes([note(1, "2026-11-15T12:00:00Z", long)]))
         #expect(long.count == 5_000)
-        #expect(rows(detailSections(for: person(details), settings: .default)).map(\.value) == [long])
+        #expect(rows(detailSections(for: person(details), settings: .default, maps: .apple)).map(\.value) == [long])
     }
 
     @Test func remindersShowSoonestFirstWithTheirDayRecurrenceAndOverdueMark() {
@@ -209,18 +209,18 @@ import Testing
 
     @Test func fullNameShowsOnlyWhenItSaysMoreThanTheDisplayName() {
         let parts = ContactDetails(prefix: "Dr.", middleName: "Jane", suffix: "Jr.")
-        #expect(rows(detailSections(for: person(parts), settings: .default))
+        #expect(rows(detailSections(for: person(parts), settings: .default, maps: .apple))
             == [Pair("Full Name", "Dr. Ada Jane Lovelace Jr.")])
 
         let noPrefix = FieldSettings(enabled: [.middleName, .suffix], customFieldNames: [])
-        #expect(rows(detailSections(for: person(parts), settings: noPrefix))
+        #expect(rows(detailSections(for: person(parts), settings: noPrefix, maps: .apple))
             == [Pair("Full Name", "Ada Jane Lovelace Jr.")])
 
         let hidden = FieldSettings(enabled: [], customFieldNames: [])
-        #expect(detailSections(for: person(parts), settings: hidden).isEmpty)
+        #expect(detailSections(for: person(parts), settings: hidden, maps: .apple).isEmpty)
 
         let nicknamed = person(ContactDetails(), nickname: "Addie")
-        #expect(rows(detailSections(for: nicknamed, settings: .default))
+        #expect(rows(detailSections(for: nicknamed, settings: .default, maps: .apple))
             == [Pair("Full Name", "Ada Lovelace"), Pair("Nickname", "Addie")])
     }
 
@@ -228,25 +228,25 @@ import Testing
         let ada = Person(id: ContactID(rawValue: 1), firstName: "Ada", lastName: "Lovelace", nickname: "",
                          birthday: PartialDate(meerkat: "1815-12-10"), isArchived: false, thumbnailJPEG: nil,
                          photo: nil, details: ContactDetails())
-        #expect(detailSections(for: ada, settings: .default).isEmpty)
+        #expect(detailSections(for: ada, settings: .default, maps: .apple).isEmpty)
     }
 
     @Test func deceasedRowShowsTheDateOrYes() throws {
         let withDate = ContactDetails(isDeceased: true, deceasedDate: PartialDate(meerkat: "1852-11-27"))
-        let row = try #require(detailSections(for: person(withDate), settings: .default).first?.rows.first)
+        let row = try #require(detailSections(for: person(withDate), settings: .default, maps: .apple).first?.rows.first)
         #expect(row.label == "Deceased")
         #expect(row.value.contains("1852") && !row.value.contains("age"))
 
         let noDate = ContactDetails(isDeceased: true)
-        #expect(rows(detailSections(for: person(noDate), settings: .default)) == [Pair("Deceased", "Yes")])
+        #expect(rows(detailSections(for: person(noDate), settings: .default, maps: .apple)) == [Pair("Deceased", "Yes")])
 
         let alive = ContactDetails(isDeceased: false, deceasedDate: PartialDate(meerkat: "1852-11-27"))
-        #expect(detailSections(for: person(alive), settings: .default).isEmpty)
+        #expect(detailSections(for: person(alive), settings: .default, maps: .apple).isEmpty)
     }
 
     @Test(arguments: [("male", "Male"), ("prefer_not_to_say", "Prefer not to say"), ("nonbinary", "nonbinary")])
     func genderShowsItsLabel(_ raw: String, _ shown: String) {
-        #expect(rows(detailSections(for: person(ContactDetails(gender: raw)), settings: .default))
+        #expect(rows(detailSections(for: person(ContactDetails(gender: raw)), settings: .default, maps: .apple))
             == [Pair("Gender", shown)])
     }
 
@@ -259,7 +259,7 @@ import Testing
             urls: [LabeledValue(label: "", value: "example.org")],
             impps: [LabeledValue(label: "telegram", value: "@ada")]
         )
-        let rows = detailSections(for: person(details), settings: .default).flatMap(\.rows)
+        let rows = detailSections(for: person(details), settings: .default, maps: .apple).flatMap(\.rows)
         #expect(rows.map(\.label) == ["Work", "Email", "Cell", "Address", "Website", "Telegram"])
         #expect(rows.last?.action == nil)
     }
@@ -287,14 +287,19 @@ import Testing
         #expect(link(email: " ada@example.org ") == "mailto:ada@example.org")
     }
 
-    @Test func addressOpensMapsWithTheWholeAddress() throws {
+    @Test(arguments: [
+        (MapsApp.apple, "https://maps.apple.com/?q=1%20Main%20St%2C%20Springfield%2C%20IL%2C%2062701%2C%20USA"),
+        (MapsApp.google, "comgooglemaps://?q=1%20Main%20St%2C%20Springfield%2C%20IL%2C%2062701%2C%20USA"),
+        (MapsApp.waze, "waze://?q=1%20Main%20St%2C%20Springfield%2C%20IL%2C%2062701%2C%20USA"),
+    ])
+    func addressOpensTheChosenMapsAppWithTheWholeAddress(_ app: MapsApp, _ link: String) throws {
         let address = PostalAddress(label: "home", street: "1 Main St", city: "Springfield", region: "IL",
                                     postal: "62701", country: "USA")
-        let row = try #require(detailSections(for: person(ContactDetails(addresses: [address])), settings: .default)
+        let row = try #require(detailSections(for: person(ContactDetails(addresses: [address])), settings: .default, maps: app)
             .first?.rows.first)
         #expect(row.value == "1 Main St\nSpringfield IL 62701\nUSA")
-        #expect(row.action?.url?.absoluteString
-            == "https://maps.apple.com/?q=1%20Main%20St%2C%20Springfield%2C%20IL%2C%2062701%2C%20USA")
+        #expect(row.action?.url?.absoluteString == link)
+        #expect(row.action?.menuLinks == [])
     }
 
     @Test(arguments: [
@@ -311,7 +316,7 @@ import Testing
                       "ftp://example.org", "https://", "two words"])
     func websiteWithAnotherSchemeShowsWithoutALink(_ value: String) throws {
         let details = ContactDetails(urls: [LabeledValue(label: "", value: value)])
-        let row = try #require(detailSections(for: person(details), settings: .default).first?.rows.first)
+        let row = try #require(detailSections(for: person(details), settings: .default, maps: .apple).first?.rows.first)
         #expect(row.value == value)
         #expect(row.action == nil)
     }
@@ -362,13 +367,13 @@ private func link(phone: String? = nil, email: String? = nil, website: String? =
     let details = ContactDetails(emails: email.map { [LabeledValue(label: "", value: $0)] } ?? [],
                                  phones: phone.map { [LabeledValue(label: "", value: $0)] } ?? [],
                                  urls: website.map { [LabeledValue(label: "", value: $0)] } ?? [])
-    return detailSections(for: person(details), settings: .default).first?.rows.first?.action?.url?.absoluteString
+    return detailSections(for: person(details), settings: .default, maps: .apple).first?.rows.first?.action?.url?.absoluteString
 }
 
 private func menu(phone: String? = nil, email: String? = nil, website: String? = nil) -> [String] {
     let details = ContactDetails(emails: email.map { [LabeledValue(label: "", value: $0)] } ?? [],
                                  phones: phone.map { [LabeledValue(label: "", value: $0)] } ?? [],
                                  urls: website.map { [LabeledValue(label: "", value: $0)] } ?? [])
-    let action = detailSections(for: person(details), settings: .default).first?.rows.first?.action
+    let action = detailSections(for: person(details), settings: .default, maps: .apple).first?.rows.first?.action
     return (action?.menuLinks ?? []).map { "\($0.kind) \($0.url.absoluteString)" }
 }
