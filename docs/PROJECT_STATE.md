@@ -25,8 +25,8 @@ _Last updated: 2026-12-09_
 ## Next up
 The App Store release waits until the app edits every resource it shows (ADR-0011, #76).
 TestFlight builds go on as before.
-7. Small fixes: `[session]` #89 "New Journal Note" wording, `[session]` #88 names as
-   First "Nickname" Last.
+7. Small fixes: `[session]` #89 "New Journal Note" wording, `[session]` #91 Journal tab always
+   shows and Settings switches for the optional tabs, `[session]` #88 names as First "Nickname" Last.
 8. Editing, part 1: `[pstack]` #78 reminders.
 9. Editing, part 2: `[pstack]` #79 activities, `[pstack]` #80 contact fields and new contacts.
 10. Editing, part 3: `[pstack]` #81 relationships, `[pstack]` #82 employment history,
@@ -45,9 +45,8 @@ TestFlight builds go on as before.
 
 ## Unverified
 - #90 (seed-dev diary text for journal notes) waits for the next dev reseed.
-- Open decision (#77): the first journal note can only be made on the web, because the Journal
-  tab hides until one exists (ADR-0007). Reload after a conflict discards the draft, which
-  Jason checked and accepted (2026-12-09).
+- Until #91 ships, the first journal note can only be made on the web (ADR-0007 addendum
+  2026-12-09). Reload after a conflict discards the draft; Jason checked and accepted it.
 - Build `20261208.2056` has not been seen in TestFlight or on the phone.
 - No live-check has run against Jason's real data, only phone spot checks (2026-12-07).
 - App Review can still question ADR-0006 (CryptoKit read as OS encryption) and ADR-0010 ("Data

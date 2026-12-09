@@ -65,3 +65,17 @@ navigation path, as it does for Birthdays.
 - PR #59 (#20).
 - #21: the Reminders tab.
 - #23: the Journal tab. ADR-0008: the journal rides in the snapshot.
+
+## Addendum 2026-12-09: the Journal tab always shows, and Settings can hide the optional tabs
+
+Since #77 the app writes journal notes, and the Journal tab holds the only way to start one. An
+account with no journal note had no Journal tab, so the app could not make its first journal
+note. Jason decided (2026-12-09):
+
+- The Journal tab always shows. With no journal notes it shows an empty state with a New
+  Journal Note button. This replaces the 2026-12-07 addendum.
+- Settings gets one switch each for the Reminders, Birthdays and Journal tabs, on by default.
+  The choices are a device preference (UserDefaults), like the maps app. Contacts always shows.
+- With the birthday field off in Meerkat, the Birthdays tab stays hidden whatever its switch
+  says, as before.
+- When a switch hides the selected tab, the root selects Contacts, as it does for a refresh.
