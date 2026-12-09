@@ -196,15 +196,14 @@ private func rows(for field: ContactField, of person: Person, maps: MapsApp) -> 
     }
 }
 
-/// Shown only when it says more than the display name: a prefix, middle name or suffix, or a
-/// first name the nickname hides.
+/// Shown only when it says more than the display name: a prefix, middle name or suffix.
 private func fullNameRow(_ person: Person, settings: FieldSettings) -> [DetailRow] {
     let details = person.details
     func part(_ field: ContactField, _ value: String) -> String { settings.enabled.contains(field) ? value : "" }
     let parts = [part(.prefix, details.prefix), person.firstName, part(.middleName, details.middleName),
                  person.lastName, part(.suffix, details.suffix)]
     let fullName = parts.map(trimmed).filter { !$0.isEmpty }.joined(separator: " ")
-    guard fullName != person.displayName else { return [] }
+    guard fullName != person.firstLastName else { return [] }
     return textRow("Full Name", fullName)
 }
 

@@ -112,10 +112,25 @@ struct Person: Identifiable, Hashable, Sendable {
     /// In Meerkat's order. Matched exactly, as Meerkat's `circle` filter does.
     var circles: [String] = []
 
+    /// First "Nickname" Last, as Meerkat's contact list shows it (`contactDisplayName` with
+    /// `nickname: true`, `frontend/src/utils/contactName.ts`, 1.8.0). Empty parts are dropped.
     var displayName: String {
-        let given = nickname.isEmpty ? firstName : nickname
-        let name = "\(given) \(lastName)".trimmingCharacters(in: .whitespaces)
+        let nick = nickname.trimmingCharacters(in: .whitespaces)
+        let name = Self.joined([firstName, nick.isEmpty ? "" : "\"\(nick)\"", lastName])
         return name.isEmpty ? "Unnamed" : name
+    }
+
+    /// First and last name only. The list sorts by it, so Sophia "Ace" Allen sorts under S, the
+    /// way her row starts. A contact with neither sorts by `displayName`.
+    var sortName: String {
+        let name = firstLastName
+        return name.isEmpty ? displayName : name
+    }
+
+    var firstLastName: String { Self.joined([firstName, lastName]) }
+
+    static func joined(_ parts: [String]) -> String {
+        parts.map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }.joined(separator: " ")
     }
 }
 
@@ -246,7 +261,7 @@ struct Directory: Sendable {
         }
         self.activitiesByParticipant = activitiesByParticipant
         let sortedIDs = peopleByID.values.sorted { a, b in
-            switch a.displayName.localizedStandardCompare(b.displayName) {
+            switch a.sortName.localizedStandardCompare(b.sortName) {
             case .orderedAscending: true
             case .orderedDescending: false
             case .orderedSame: a.id < b.id

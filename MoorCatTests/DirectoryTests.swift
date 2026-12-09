@@ -190,8 +190,9 @@ import Testing
     @Test func emptyQueryListsNonArchivedByDisplayName() {
         let directory = Directory(people: [
             person(1, "Zoe"), person(2, "anna"), person(3, "Ben", archived: true),
-            person(4, "Robert", nickname: "Bob"),
+            person(4, "Robert", nickname: "Al"),
         ], rows: [])
+        // Robert "Al" sorts under R, by first name, not under A.
         #expect(directory.search("  ").map(\.id) == [id(2), id(4), id(1)])
     }
 
@@ -286,8 +287,14 @@ import Testing
         #expect(directory.page(for: id(2))?.activities.map(\.activity.title) == ["New"])
     }
 
-    @Test func displayNamePrefersNicknameAndNeverEmpty() {
-        #expect(person(1, "Robert", nickname: "Bob").displayName == "Bob Smith")
+    /// Meerkat 1.8.0's `contactDisplayName(contact, { nickname: true })`.
+    @Test func displayNameIsFirstQuotedNicknameLastAndNeverEmpty() {
+        #expect(person(1, "Robert", nickname: "Bob").displayName == "Robert \"Bob\" Smith")
+        #expect(person(1, "Robert", nickname: "  ").displayName == "Robert Smith")
+        #expect(person(1, " Robert ", nickname: " Bob ").displayName == "Robert \"Bob\" Smith")
+        #expect(person(1, "", nickname: "Bob").displayName == "\"Bob\" Smith")
+        #expect(person(1, "Robert", last: "", nickname: "Bob").displayName == "Robert \"Bob\"")
+        #expect(person(1, "", last: "", nickname: "Bob").displayName == "\"Bob\"")
         #expect(person(1, "", last: "").displayName == "Unnamed")
     }
 }

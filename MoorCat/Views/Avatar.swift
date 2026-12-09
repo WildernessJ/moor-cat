@@ -43,7 +43,8 @@ struct Avatar: View {
     }
 
     private var initials: String {
-        let given = person.nickname.isEmpty ? person.firstName : person.nickname
+        // The first name leads the display name, so it gives the first initial (#88).
+        let given = person.firstName.isEmpty ? person.nickname : person.firstName
         return [given, person.lastName].compactMap(\.first).map(String.init).joined()
     }
 }

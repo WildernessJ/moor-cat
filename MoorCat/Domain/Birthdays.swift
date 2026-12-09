@@ -35,6 +35,14 @@ enum Celebrant: Hashable, Sendable {
         }
     }
 
+    /// A contact's `Person.sortName`; a relative's name.
+    var sortName: String {
+        switch self {
+        case .contact(let person): person.sortName
+        case .relative: displayName
+        }
+    }
+
     var opens: ContactID {
         switch self {
         case .contact(let person): person.id
@@ -122,7 +130,7 @@ extension Snapshot {
         }
         return entries.sorted { a, b in
             if a.date != b.date { return a.date < b.date }
-            switch a.celebrant.displayName.localizedStandardCompare(b.celebrant.displayName) {
+            switch a.celebrant.sortName.localizedStandardCompare(b.celebrant.sortName) {
             case .orderedAscending: return true
             case .orderedDescending: return false
             case .orderedSame: return Self.tieBreak(a.id) < Self.tieBreak(b.id)

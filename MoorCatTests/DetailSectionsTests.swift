@@ -225,7 +225,7 @@ import Testing
 
         let nicknamed = person(ContactDetails(), nickname: "Addie")
         #expect(rows(detailSections(for: nicknamed, settings: .default, maps: .apple))
-            == [Pair("Full Name", "Ada Lovelace"), Pair("Nickname", "Addie")])
+            == [Pair("Nickname", "Addie")], "the title already shows first and last name")
     }
 
     @Test func birthdayHasNoRow() {
