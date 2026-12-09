@@ -97,9 +97,8 @@ _Last updated: 2026-12-08_
   2026-12-07, with the journal check (PR #67): 1,008 contacts, 84 journal notes, 0 mismatches.
 
 ## Next up
-The App Store release waits on editing (Jason, 2026-12-08); the version number does not
-matter. TestFlight builds go on as before. The earlier plan to a read-only 1.0 (approved
-2026-12-04) is replaced.
+The App Store release waits on editing (`docs/GOALS.md`); the version number does not matter.
+TestFlight builds go on as before.
 8. Editing: **Decide first** `[session]` #76 editing design (scope, create and delete,
    conflicts on `PUT`, offline, older servers), then an ADR and one issue per resource.
 9. Badge: **Decide first** `[session]` #61 overdue badge on the Reminders tab (decide after some
