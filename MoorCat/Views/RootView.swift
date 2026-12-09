@@ -3,14 +3,23 @@ import SwiftUI
 enum RootTab: String {
     case contacts, reminders, birthdays, journal
 
-    /// Reminders has no field in Meerkat, so its tab always shows. An empty journal gets no tab
-    /// (ADR-0007).
-    static func visible(for snapshot: Snapshot?) -> [RootTab] {
-        var tabs: [RootTab] = [.contacts, .reminders]
-        if (snapshot?.fieldSettings ?? .default).enabled.contains(.birthday) { tabs.append(.birthdays) }
-        if snapshot?.journal.notes.isEmpty == false { tabs.append(.journal) }
-        return tabs
+    /// The tabs a Settings switch can hide. Contacts always shows.
+    static let optional: [RootTab] = [.reminders, .birthdays, .journal]
+
+    /// Every tab shows unless its Settings switch hides it. Birthdays also needs Meerkat's
+    /// birthday field, whatever its switch says (ADR-0007).
+    static func visible(for snapshot: Snapshot?, hidden: Set<RootTab> = []) -> [RootTab] {
+        let birthdays = (snapshot?.fieldSettings ?? .default).enabled.contains(.birthday)
+        return [.contacts, .reminders, .birthdays, .journal].filter { tab in
+            tab == .contacts || (!hidden.contains(tab) && (tab != .birthdays || birthdays))
+        }
     }
+}
+
+extension AppStorage where Value == Bool {
+    /// The one place that names a tab switch's key and default: shown. Write the label
+    /// (`@AppStorage(shown: .journal)`) so the call can't reach another Bool preference.
+    init(shown tab: RootTab) { self.init(wrappedValue: true, "show-\(tab.rawValue)-tab") }
 }
 
 struct RootView: View {
@@ -18,6 +27,13 @@ struct RootView: View {
     @Environment(\.scenePhase) private var scenePhase
     @SceneStorage("root-tab") private var tab = RootTab.contacts
     @State private var installedMaps = InstalledMaps.appleOnly
+    @AppStorage(shown: .reminders) private var showReminders: Bool
+    @AppStorage(shown: .birthdays) private var showBirthdays: Bool
+    @AppStorage(shown: .journal) private var showJournal: Bool
+
+    private var hiddenTabs: Set<RootTab> {
+        Set(zip(RootTab.optional, [showReminders, showBirthdays, showJournal]).filter { !$0.1 }.map(\.0))
+    }
 
     var body: some View {
         switch model.phase {
@@ -38,13 +54,15 @@ struct RootView: View {
     }
 
     private func signedIn(server: ServerURL) -> some View {
-        let tabs = RootTab.visible(for: model.snapshot)
+        let tabs = RootTab.visible(for: model.snapshot, hidden: hiddenTabs)
         return TabView(selection: $tab) {
             Tab("Contacts", systemImage: "person.2", value: RootTab.contacts) {
                 NavigationStack { ContactListView(server: server).contactDestinations() }
             }
-            Tab("Reminders", systemImage: "bell", value: RootTab.reminders) {
-                NavigationStack { RemindersView().contactDestinations() }
+            if tabs.contains(.reminders) {
+                Tab("Reminders", systemImage: "bell", value: RootTab.reminders) {
+                    NavigationStack { RemindersView().contactDestinations() }
+                }
             }
             if tabs.contains(.birthdays) {
                 Tab("Birthdays", systemImage: "gift", value: RootTab.birthdays) {
@@ -57,8 +75,8 @@ struct RootView: View {
                 }
             }
         }
-        // The restored or selected tab can disappear when a refresh turns its field off or empties
-        // the journal.
+        // The restored or selected tab can disappear when a refresh turns its field off or a
+        // Settings switch hides it.
         .onChange(of: tabs, initial: true) { _, tabs in
             if !tabs.contains(tab) { tab = .contacts }
         }

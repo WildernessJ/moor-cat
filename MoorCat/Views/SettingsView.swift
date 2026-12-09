@@ -23,6 +23,9 @@ struct SettingsView: View {
     @Environment(\.installedMaps) private var installed
     @AppStorage() private var mapsChoice: MapsApp
     @AppStorage() private var historyLayout: ContactHistoryLayout
+    @AppStorage(shown: .reminders) private var showReminders: Bool
+    @AppStorage(shown: .birthdays) private var showBirthdays: Bool
+    @AppStorage(shown: .journal) private var showJournal: Bool
     let server: ServerURL
 
     var body: some View {
@@ -60,6 +63,20 @@ struct SettingsView: View {
                     Text("Contact Page")
                 } footer: {
                     Text("Shows notes and activities in one list, newest first, as Meerkat's web page does.")
+                }
+                Section {
+                    Toggle("Reminders", isOn: $showReminders)
+                        .accessibilityIdentifier("show-reminders-tab")
+                    Toggle("Birthdays", isOn: $showBirthdays)
+                        .accessibilityIdentifier("show-birthdays-tab")
+                    Toggle("Journal", isOn: $showJournal)
+                        .accessibilityIdentifier("show-journal-tab")
+                } header: {
+                    Text("Tabs")
+                } footer: {
+                    if !(model.snapshot?.fieldSettings ?? .default).enabled.contains(.birthday) {
+                        Text("Birthdays stays hidden while the birthday field is off in Meerkat.")
+                    }
                 }
                 Section("About") {
                     LabeledContent("Version", value: Self.version)

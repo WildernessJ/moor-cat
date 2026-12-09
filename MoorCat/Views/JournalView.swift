@@ -17,12 +17,14 @@ struct JournalView: View {
             .navigationDestination(for: JournalNoteLink.self) { JournalNoteView(id: $0.id) }
             .toolbar {
                 if model.canEdit {
-                    Button("New Journal Note", systemImage: "square.and.pencil") {
-                        noteEditor = model.editor(.new(in: .journal))
-                    }
+                    Button("New Journal Note", systemImage: "square.and.pencil", action: newNote)
                 }
             }
             .sheet(item: $noteEditor) { NoteEditorSheet(editor: $0) }
+    }
+
+    private func newNote() {
+        noteEditor = model.editor(.new(in: .journal))
     }
 
     @ViewBuilder private var content: some View {
@@ -41,7 +43,17 @@ struct JournalView: View {
             .overlay {
                 if notes.isEmpty {
                     if query.isEmpty {
-                        ContentUnavailableView("No Journal Notes", systemImage: "book")
+                        ContentUnavailableView {
+                            Label("No Journal Notes", systemImage: "book")
+                        } description: {
+                            Text("Journal notes belong to no contact.")
+                        } actions: {
+                            if model.canEdit {
+                                Button("New Journal Note", action: newNote)
+                                    .buttonStyle(.borderedProminent)
+                                    .accessibilityIdentifier("empty-journal-new-note")
+                            }
+                        }
                     } else {
                         ContentUnavailableView.search(text: query)
                     }

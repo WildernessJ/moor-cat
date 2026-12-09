@@ -231,35 +231,42 @@ private func row(_ rowID: UInt, owner: UInt, _ label: String, linked: UInt? = ni
 }
 
 @Suite struct RootTabTests {
-    @Test func birthdayOnShowsContactsRemindersThenBirthdays() {
-        let settings = FieldSettings(enabled: [.birthday], customFieldNames: [])
-        #expect(RootTab.visible(for: snapshot(settings)) == [.contacts, .reminders, .birthdays])
+    private static let all: [RootTab] = [.contacts, .reminders, .birthdays, .journal]
+    private static let noBirthdayField = FieldSettings(
+        enabled: FieldSettings.default.enabled.subtracting([.birthday]), customFieldNames: [])
+
+    @Test func everyTabShowsByDefault() {
+        #expect(RootTab.visible(for: snapshot(.default)) == Self.all)
     }
 
-    /// Reminders has no field in Meerkat, so the tab bar never goes away.
-    @Test func birthdayOffStillShowsReminders() {
-        let settings = FieldSettings(enabled: FieldSettings.default.enabled.subtracting([.birthday]), customFieldNames: [])
-        #expect(RootTab.visible(for: snapshot(settings)) == [.contacts, .reminders])
+    /// ADR-0007 addendum 2026-12-09: an empty journal still gets its tab, so the app can make the
+    /// first journal note.
+    @Test func theJournalTabShowsWithNoJournalNotes() {
+        #expect(RootTab.visible(for: snapshot(.default, journal: .empty)).contains(.journal))
     }
 
-    @Test func noFieldsStillShowsReminders() {
-        let settings = FieldSettings(enabled: [], customFieldNames: [])
-        #expect(RootTab.visible(for: snapshot(settings)) == [.contacts, .reminders])
+    @Test func beforeTheFirstSnapshotMeerkatsDefaults() {
+        #expect(RootTab.visible(for: nil) == Self.all)
     }
 
-    @Test func defaultSettingsShowBirthdays() {
-        #expect(RootTab.visible(for: snapshot(.default)) == [.contacts, .reminders, .birthdays])
+    @Test func birthdayFieldOffHidesBirthdaysWhateverItsSwitchSays() {
+        #expect(RootTab.visible(for: snapshot(Self.noBirthdayField)) == [.contacts, .reminders, .journal])
+        let none = FieldSettings(enabled: [], customFieldNames: [])
+        #expect(RootTab.visible(for: snapshot(none)) == [.contacts, .reminders, .journal])
     }
 
-    @Test func beforeTheFirstSnapshotMeerkatsDefaultsAndNoJournal() {
-        #expect(RootTab.visible(for: nil) == [.contacts, .reminders, .birthdays])
+    @Test(arguments: RootTab.optional)
+    func eachSwitchHidesOnlyItsTab(_ tab: RootTab) {
+        #expect(RootTab.visible(for: snapshot(.default), hidden: [tab]) == Self.all.filter { $0 != tab })
     }
 
-    @Test func aJournalNoteAddsTheJournalTabLast() {
-        let journal = Journal([Note(id: 1, date: .now, content: "Walk")])
-        #expect(RootTab.visible(for: snapshot(.default, journal: journal)) == [.contacts, .reminders, .birthdays, .journal])
-        let noBirthdays = FieldSettings(enabled: [], customFieldNames: [])
-        #expect(RootTab.visible(for: snapshot(noBirthdays, journal: journal)) == [.contacts, .reminders, .journal])
+    @Test func contactsCantBeHidden() {
+        #expect(RootTab.visible(for: snapshot(.default), hidden: Set(Self.all)) == [.contacts])
+    }
+
+    @Test func hidingBirthdaysWithTheFieldOffChangesNothing() {
+        #expect(RootTab.visible(for: snapshot(Self.noBirthdayField), hidden: [.birthdays])
+            == RootTab.visible(for: snapshot(Self.noBirthdayField)))
     }
 
     private func snapshot(_ settings: FieldSettings, journal: Journal = .empty) -> Snapshot {
