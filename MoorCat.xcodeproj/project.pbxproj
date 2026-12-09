@@ -17,6 +17,7 @@
 		154A7368FF4BB70BB91D3226 /* ReminderAgendaTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1028AF23430C554D22BE536 /* ReminderAgendaTests.swift */; };
 		166EE2038841D5E3C903051C /* ContactDetails.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA37373AB594A86146553C94 /* ContactDetails.swift */; };
 		219D1D43AB00B832D85F96A1 /* LiveUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84B6D82E910581D4114A4A22 /* LiveUITests.swift */; };
+		245690903BD5D5B5DB8E55CC /* NoteEditorSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = A80CCA9E41E58B751955D192 /* NoteEditorSheet.swift */; };
 		25A44CC1A685F6413BB6C642 /* Date+MeerkatDay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 915AAE66D42E2A0ED412C797 /* Date+MeerkatDay.swift */; };
 		306A1B86C131FC0CEAC6641C /* DetailSections.swift in Sources */ = {isa = PBXBuildFile; fileRef = F86DBF52037270E126CFD639 /* DetailSections.swift */; };
 		3842642400FFF419B5915027 /* ReminderRowView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1C4BC054C2EE0252C0E62058 /* ReminderRowView.swift */; };
@@ -131,6 +132,7 @@
 		A2AD49ABCC66D71626A1E71A /* PhotoStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoStore.swift; sourceTree = "<group>"; };
 		A48FF555E6F8B5CDCB940C62 /* RemindersTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemindersTests.swift; sourceTree = "<group>"; };
 		A5DE526574B8820DD3530EA0 /* NotesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotesTests.swift; sourceTree = "<group>"; };
+		A80CCA9E41E58B751955D192 /* NoteEditorSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NoteEditorSheet.swift; sourceTree = "<group>"; };
 		ABEC2927D1DC6E1C913099E1 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		B1028AF23430C554D22BE536 /* ReminderAgendaTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReminderAgendaTests.swift; sourceTree = "<group>"; };
 		B70561A527C1ED81CEB53248 /* AppModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppModelTests.swift; sourceTree = "<group>"; };
@@ -267,6 +269,7 @@
 				915AAE66D42E2A0ED412C797 /* Date+MeerkatDay.swift */,
 				FEADB3DE6B0BAC8484749C51 /* JobDate+Formatted.swift */,
 				9463F1F6F45984B32053B876 /* JournalView.swift */,
+				A80CCA9E41E58B751955D192 /* NoteEditorSheet.swift */,
 				593F31250E7ABCBC1B394733 /* PartialDate+Formatted.swift */,
 				1C4BC054C2EE0252C0E62058 /* ReminderRowView.swift */,
 				E985E7AC7F01023544C8EED9 /* RemindersView.swift */,
@@ -461,6 +464,7 @@
 				5D58F1E60C9E33780D13E113 /* MeerkatClient.swift in Sources */,
 				411488EB971BAA651B811B8A /* MeerkatWrites.swift in Sources */,
 				E472F52F4050392299496495 /* MoorCatApp.swift in Sources */,
+				245690903BD5D5B5DB8E55CC /* NoteEditorSheet.swift in Sources */,
 				99F648B3FEA830CFFE2A1AEA /* NoteResource.swift in Sources */,
 				787BCE1CFB89C0B5071D0493 /* PartialDate+Formatted.swift in Sources */,
 				098D7AA174924204A7C208E1 /* PhotoStore.swift in Sources */,

@@ -5,6 +5,7 @@ struct ContactView: View {
     @Environment(\.installedMaps) private var installedMaps
     @AppStorage() private var mapsChoice: MapsApp
     @AppStorage() private var historyLayout: ContactHistoryLayout
+    @State private var noteEditor: RecordEditor<NoteResource>?
     let id: ContactID
 
     var body: some View {
@@ -12,6 +13,7 @@ struct ContactView: View {
             let settings = model.snapshot?.fieldSettings ?? .default
             let sections = detailSections(for: page.person, settings: settings,
                                           maps: installedMaps.effective(mapsChoice))
+            let openNote: ((EditTarget<NoteResource>) -> Void)? = model.canEdit ? { noteEditor = model.editor($0) } : nil
             List {
                 Section {
                     header(page.person, birthday: settings.shownBirthday(page.person.birthday))
@@ -27,19 +29,20 @@ struct ContactView: View {
                                birthday: settings.shownBirthday(tie.other.birthday))
                     }
                 }
-                ForEach(sections.filter { $0.group != .communication && $0.group != .notes }, id: \.group,
-                        content: DetailSectionView.init)
+                ForEach(sections.filter { $0.group != .communication }, id: \.group, content: DetailSectionView.init)
                 ReminderSection(rows: reminderRows(for: page.person, today: CalendarDay(.now, in: .current)))
                 switch historyLayout {
                 case .separate:
                     ActivitySections(activities: page.activities)
-                    ForEach(sections.filter { $0.group == .notes }, id: \.group, content: DetailSectionView.init)
+                    NotesSection(rows: noteRows(page.person.details.notes), contact: id, open: openNote)
                 case .timeline:
-                    TimelineSections(items: page.timeline)
+                    TimelineSections(items: page.timeline, openNote: openNote)
+                    NotesSection(rows: [], contact: id, open: openNote)
                 }
             }
             .navigationTitle(page.person.displayName)
             .navigationBarTitleDisplayMode(.inline)
+            .sheet(item: $noteEditor) { NoteEditorSheet(editor: $0) }
         } else {
             ContentUnavailableView(
                 "Contact Not Found",
@@ -90,13 +93,38 @@ private struct DetailSectionView: View {
     }
 }
 
+/// Notes with their ids, then Add Note when the app can edit. No notes and no editing, no section.
+private struct NotesSection: View {
+    let rows: [NoteRow]
+    let contact: ContactID
+    let open: ((EditTarget<NoteResource>) -> Void)?
+
+    var body: some View {
+        if !rows.isEmpty || open != nil {
+            Section("Notes") {
+                ForEach(rows) { item in
+                    DetailRowView(row: item.row, onTap: open.map { open in { open(.existing(item.id)) } })
+                }
+                if let open {
+                    Button("Add Note", systemImage: "plus") { open(.new(in: .contact(contact))) }
+                }
+            }
+        }
+    }
+}
+
 private struct DetailRowView: View {
     let row: DetailRow
+    var onTap: (() -> Void)?
 
     var body: some View {
         Group {
             if let url = row.action?.url {
                 Link(destination: url) { content }
+            } else if let onTap {
+                // Color.primary, not .primary: inside a Button, .primary resolves to the tint.
+                Button(action: onTap) { content.foregroundStyle(Color.primary) }
+                    .accessibilityHint("Opens the editor")
             } else {
                 content
             }
@@ -166,14 +194,15 @@ private struct ActivitySections: View {
 /// header.
 private struct TimelineSections: View {
     let items: [TimelineItem]
+    let openNote: ((EditTarget<NoteResource>) -> Void)?
 
     var body: some View {
         ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
             let header = index == 0 ? "Timeline" : nil
             switch item {
-            case .note(_, let row):
+            case .note(let item):
                 Section {
-                    DetailRowView(row: row)
+                    DetailRowView(row: item.row, onTap: openNote.map { open in { open(.existing(item.id)) } })
                 } header: {
                     if let header { Text(header) }
                 }

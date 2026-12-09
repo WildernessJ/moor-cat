@@ -117,15 +117,21 @@ func detailSections(for person: Person, settings: FieldSettings, maps: MapsApp) 
         textRow(name, person.details.customFields[name] ?? "")
     }
     sections.append(DetailSection(group: .custom, title: "Custom Fields", rows: custom))
-    let notes = person.details.notes.notes.compactMap(noteRow)
-    sections.append(DetailSection(group: .notes, title: "Notes", rows: notes))
     return sections.filter { !$0.rows.isEmpty }
 }
 
-/// A note as both contact page layouts show it: its day as the label, the trimmed content as the
-/// value. Nil when the note holds only whitespace.
-func noteRow(_ note: Note) -> DetailRow? {
-    textRow(note.date.formattedMeerkatDay, note.content).first
+/// A note as both contact page layouts show it, with the note, so a tap can open it.
+struct NoteRow: Identifiable, Hashable, Sendable {
+    let note: Note
+    /// The note's day as the label, the trimmed content as the value.
+    let row: DetailRow
+
+    var id: UInt { note.id }
+}
+
+/// Newest first. A note that holds only whitespace gets no row.
+func noteRows(_ notes: ContactNotes) -> [NoteRow] {
+    notes.notes.compactMap { note in textRow(note.date.formattedMeerkatDay, note.content).first.map { NoteRow(note: note, row: $0) } }
 }
 
 /// The contact's circles as one line for the page header, in Meerkat's order; nil when there are
