@@ -6,7 +6,8 @@ _Last updated: 2026-12-09_
 - Nothing is released; the GitHub repo is private. Goals: `docs/GOALS.md`.
 - Notes are editable (#77, PR #87, ADR-0011): create, edit and delete on a contact page and in
   the Journal, through the shared write layer the next editing issues reuse. Checked on the dev
-  server (1.8.0) and a throwaway 1.6.0 server with `MEERKAT_ALLOW_WRITES=1 make live-check`.
+  server (1.8.0) and a throwaway 1.6.0 server with `MEERKAT_ALLOW_WRITES=1 make live-check`. Jason
+  checked add, edit, delete, the conflict alert and large text on his phone (2026-12-09).
 - Everything else is read-only apart from sign-in and sign-out. It has these tabs: Contacts (search,
   circle filter, contact page), Birthdays, Reminders and Journal. It also has Settings, an
   offline snapshot, password or token sign-in, and support for Meerkat 1.5.0 and later
@@ -41,8 +42,6 @@ TestFlight builds go on as before.
 - Jason's own Meerkat use is on trial. It waits on meerkat-crm#345, a CardDAV bug, not this API.
 
 ## Unverified
-- #77 (PR #87) on Jason's phone: add, edit and delete a contact note and a journal note, the
-  conflict alert, and the editor at his text size.
 - Open decision (#77): the first journal note can only be made on the web, because the Journal
   tab hides until one exists (ADR-0007). Reload after a conflict discards the draft.
 - Build `20261208.2056` has not been seen in TestFlight or on the phone.
