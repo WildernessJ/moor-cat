@@ -29,7 +29,7 @@ struct SettingsView: View {
         NavigationStack {
             Form {
                 Section("Account") {
-                    LabeledContent("Server", value: server.url.host() ?? server.url.absoluteString)
+                    LabeledContent("Server") { HostNameText(server.url.host() ?? server.url.absoluteString) }
                     LabeledContent("Last updated", value: model.snapshot?.fetchedAt
                         .formatted(date: .abbreviated, time: .shortened) ?? "Not yet")
                     if let notice = model.snapshot?.missingFeatures.notice {
@@ -83,5 +83,27 @@ struct SettingsView: View {
         let marketing = info["CFBundleShortVersionString"] as? String ?? "?"
         let build = info["CFBundleVersion"] as? String ?? "?"
         return "\(marketing) (\(build))"
+    }
+}
+
+/// A host name that wraps at large text sizes without hyphens that are not in it (#84). It breaks
+/// after a dot first. A label too long for one line breaks between letters: the `zxx` language
+/// ("no linguistic content") has no hyphenation dictionary. A hyphen in the name never ends a line,
+/// so every hyphen on screen is part of the name. VoiceOver reads the name as it is.
+struct HostNameText: View {
+    let host: String
+
+    init(_ host: String) { self.host = host }
+
+    var body: some View {
+        Text(Self.wrappable(host))
+            .typesettingLanguage(Locale.Language(identifier: "zxx"))
+            .accessibilityLabel(host)
+    }
+
+    /// Adds a zero-width space after each dot and makes each hyphen non-breaking (U+2011).
+    nonisolated static func wrappable(_ host: String) -> String {
+        host.replacingOccurrences(of: ".", with: ".\u{200B}")
+            .replacingOccurrences(of: "-", with: "\u{2011}")
     }
 }
