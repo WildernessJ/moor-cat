@@ -25,6 +25,8 @@ _Last updated: 2026-12-09_
 ## Next up
 The App Store release waits until the app edits every resource it shows (ADR-0011, #76).
 TestFlight builds go on as before.
+7. Small fixes: `[session]` #89 "New Journal Note" wording, `[session]` #88 names as
+   First "Nickname" Last.
 8. Editing, part 1: `[pstack]` #78 reminders.
 9. Editing, part 2: `[pstack]` #79 activities, `[pstack]` #80 contact fields and new contacts.
 10. Editing, part 3: `[pstack]` #81 relationships, `[pstack]` #82 employment history,
@@ -42,6 +44,7 @@ TestFlight builds go on as before.
 - Jason's own Meerkat use is on trial. It waits on meerkat-crm#345, a CardDAV bug, not this API.
 
 ## Unverified
+- #90 (seed-dev diary text for journal notes) waits for the next dev reseed.
 - Open decision (#77): the first journal note can only be made on the web, because the Journal
   tab hides until one exists (ADR-0007). Reload after a conflict discards the draft.
 - Build `20261208.2056` has not been seen in TestFlight or on the phone.
