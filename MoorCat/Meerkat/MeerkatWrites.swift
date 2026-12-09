@@ -16,6 +16,9 @@ protocol EditableResource: Sendable {
     static func createPath(in parent: Parent) -> String
     /// The list the failed-POST check reads.
     static func list(in parent: Parent) -> Locator.List
+    /// The keys of `parent`'s records that the snapshot holds. Only to tell a new record from
+    /// known ones after a failed POST, never to build a body.
+    static func knownKeys(in parent: Parent, of snapshot: Snapshot) -> Set<Key>
     /// The reply's wrapper key on PUT and POST (`{"message", "note": {...}}`).
     static var replyKey: String { get }
     /// Keys that hold records of another resource (a note's `contact`). They are left out of the
@@ -31,6 +34,9 @@ protocol EditableResource: Sendable {
     static func newRecord(_ draft: Draft, in parent: Parent) -> JSONObject
     /// Why Save is not allowed; empty means it is.
     static func problems(_ draft: Draft) -> [String]
+    /// The snapshot after a landed write, or nil when only a refresh can tell. Applying it twice
+    /// must give what applying it once does: a refresh replays it on data that may hold it already.
+    static func patch(_ snapshot: Snapshot, _ change: RecordChange<Value>) -> Snapshot?
 }
 
 enum Locator: Sendable {

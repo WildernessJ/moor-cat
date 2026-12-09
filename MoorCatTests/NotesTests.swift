@@ -87,3 +87,34 @@ import Testing
         Note(id: id, date: try! Date.ISO8601FormatStyle().parse(date), content: content ?? "n\(id)")
     }
 }
+
+@Suite struct NotePatchTests {
+    @Test func upsertingTwiceEqualsOnceAndKeepsTheOrder() {
+        let notes = ContactNotes([note(1, "2026-01-01T00:00:00Z"), note(2, "2026-03-01T00:00:00Z")])
+        let moved = note(1, "2026-06-01T00:00:00Z")
+        #expect(notes.upserting(moved).notes.map(\.id) == [1, 2])
+        #expect(notes.upserting(moved).upserting(moved) == notes.upserting(moved))
+        #expect(Journal(notes.notes).upserting(moved).upserting(moved) == Journal(notes.notes).upserting(moved))
+    }
+
+    @Test func removingAnAbsentNoteChangesNothing() {
+        let notes = ContactNotes([note(1, "2026-01-01T00:00:00Z")])
+        #expect(notes.removing(9) == notes)
+        #expect(notes.removing(1) == .empty)
+        #expect(Journal(notes.notes).removing(9) == Journal(notes.notes))
+    }
+
+    @Test func aNoteOnAContactOutsideTheSnapshotNeedsARefresh() {
+        let snapshot = Sample.snapshot(Directory(people: [Sample.person(1, "Alice")], rows: []))
+        let elsewhere = HomedNote(note: note(5, "2026-01-01T00:00:00Z"), home: .contact(ContactID(rawValue: 2)))
+        #expect(NoteResource.patch(snapshot, .saved(elsewhere)) == nil)
+        let here = HomedNote(note: note(5, "2026-01-01T00:00:00Z"), home: .contact(ContactID(rawValue: 1)))
+        let patched = NoteResource.patch(snapshot, .saved(here))
+        #expect(patched?.directory.page(for: ContactID(rawValue: 1))?.person.details.notes.notes.map(\.id) == [5])
+        #expect(patched?.fetchedAt == snapshot.fetchedAt)
+    }
+
+    private func note(_ id: UInt, _ date: String) -> Note {
+        Note(id: id, date: try! Date.ISO8601FormatStyle().parse(date), content: "n\(id)")
+    }
+}

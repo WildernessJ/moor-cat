@@ -38,6 +38,14 @@ enum NoteResource: EditableResource {
         }
     }
 
+    static func knownKeys(in home: NoteHome, of snapshot: Snapshot) -> Set<UInt> {
+        let notes = switch home {
+        case .contact(let id): snapshot.directory.page(for: id)?.person.details.notes.notes ?? []
+        case .journal: snapshot.journal.notes
+        }
+        return Set(notes.map(\.id))
+    }
+
     static let replyKey = "note"
     static let expansionKeys: Set<String> = ["contact"]
 
@@ -85,6 +93,24 @@ enum NoteResource: EditableResource {
             return ["A note can hold up to \(maxLength.formatted()) characters."]
         }
         return []
+    }
+
+    /// Built from the server's reply, not the draft.
+    static func patch(_ snapshot: Snapshot, _ change: RecordChange<HomedNote>) -> Snapshot? {
+        let (value, saved) = switch change {
+        case .saved(let value): (value, true)
+        case .deleted(let value): (value, false)
+        }
+        let note = value.note
+        switch value.home {
+        case .journal:
+            return snapshot.replacing(journal: saved ? snapshot.journal.upserting(note) : snapshot.journal.removing(note.id))
+        case .contact(let id):
+            let directory = snapshot.directory.updatingDetails(of: id) { details in
+                details.notes = saved ? details.notes.upserting(note) : details.notes.removing(note.id)
+            }
+            return directory.map { snapshot.replacing(directory: $0) }
+        }
     }
 
     private static func wireDate(_ day: CalendarDay) -> String {
