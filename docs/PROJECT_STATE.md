@@ -46,7 +46,8 @@ TestFlight builds go on as before.
 ## Unverified
 - #90 (seed-dev diary text for journal notes) waits for the next dev reseed.
 - Open decision (#77): the first journal note can only be made on the web, because the Journal
-  tab hides until one exists (ADR-0007). Reload after a conflict discards the draft.
+  tab hides until one exists (ADR-0007). Reload after a conflict discards the draft, which
+  Jason checked and accepted (2026-12-09).
 - Build `20261208.2056` has not been seen in TestFlight or on the phone.
 - No live-check has run against Jason's real data, only phone spot checks (2026-12-07).
 - App Review can still question ADR-0006 (CryptoKit read as OS encryption) and ADR-0010 ("Data
