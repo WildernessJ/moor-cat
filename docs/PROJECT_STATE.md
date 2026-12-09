@@ -4,7 +4,7 @@ _Last updated: 2026-12-08_
 
 ## Live now
 - Nothing is released; the GitHub repo is still private. Goals: `docs/GOALS.md` (public,
-  open-source under MIT per ADR-0001, read-only first, offline cache).
+  open-source under MIT per ADR-0001, App Store only once it edits, offline cache).
 - The app signs in with a server URL and API token (Keychain only), searches contacts and shows
   outgoing and incoming relationships (ADR-0002). It saves the last download as an encrypted file
   and shows it offline (ADR-0003). The contact page shows every contact field the account enables
@@ -97,12 +97,16 @@ _Last updated: 2026-12-08_
   2026-12-07, with the journal check (PR #67): 1,008 contacts, 84 journal notes, 0 mismatches.
 
 ## Next up
-Plan to 1.0, approved by Jason 2026-12-04: the snapshot holds contact details (ADR-0004),
-TestFlight starts after group 3, and password sign-in is in 1.0.
-8. Badge: **Decide first** `[session]` #61 overdue badge on the Reminders tab (decide after some
+The App Store release waits on editing (Jason, 2026-12-08); the version number does not
+matter. TestFlight builds go on as before. The earlier plan to a read-only 1.0 (approved
+2026-12-04) is replaced.
+8. Editing: **Decide first** `[session]` #76 editing design (scope, create and delete,
+   conflicts on `PUT`, offline, older servers), then an ADR and one issue per resource.
+9. Badge: **Decide first** `[session]` #61 overdue badge on the Reminders tab (decide after some
    days of using the tab on real data).
-9. Release: **Decide first** `[session]` #28 listing (icon approved in #57; needs a privacy
-   policy URL, ADR-0010), **Decide first** `[session]` #29 public repo and submission.
+10. Release, after editing: **Decide first** `[session]` #28 listing (icon approved in #57;
+    needs a privacy policy URL, ADR-0010), **Decide first** `[session]` #29 public repo and
+    submission.
 
 ## Holds
 - OIDC sign-in waits on meerkat-crm#348 (filed by Jason 2026-12-08): a sign-in flow for native
