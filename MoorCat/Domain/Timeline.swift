@@ -31,6 +31,10 @@ struct ContactNotes: Hashable, Sendable {
     }
 
     static let empty = ContactNotes([])
+
+    /// Adds the note, or replaces the one with its id.
+    func upserting(_ note: Note) -> ContactNotes { ContactNotes(notes.filter { $0.id != note.id } + [note]) }
+    func removing(_ id: UInt) -> ContactNotes { ContactNotes(notes.filter { $0.id != id }) }
 }
 
 /// Meerkat's notes that belong to no contact, newest first and one per id: offset paging can send
@@ -43,6 +47,10 @@ struct Journal: Hashable, Sendable {
     }
 
     static let empty = Journal([])
+
+    /// Adds the note, or replaces the one with its id.
+    func upserting(_ note: Note) -> Journal { Journal(notes.filter { $0.id != note.id } + [note]) }
+    func removing(_ id: UInt) -> Journal { Journal(notes.filter { $0.id != id }) }
 
     /// Folded like the contact search, so the search works offline and finds at least what
     /// Meerkat's `LIKE` would.

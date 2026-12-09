@@ -108,7 +108,7 @@ struct Person: Identifiable, Hashable, Sendable {
     let isArchived: Bool
     let thumbnailJPEG: Data?
     let photo: PhotoRef?
-    let details: ContactDetails
+    var details: ContactDetails
     /// In Meerkat's order. Matched exactly, as Meerkat's `circle` filter does.
     var circles: [String] = []
 
@@ -308,6 +308,13 @@ struct Directory: Sendable {
         return ContactPage(person: person, outgoing: outgoing, incoming: incoming, activities: activities)
     }
 
+    /// Nil when the contact isn't in the directory.
+    func updatingDetails(of id: ContactID, _ change: (inout ContactDetails) -> Void) -> Directory? {
+        guard var person = peopleByID[id] else { return nil }
+        change(&person.details)
+        return Directory(people: people.map { $0.id == id ? person : $0 }, rows: rows, activities: activities)
+    }
+
     private func resolve(_ id: ContactID?, _ row: RelationshipRow) -> RelatedPerson {
         if let id, let person = peopleByID[id] { return .contact(person) }
         return .unlinked(name: row.name, birthday: row.birthday, gender: row.gender)
@@ -335,6 +342,12 @@ struct Snapshot: Sendable {
         self.fieldSettings = fieldSettings
         self.missingFeatures = missingFeatures
         self.fetchedAt = fetchedAt
+    }
+
+    /// `fetchedAt` stays: it says when the server last sent everything.
+    func replacing(directory: Directory? = nil, journal: Journal? = nil) -> Snapshot {
+        Snapshot(directory: directory ?? self.directory, journal: journal ?? self.journal, fieldSettings: fieldSettings,
+                 missingFeatures: missingFeatures, fetchedAt: fetchedAt)
     }
 }
 
