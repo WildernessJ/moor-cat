@@ -11,3 +11,8 @@
   turns hyphenation off (#84). In a scratch render, `UIWindow(frame:)` is deprecated in iOS 26 and
   fails the build. Use `UIWindow(windowScene:)` with the test host's scene, and keep the window at
   phone height: a 4000-point window drew blank.
+
+- **A throwaway Meerkat on Unraid needs SWAG's network and a name without dots.** Run
+  `docker network connect holdy-bridge <name>` after `docker run`, or SWAG answers 502. The SWAG
+  certificate is `*.home.example.org`, which covers one level only, so `meerkat-v1.6.0.home.example.org`
+  fails TLS. Use `meerkat-v160` (2026-12-09).
