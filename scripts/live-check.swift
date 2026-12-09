@@ -16,17 +16,28 @@ struct LiveCheck {
         guard let server = ServerURL(userInput: rawURL) else { exit("MEERKAT_URL must be an https:// address.", 2) }
         guard let token = APIToken(userInput: rawToken) else { exit("MEERKAT_TOKEN must start with meerkat_.", 2) }
         let secret = rawToken.trimmingCharacters(in: .whitespacesAndNewlines)
+        // Opt-in, because live-check is sometimes pointed at a server with real data.
+        let allowWrites = env["MEERKAT_ALLOW_WRITES"] == "1"
+        let writesOnly = env["MEERKAT_WRITES_ONLY"] == "1"
+        if writesOnly && !allowWrites { exit("MEERKAT_WRITES_ONLY=1 needs MEERKAT_ALLOW_WRITES=1.", 2) }
         if let username = env["MEERKAT_USERNAME"], let password = env["MEERKAT_PASSWORD"],
            !username.isEmpty, !password.isEmpty {
             await checkPasswordSignIn(server: server, username: username, password: password)
         }
 
+        let client = MeerkatClient(credentials: Credentials(server: server, token: token))
         let snapshot: Snapshot
         do {
-            snapshot = try await MeerkatClient(credentials: Credentials(server: server, token: token)).snapshot()
+            snapshot = try await client.snapshot()
         } catch {
             exit("Snapshot fetch failed: \(error)", 2)
         }
+        if allowWrites {
+            await checkNoteWrites(client, snapshot)
+        } else {
+            print("note writes: skipped; MEERKAT_ALLOW_WRITES=1 creates, edits and deletes test notes on this server")
+        }
+        if writesOnly { Foundation.exit(0) }
         let directory = snapshot.directory
         let hasJobs = !snapshot.missingFeatures.contains(.employmentHistory)
         print("server lacks: \(snapshot.missingFeatures.map(\.rawValue).sorted())")
@@ -359,6 +370,84 @@ struct LiveCheck {
         } catch {
             exit("Checking the revoked token failed: \(error). \(leftover)", 1)
         }
+    }
+
+    /// Creates, edits and deletes one note on a contact and one in the journal through the app's
+    /// write layer, checking each step with a fresh GET. Deletes what it made if a step fails.
+    static func checkNoteWrites(_ client: MeerkatClient, _ snapshot: Snapshot) async {
+        let people = snapshot.directory.people
+        guard let contact = people.first(where: { !$0.isArchived }) ?? people.first else {
+            exit("note writes: the account has no contact to put a test note on.", 2)
+        }
+        let stamp = Date.now.formatted(.iso8601)
+        var made: [UInt] = []
+        for (home, label) in [(NoteHome.contact(contact.id), "contact \(contact.id.rawValue)"), (.journal, "journal")] {
+            do {
+                try await noteRoundTrip(client, home: home, content: "Moor Cat live-check \(stamp), \(label)",
+                                        known: NoteResource.knownKeys(in: home, of: snapshot)) { made.append($0) }
+                print("note writes (\(label)): created, edited, moved a day, deleted, each checked with a GET: ok")
+            } catch {
+                print("MISMATCH note writes (\(label)): \(error)")
+                for id in made {
+                    try? await Task.sleep(for: pause)
+                    if let copy = try? await client.fetch(NoteResource.self, id) {
+                        do throws(WriteFailure<NoteResource>) {
+                            try await client.delete(copy)
+                        } catch {
+                            print("live-check: delete the test note \(id) by hand: \(error)")
+                        }
+                    }
+                }
+                Foundation.exit(1)
+            }
+        }
+    }
+
+    private struct WriteCheckFailed: Error, CustomStringConvertible {
+        let description: String
+    }
+
+    private static func noteRoundTrip(_ client: MeerkatClient, home: NoteHome, content: String, known: Set<UInt>,
+                                      made: (UInt) -> Void) async throws {
+        func check(_ id: UInt, _ draft: NoteDraft, _ step: String) async throws {
+            try? await Task.sleep(for: pause)
+            let read = try await client.fetch(NoteResource.self, id)
+            guard NoteResource.draft(of: read.value) == draft, read.value.home == home else {
+                throw WriteCheckFailed(description: "after \(step), GET notes/\(id) holds \(read.value), expected \(draft) in \(home)")
+            }
+        }
+        let today = CalendarDay(.now, in: .current)
+        var draft = NoteDraft(content: content, day: today)
+        try? await Task.sleep(for: pause)
+        let created = try await client.create(NoteResource.self, draft, in: home, knownKeys: known, checkFirst: false)
+        made(created.key)
+        try await check(created.key, draft, "create")
+
+        try? await Task.sleep(for: pause)
+        let opened = try await client.fetch(NoteResource.self, created.key)
+        draft.content += " (edited)"
+        try? await Task.sleep(for: pause)
+        _ = try await client.update(opened, to: draft)
+        try await check(created.key, draft, "editing the content")
+
+        try? await Task.sleep(for: pause)
+        let reopened = try await client.fetch(NoteResource.self, created.key)
+        draft.day = CalendarDay(Date.now.addingTimeInterval(-86_400), in: .current)
+        try? await Task.sleep(for: pause)
+        _ = try await client.update(reopened, to: draft)
+        try await check(created.key, draft, "moving the day")
+
+        try? await Task.sleep(for: pause)
+        try await client.delete(try await client.fetch(NoteResource.self, created.key))
+        try? await Task.sleep(for: pause)
+        let gone: Bool
+        do throws(MeerkatError) {
+            _ = try await client.fetch(NoteResource.self, created.key)
+            gone = false
+        } catch .notFound {
+            gone = true
+        }
+        if !gone { throw WriteCheckFailed(description: "GET notes/\(created.key) still answers after the delete") }
     }
 
     static func exit(_ message: String, _ code: Int32) -> Never {
