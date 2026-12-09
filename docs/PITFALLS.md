@@ -4,3 +4,10 @@
   `meerkatcrm/meerkat-crm` is on `main`, which has routes that 1.8.0 lacks, such as
   `DELETE /contacts/:id/profile_picture` (2026-12-09). Run `git checkout v<ver>` before you read
   `backend/routes/routes.go` or a handler, and check the oldest supported tag (ADR-0009) as well.
+
+- **SwiftUI hyphenates long words at large text sizes, and has no public switch to stop it.**
+  A host name or other identifier can show hyphens that are not in it. Use `HostNameText`
+  (`SettingsView.swift`) or its method: `.typesettingLanguage(Locale.Language(identifier: "zxx"))`
+  turns hyphenation off (#84). In a scratch render, `UIWindow(frame:)` is deprecated in iOS 26 and
+  fails the build. Use `UIWindow(windowScene:)` with the test host's scene, and keep the window at
+  phone height: a 4000-point window drew blank.
