@@ -70,6 +70,13 @@ _Last updated: 2026-12-08_
   error and Try Again on a first launch offline, Airplane Mode and VPN-off away from home with
   the saved contacts, recovery with the VPN on, and no Settings line on his 1.8.0 server
   (2026-12-08, `make device` build).
+- Timeline setting (#47, PR #75): Settings > Contact Page > Timeline (off by default, key
+  `contact-history-layout`) shows a contact's notes and activities as one "Timeline" list in
+  Meerkat's web order: date newest first, a note before an activity on the same date, then the
+  higher id. Reminder completions, which Meerkat's timeline also shows, are not fetched. Live UI
+  test passed on dev (2026-12-08). Jason checked it on his phone: off as before, on as one
+  newest-first Timeline, the choice kept across launches, and the largest text size (2026-12-08,
+  `make device` build).
 - Export compliance is settled (ADR-0006, PR #45): `ITSAppUsesNonExemptEncryption = NO`, no App
   Store in France for now, no BIS annual report. App Store Connect asked no encryption questions
   for the first build.
@@ -92,9 +99,8 @@ _Last updated: 2026-12-08_
 ## Next up
 Plan to 1.0, approved by Jason 2026-12-04: the snapshot holds contact details (ADR-0004),
 TestFlight starts after group 3, and password sign-in is in 1.0.
-8. Timeline and badge: `[pstack]` #47 setting to merge notes and activities into one timeline
-   (off by default), **Decide first** `[session]` #61 overdue badge on the Reminders tab (decide
-   after some days of using the tab on real data).
+8. Badge: **Decide first** `[session]` #61 overdue badge on the Reminders tab (decide after some
+   days of using the tab on real data).
 9. Release: **Decide first** `[session]` #28 listing (icon approved in #57; needs a privacy
    policy URL, ADR-0010), **Decide first** `[session]` #29 public repo and submission.
 
@@ -115,6 +121,8 @@ TestFlight starts after group 3, and password sign-in is in 1.0.
   order, so two web notes from the same day can appear in the other order there.
 - ADR-0010's "Data Not Collected" rests on reading Apple's definition of "collect": Apple has no
   statement about a server the user runs. App Review may read it more widely.
+- The live UI Timeline step checks the "Activities" and "Notes" headers are absent only on the
+  screen where it found the rows; XCUITest sees on-screen rows only.
 - Build `20261208.2056`: not yet seen in TestFlight or on the phone.
 - ADR-0006 rests on reading CryptoKit as encryption within the OS; Apple has not said so. App
   Store Connect skipped the encryption questions for the first build; App Review may still ask.
