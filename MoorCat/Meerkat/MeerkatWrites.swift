@@ -1,0 +1,281 @@
+import Foundation
+
+/// What the write layer needs to know about one Meerkat resource: wire facts and pure functions
+/// only. No conformance sends a request. One conformance per editing issue (#77 to #83).
+protocol EditableResource: Sendable {
+    associatedtype Key: Hashable, Sendable
+    /// The domain value parsed from one record.
+    associatedtype Value: Hashable, Sendable
+    /// What the form edits.
+    associatedtype Draft: Equatable, Sendable
+    /// Where a create goes.
+    associatedtype Parent: Hashable, Sendable
+
+    static func locate(_ key: Key) -> Locator
+    static func key(of value: Value) -> Key
+    static func createPath(in parent: Parent) -> String
+    /// The list the failed-POST check reads.
+    static func list(in parent: Parent) -> Locator.List
+    /// The reply's wrapper key on PUT and POST (`{"message", "note": {...}}`).
+    static var replyKey: String { get }
+    /// Keys that hold records of another resource (a note's `contact`). They are left out of the
+    /// conflict check, because editing the contact is not editing the note, and out of the body.
+    static var expansionKeys: Set<String> { get }
+
+    static func parse(_ record: JSONObject) -> Value?
+    static func draft(of value: Value) -> Draft
+    static func newDraft(today: Date) -> Draft
+    /// Only the keys whose draft value differs from `base`, in wire form.
+    static func edits(_ draft: Draft, from base: Draft) -> JSONObject
+    /// A create has no server JSON to start from, so its body is the draft (ADR-0011 governs updates).
+    static func newRecord(_ draft: Draft, in parent: Parent) -> JSONObject
+    /// Why Save is not allowed; empty means it is.
+    static func problems(_ draft: Draft) -> [String]
+}
+
+enum Locator: Sendable {
+    /// The record's own endpoint, such as `notes/7`.
+    case record(String)
+
+    struct List: Sendable {
+        let path: String
+        let itemsKey: String
+        let paged: Bool
+    }
+}
+
+enum RecordChange<Value: Hashable & Sendable>: Hashable, Sendable {
+    /// Created or updated.
+    case saved(Value)
+    /// The opened value, so the patch knows where it lived.
+    case deleted(Value)
+}
+
+/// A record as the server sent it on a GET, PUT or POST reply. Only this file can make one, so
+/// every update and delete starts from the server, never from the snapshot (ADR-0004, ADR-0011).
+struct ServerCopy<R: EditableResource>: Equatable, Sendable {
+    let value: R.Value
+    var key: R.Key { R.key(of: value) }
+    fileprivate let record: JSONObject
+
+    fileprivate init?(_ record: JSONObject) {
+        guard let value = R.parse(record) else { return nil }
+        self.value = value
+        self.record = record
+    }
+
+    /// What "differs" means for the conflict check: any key outside `R.expansionKeys` added,
+    /// removed or changed. `UpdatedAt` counts on purpose: any write since the screen opened is a
+    /// conflict, even one to a field the app doesn't show.
+    fileprivate var comparable: JSONObject { record.filter { !R.expansionKeys.contains($0.key) } }
+
+    /// True when this copy is `base` with exactly `edits` applied, ignoring `UpdatedAt`: an
+    /// earlier attempt landed, or someone made the identical change.
+    fileprivate func holds(_ edits: JSONObject, over base: ServerCopy) -> Bool {
+        let ignored = R.expansionKeys.union(["UpdatedAt"]).union(edits.keys)
+        let others = Set(record.keys).union(base.record.keys).subtracting(ignored)
+        return edits.allSatisfy { record[$0.key] == $0.value } && others.allSatisfy { record[$0] == base.record[$0] }
+    }
+}
+
+/// The only body `send` accepts. Anyone can read it; only this file can make one.
+struct WriteBody: Sendable {
+    let data: Data
+
+    fileprivate init(_ object: JSONObject) {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+        // JSONEncoder throws only for a non-finite number, and JSONValue encodes those as null.
+        data = try! encoder.encode(object)
+    }
+}
+
+/// Each case is one thing the editor tells the user, with its own button.
+enum WriteFailure<R: EditableResource>: Error, Equatable {
+    /// The second GET differs from the opened copy; this is the server's copy. Nothing was written.
+    case changedOnServer(ServerCopy<R>)
+    /// The record is gone (404 on the second GET or on the PUT). Nothing was written.
+    case gone
+    /// Meerkat refused the body. Trying again won't help.
+    case rejected(message: String)
+    /// Nothing was written: the request never reached Meerkat, Meerkat refused it before the
+    /// handler, or the list check found no new record. Trying again resends.
+    case notSaved(MeerkatError)
+    /// The write may have landed and the check couldn't tell. Trying again checks before it resends.
+    case outcomeUnknown(MeerkatError)
+}
+
+extension MeerkatError {
+    /// False only when the server certainly did not run the write.
+    var mayHaveReachedServer: Bool {
+        switch self {
+        case .unreachable(let code): !Self.neverSent.contains(code)
+        // Meerkat answered with its envelope. Its creates are one insert, so an error reply means no row.
+        case .tokenRejected, .notFound, .rateLimited, .server, .serverTooOld: false
+        // A proxy's 502 or 504 can come after it forwarded the request.
+        case .notMeerkat: true
+        // A 2xx whose body couldn't be read: the write very likely landed.
+        case .unexpectedResponse: true
+        }
+    }
+
+    /// Failures before a request byte reached the server.
+    private static let neverSent: Set<URLError.Code> = [
+        .notConnectedToInternet, .dataNotAllowed, .internationalRoamingOff, .cannotFindHost, .dnsLookupFailed,
+        .cannotConnectToHost, .secureConnectionFailed, .serverCertificateUntrusted, .serverCertificateHasBadDate,
+        .serverCertificateHasUnknownRoot, .serverCertificateNotYetValid, .clientCertificateRejected,
+        .clientCertificateRequired, .appTransportSecurityRequiresSecureConnection, .badURL, .unsupportedURL,
+    ]
+}
+
+extension MeerkatClient {
+    /// ADR-0011 step 1. 404 is `.notFound`.
+    func fetch<R: EditableResource>(_: R.Type, _ key: R.Key) async throws(MeerkatError) -> ServerCopy<R> {
+        let path = Self.path(of: R.locate(key))
+        guard let copy = ServerCopy<R>(try await get(path, query: [], as: JSONObject.self)) else {
+            throw .unexpectedResponse(context: path)
+        }
+        return copy
+    }
+
+    /// ADR-0011 steps 2 and 3, and safe to call again after any failure.
+    func update<R: EditableResource>(_ base: ServerCopy<R>, to draft: R.Draft)
+        async throws(WriteFailure<R>) -> ServerCopy<R> {
+        let edits = R.edits(draft, from: R.draft(of: base.value))
+        if edits.isEmpty { return base }
+        let latest = try await latestCopy(of: base)
+        if latest.comparable != base.comparable {
+            if latest.holds(edits, over: base) { return latest }
+            throw .changedOnServer(latest)
+        }
+        let path = Self.path(of: R.locate(base.key))
+        let body = WriteBody(base.comparable.merging(edits) { $1 })
+        do throws(MeerkatError) {
+            let (data, _) = try await send(path, method: "PUT", query: [], accept: "application/json", body: body)
+            if let copy = ServerCopy<R>(reply: data) { return copy }
+            if let copy = try? await fetch(R.self, base.key) { return copy }
+            throw .unexpectedResponse(context: path)
+        } catch .notFound {
+            throw .gone
+        } catch {
+            throw Self.failure(error)
+        }
+    }
+
+    /// POST, then after an ambiguous failure the list check (ADR-0011, "after a failed POST").
+    /// `knownKeys` are the parent's records the app already knew; a match outside them is ours.
+    /// `checkFirst` is for a retry after `.outcomeUnknown`: look before posting again.
+    func create<R: EditableResource>(_: R.Type, _ draft: R.Draft, in parent: R.Parent, knownKeys: Set<R.Key>,
+                                     checkFirst: Bool) async throws(WriteFailure<R>) -> ServerCopy<R> {
+        if checkFirst {
+            do throws(MeerkatError) {
+                if let found = try await created(R.self, draft, in: parent, knownKeys: knownKeys) { return found }
+            } catch {
+                throw .outcomeUnknown(error)
+            }
+        }
+        let path = R.createPath(in: parent)
+        let failure: MeerkatError
+        do throws(MeerkatError) {
+            let (data, _) = try await send(path, method: "POST", query: [], accept: "application/json",
+                                           body: WriteBody(R.newRecord(draft, in: parent)))
+            if let copy = ServerCopy<R>(reply: data) { return copy }
+            failure = .unexpectedResponse(context: path)
+        } catch {
+            failure = error
+        }
+        guard failure.mayHaveReachedServer else { throw Self.failure(failure) }
+        do throws(MeerkatError) {
+            if let found = try await created(R.self, draft, in: parent, knownKeys: knownKeys) { return found }
+        } catch {
+            throw .outcomeUnknown(failure)
+        }
+        throw .notSaved(failure)
+    }
+
+    /// The same check as `update`, then DELETE. A 404 at either step is success: gone is the goal.
+    func delete<R: EditableResource>(_ base: ServerCopy<R>) async throws(WriteFailure<R>) {
+        let latest: ServerCopy<R>
+        do throws(WriteFailure<R>) {
+            latest = try await latestCopy(of: base)
+        } catch .gone {
+            return
+        }
+        if latest.comparable != base.comparable { throw .changedOnServer(latest) }
+        do throws(MeerkatError) {
+            _ = try await send(Self.path(of: R.locate(base.key)), method: "DELETE", query: [],
+                               accept: "application/json")
+        } catch .notFound {
+            return
+        } catch {
+            throw Self.failure(error)
+        }
+    }
+
+    private func latestCopy<R: EditableResource>(of base: ServerCopy<R>) async throws(WriteFailure<R>) -> ServerCopy<R> {
+        do throws(MeerkatError) {
+            return try await fetch(R.self, base.key)
+        } catch .notFound {
+            throw .gone
+        } catch {
+            throw .notSaved(error)
+        }
+    }
+
+    /// The first record in `parent`'s list that the app didn't know and that holds `draft`.
+    private func created<R: EditableResource>(_: R.Type, _ draft: R.Draft, in parent: R.Parent, knownKeys: Set<R.Key>)
+        async throws(MeerkatError) -> ServerCopy<R>? {
+        let list = R.list(in: parent)
+        var page = 1
+        var seen = 0
+        while true {
+            let query = list.paged
+                ? [URLQueryItem(name: "page", value: String(page)), URLQueryItem(name: "limit", value: "100")]
+                : []
+            let reply = try await get(list.path, query: query, as: JSONObject.self)
+            let items: [JSONValue]
+            switch reply[list.itemsKey] ?? .null {
+            case .array(let array): items = array
+            case .null: items = []
+            default: throw .unexpectedResponse(context: "\(list.path).\(list.itemsKey)")
+            }
+            for case .object(let record) in items {
+                if let copy = ServerCopy<R>(record), !knownKeys.contains(copy.key), R.draft(of: copy.value) == draft {
+                    return copy
+                }
+            }
+            seen += items.count
+            guard list.paged, !items.isEmpty, case .integer(let total)? = reply["total"], seen < total else {
+                return nil
+            }
+            page += 1
+        }
+    }
+
+    private static func path(of locator: Locator) -> String {
+        switch locator {
+        case .record(let path): path
+        }
+    }
+
+    private static func failure<R>(_ error: MeerkatError) -> WriteFailure<R> {
+        switch error {
+        case .notFound: .gone
+        case .server(code: "VALIDATION_ERROR", let message), .server(code: "INVALID_INPUT", let message),
+             .server(code: "MISSING_FIELD", let message):
+            .rejected(message: message)
+        case let error where error.mayHaveReachedServer: .outcomeUnknown(error)
+        default: .notSaved(error)
+        }
+    }
+}
+
+private extension ServerCopy {
+    /// From a PUT or POST reply, `{"message", "<replyKey>": {...}}`.
+    init?(reply data: Data) {
+        guard let reply = try? JSONDecoder().decode(JSONObject.self, from: data),
+              case .object(let record)? = reply[R.replyKey]
+        else { return nil }
+        self.init(record)
+    }
+}
