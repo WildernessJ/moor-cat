@@ -8,8 +8,7 @@ _Last updated: 2026-12-09_
   circle filter, contact page), Birthdays, Reminders and Journal. It also has Settings, an
   offline snapshot, password or token sign-in, and support for Meerkat 1.5.0 and later
   (ADR-0002 to ADR-0005, ADR-0007 to ADR-0009). Jason checked every merged feature on his
-  phone, through #47 (PR #75, 2026-12-08). #84 (PR #86) is merged but not yet checked on the
-  phone.
+  phone, through #84 (PR #86, 2026-12-09).
 - TestFlight (#18): record `org.holdy.moorcat`, version 0.1.0, internal group. Build
   `20261208.2056` (commit `ccbcad2`, through #26) was processing when last seen. Jason's iPhone
   has `20261206.2223`. Neither build has #27 (privacy manifest) or #47 (Timeline).
@@ -40,8 +39,6 @@ TestFlight builds go on as before.
 - Jason's own Meerkat use is on trial. It waits on meerkat-crm#345, a CardDAV bug, not this API.
 
 ## Unverified
-- #84 (PR #86): Settings at Jason's largest text size on the phone. The server name should show
-  no hyphen that is not in it. Checked only in simulator renders.
 - Build `20261208.2056` has not been seen in TestFlight or on the phone.
 - No live-check has run against Jason's real data, only phone spot checks (2026-12-07).
 - App Review can still question ADR-0006 (CryptoKit read as OS encryption) and ADR-0010 ("Data
