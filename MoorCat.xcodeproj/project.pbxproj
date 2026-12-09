@@ -21,6 +21,7 @@
 		3842642400FFF419B5915027 /* ReminderRowView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1C4BC054C2EE0252C0E62058 /* ReminderRowView.swift */; };
 		4398EDDEA907A3D841A941B6 /* RemindersView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E985E7AC7F01023544C8EED9 /* RemindersView.swift */; };
 		482E09F9A5E5053A78862726 /* MapsAppTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1D4B6F24D7D0C0BCD0E950C6 /* MapsAppTests.swift */; };
+		4EE6C52CA44F31C46DA694CE /* HostNameTextTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 536B56805B29BB663DD14080 /* HostNameTextTests.swift */; };
 		55AC5E02A14DD761FD643265 /* AppModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B70561A527C1ED81CEB53248 /* AppModelTests.swift */; };
 		5AA861629BDE17AF46ACEEAB /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 7839AB348D6ABF8C930C2FB8 /* PrivacyInfo.xcprivacy */; };
 		5AC43EC5915D7A1128C1BD14 /* DetailSectionsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8BF3CD3BA18077790172E3FC /* DetailSectionsTests.swift */; };
@@ -96,6 +97,7 @@
 		466B0B2A6149675BE7292379 /* SnapshotFileTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SnapshotFileTests.swift; sourceTree = "<group>"; };
 		497C2FF0206AF355060E68C8 /* MoorCatLiveUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = MoorCatLiveUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		4CBF1D23D5312D146EE9A311 /* CalendarDay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalendarDay.swift; sourceTree = "<group>"; };
+		536B56805B29BB663DD14080 /* HostNameTextTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HostNameTextTests.swift; sourceTree = "<group>"; };
 		55E1D0DCBF55CA46175273F9 /* SignInView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SignInView.swift; sourceTree = "<group>"; };
 		593F31250E7ABCBC1B394733 /* PartialDate+Formatted.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PartialDate+Formatted.swift"; sourceTree = "<group>"; };
 		59A4356496FCE19F61877F2A /* ContactListView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContactListView.swift; sourceTree = "<group>"; };
@@ -165,6 +167,7 @@
 				8BF3CD3BA18077790172E3FC /* DetailSectionsTests.swift */,
 				31473F052ECE67DD9EF21A31 /* DirectoryTests.swift */,
 				7BE12DCE16C34DB5A4BAE8D5 /* EmploymentTests.swift */,
+				536B56805B29BB663DD14080 /* HostNameTextTests.swift */,
 				1D4B6F24D7D0C0BCD0E950C6 /* MapsAppTests.swift */,
 				D467C63A461E7F24C60B3579 /* MeerkatClientTests.swift */,
 				A5DE526574B8820DD3530EA0 /* NotesTests.swift */,
@@ -394,6 +397,7 @@
 				02EE1E0C1DA2EBC06D0A2656 /* DirectoryTests.swift in Sources */,
 				EA270CF317092467F5A3C341 /* EmploymentTests.swift in Sources */,
 				BB6AD1D15270E87D28CA7F7A /* Fixtures.swift in Sources */,
+				4EE6C52CA44F31C46DA694CE /* HostNameTextTests.swift in Sources */,
 				482E09F9A5E5053A78862726 /* MapsAppTests.swift in Sources */,
 				0C5771CE00981117D8CBD444 /* MeerkatClientTests.swift in Sources */,
 				E12B9BFE32B038A4D4D631D6 /* NotesTests.swift in Sources */,
