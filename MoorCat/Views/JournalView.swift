@@ -9,11 +9,20 @@ struct JournalNoteLink: Hashable {
 struct JournalView: View {
     @Environment(AppModel.self) private var model
     @State private var query = ""
+    @State private var noteEditor: RecordEditor<NoteResource>?
 
     var body: some View {
         content
             .navigationTitle("Journal")
             .navigationDestination(for: JournalNoteLink.self) { JournalNoteView(id: $0.id) }
+            .toolbar {
+                if model.canEdit {
+                    Button("New Note", systemImage: "square.and.pencil") {
+                        noteEditor = model.editor(.new(in: .journal))
+                    }
+                }
+            }
+            .sheet(item: $noteEditor) { NoteEditorSheet(editor: $0) }
     }
 
     @ViewBuilder private var content: some View {
@@ -64,25 +73,38 @@ private struct JournalRow: View {
 
 struct JournalNoteView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    @State private var noteEditor: RecordEditor<NoteResource>?
     let id: UInt
 
     var body: some View {
-        if let note = model.snapshot?.journal.note(id) {
-            ScrollView {
-                Text(note.content)
-                    .textSelection(.enabled)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding()
-                    .accessibilityIdentifier("journal-note")
+        Group {
+            if let note = model.snapshot?.journal.note(id) {
+                ScrollView {
+                    Text(note.content)
+                        .textSelection(.enabled)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding()
+                        .accessibilityIdentifier("journal-note")
+                }
+                .navigationTitle(note.date.formattedMeerkatDay)
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    if model.canEdit {
+                        Button("Edit") { noteEditor = model.editor(.existing(id)) }
+                    }
+                }
+            } else {
+                ContentUnavailableView(
+                    "Note Unavailable",
+                    systemImage: "book",
+                    description: Text("It may have been deleted since the last refresh.")
+                )
             }
-            .navigationTitle(note.date.formattedMeerkatDay)
-            .navigationBarTitleDisplayMode(.inline)
-        } else {
-            ContentUnavailableView(
-                "Note Unavailable",
-                systemImage: "book",
-                description: Text("It may have been deleted since the last refresh.")
-            )
+        }
+        // Back to the list once the sheet has closed on a deleted note.
+        .sheet(item: $noteEditor, onDismiss: { if model.snapshot?.journal.note(id) == nil { dismiss() } }) {
+            NoteEditorSheet(editor: $0)
         }
     }
 }

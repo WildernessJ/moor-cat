@@ -26,6 +26,9 @@ final class AppModel {
     private var rateLimitedAt: Date?
     static let rateLimitPause: TimeInterval = 60
     private(set) var revocation: Task<Void, Never>?
+    /// Writes landed while a refresh was in flight. That refresh may have read the server before
+    /// them, so its result gets them again.
+    private var landedPatches: [(Snapshot) -> Snapshot?] = []
     private static let log = Logger(subsystem: "org.holdy.moorcat", category: "snapshot")
 
     /// Does no file I/O: the unit-test host builds one too.
@@ -131,6 +134,34 @@ final class AppModel {
         if inFlight == task { inFlight = nil }
     }
 
+    /// Signed in, with a snapshot to place a saved record in.
+    var canEdit: Bool { account != nil && snapshot != nil }
+
+    /// Nil when the app can't edit. The editor lands its write only while this account is still
+    /// signed in, so a save that finishes after a sign-out changes nothing.
+    func editor<R: EditableResource>(_ target: EditTarget<R>) -> RecordEditor<R>? {
+        guard let account, let snapshot else { return nil }
+        let knownKeys: Set<R.Key> = if case .new(let parent) = target { R.knownKeys(in: parent, of: snapshot) } else { [] }
+        let credentials = account.client.credentials
+        return RecordEditor(target: target, client: account.client, knownKeys: knownKeys) { [weak self] change in
+            await self?.land(change, R.self, for: credentials)
+        }
+    }
+
+    /// ADR-0011 step 4, from the server's reply: no refresh, which would spend a dozen requests of
+    /// the shared rate limit on every save.
+    private func land<R: EditableResource>(_ change: RecordChange<R.Value>, _: R.Type, for credentials: Credentials) async {
+        guard let account, account.client.credentials == credentials, let snapshot else { return }
+        let patch: (Snapshot) -> Snapshot? = { R.patch($0, change) }
+        if isRefreshing { landedPatches.append(patch) }
+        guard let patched = patch(snapshot) else {
+            Task { await refresh() }
+            return
+        }
+        self.snapshot = patched
+        await persist(patched, for: account)
+    }
+
     /// The current account's full photo of the person; nil when signed out or when there is none.
     func fullPhoto(for person: Person) async -> PhotoJPEG? {
         await account?.photos.photo(for: person)
@@ -143,19 +174,18 @@ final class AppModel {
             guard !Task.isCancelled else { return }
             snapshot = saved
         }
+        landedPatches = []
         do throws(MeerkatError) {
             let fresh = try await account.client.snapshot()
             guard !Task.isCancelled else { return }
-            snapshot = fresh
+            // A patch the server data already holds is a no-op: patches upsert and delete by id.
+            let current = landedPatches.reduce(fresh) { $1($0) ?? $0 }
+            landedPatches = []
+            snapshot = current
             refreshError = nil
             rateLimitedAt = nil
-            do {
-                try await file.save(fresh, key: account.key)
-            } catch {
-                let error = error as NSError
-                Self.log.error("Snapshot not saved: \(error.domain, privacy: .public) \(error.code, privacy: .public)")
-            }
-            await account.photos.retain(fresh.directory)
+            await persist(current, for: account)
+            await account.photos.retain(current.directory)
         } catch .tokenRejected {
             guard !Task.isCancelled else { return }
             forgetCredentials(notice: Self.message(for: .tokenRejected))
@@ -163,6 +193,15 @@ final class AppModel {
             guard !Task.isCancelled else { return }
             refreshError = error
             if error == .rateLimited { rateLimitedAt = .now }
+        }
+    }
+
+    private func persist(_ snapshot: Snapshot, for account: Account) async {
+        do {
+            try await file.save(snapshot, key: account.key)
+        } catch {
+            let error = error as NSError
+            Self.log.error("Snapshot not saved: \(error.domain, privacy: .public) \(error.code, privacy: .public)")
         }
     }
 
@@ -189,6 +228,7 @@ final class AppModel {
         snapshot = nil
         refreshError = nil
         rateLimitedAt = nil
+        landedPatches = []
         // Tidiness only: a file this misses, or a save that lands after it, is sealed with a key
         // the next account can't derive.
         file.remove()

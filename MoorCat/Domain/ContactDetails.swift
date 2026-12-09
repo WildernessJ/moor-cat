@@ -21,7 +21,7 @@ enum ContactField: String, CaseIterable, Sendable {
 }
 
 enum DetailGroup: Hashable, Sendable {
-    case communication, name, work, employment, personal, about, custom, notes
+    case communication, name, work, employment, personal, about, custom
 }
 
 /// The account's field choices from `GET /users/me`.
