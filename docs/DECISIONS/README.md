@@ -12,3 +12,4 @@
 | [ADR-0008](ADR-0008-journal-in-snapshot.md) | The journal rides in the snapshot | Accepted | 2026-12-07 |
 | [ADR-0009](ADR-0009-supported-meerkat-versions.md) | Moor Cat supports Meerkat 1.5.0 and later, and detects what an older server lacks | Accepted | 2026-12-08 |
 | [ADR-0010](ADR-0010-privacy-manifest-and-label.md) | Privacy manifest declares UserDefaults only, and the App Store label is "Data Not Collected" | Accepted | 2026-12-08 |
+| [ADR-0011](ADR-0011-editing-design.md) | The app edits every resource it shows, online only, with a check for changes before each write | Accepted | 2026-12-09 |
