@@ -1,0 +1,93 @@
+import Foundation
+
+/// Where a note lives: on a contact, or in the journal (`contact_id` null).
+enum NoteHome: Hashable, Sendable {
+    case contact(ContactID)
+    case journal
+}
+
+struct HomedNote: Hashable, Sendable {
+    let note: Note
+    let home: NoteHome
+}
+
+struct NoteDraft: Equatable, Sendable {
+    var content: String
+    /// The UTC day, the way Meerkat's web UI stores a picked day and the app shows a note's date.
+    var day: CalendarDay
+}
+
+enum NoteResource: EditableResource {
+    static let maxLength = 5000
+
+    static func locate(_ id: UInt) -> Locator { .record("notes/\(id)") }
+
+    static func key(of value: HomedNote) -> UInt { value.note.id }
+
+    static func createPath(in home: NoteHome) -> String {
+        switch home {
+        case .contact(let id): "contacts/\(id.rawValue)/notes"
+        case .journal: "notes"
+        }
+    }
+
+    static func list(in home: NoteHome) -> Locator.List {
+        switch home {
+        case .contact(let id): Locator.List(path: "contacts/\(id.rawValue)/notes", itemsKey: "notes", paged: false)
+        case .journal: Locator.List(path: "notes", itemsKey: "notes", paged: true)
+        }
+    }
+
+    static let replyKey = "note"
+    static let expansionKeys: Set<String> = ["contact"]
+
+    static func parse(_ record: JSONObject) -> HomedNote? {
+        guard case .integer(let id)? = record["ID"], id > 0,
+              case .string(let content)? = record["content"],
+              case .string(let rawDate)? = record["date"], let date = WireTime.parse(rawDate)
+        else { return nil }
+        let home: NoteHome = if case .integer(let owner)? = record["contact_id"], owner > 0 {
+            .contact(ContactID(rawValue: UInt(owner)))
+        } else {
+            .journal
+        }
+        return HomedNote(note: Note(id: UInt(id), date: date, content: content), home: home)
+    }
+
+    static func draft(of value: HomedNote) -> NoteDraft {
+        NoteDraft(content: value.note.content, day: CalendarDay(value.note.date, in: .gmt))
+    }
+
+    /// Today on this phone's calendar, sent as that day at midnight UTC, as Meerkat's web UI does.
+    static func newDraft(today: Date) -> NoteDraft {
+        NoteDraft(content: "", day: CalendarDay(today, in: .current))
+    }
+
+    /// An untouched date is left out, so the server's own string, with any time of day another
+    /// client stored, goes back unchanged.
+    static func edits(_ draft: NoteDraft, from base: NoteDraft) -> JSONObject {
+        var edits: JSONObject = [:]
+        if draft.content != base.content { edits["content"] = .string(draft.content) }
+        if draft.day != base.day { edits["date"] = .string(wireDate(draft.day)) }
+        return edits
+    }
+
+    static func newRecord(_ draft: NoteDraft, in home: NoteHome) -> JSONObject {
+        var record: JSONObject = ["content": .string(draft.content), "date": .string(wireDate(draft.day))]
+        if case .contact(let id) = home { record["contact_id"] = .integer(Int64(id.rawValue)) }
+        return record
+    }
+
+    static func problems(_ draft: NoteDraft) -> [String] {
+        if draft.content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return ["Write something first."] }
+        // Meerkat's validator counts runes, which are Unicode scalars.
+        if draft.content.unicodeScalars.count > maxLength {
+            return ["A note can hold up to \(maxLength.formatted()) characters."]
+        }
+        return []
+    }
+
+    private static func wireDate(_ day: CalendarDay) -> String {
+        String(format: "%04d-%02d-%02dT00:00:00Z", day.year, day.month, day.day)
+    }
+}

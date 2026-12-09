@@ -282,7 +282,7 @@ struct MeerkatClient: Sendable {
         return jpeg
     }
 
-    private func get<T: Decodable>(_ path: String, query: [URLQueryItem], as _: T.Type)
+    func get<T: Decodable>(_ path: String, query: [URLQueryItem], as _: T.Type)
         async throws(MeerkatError) -> T {
         let (data, status) = try await send(path, query: query, accept: "application/json")
         do {
@@ -368,15 +368,21 @@ struct MeerkatClient: Sendable {
         }
     }
 
-    /// A 2xx body and its status; anything else as a `MeerkatError`.
-    private func send(_ path: String, method: String = "GET", query: [URLQueryItem], accept: String)
-        async throws(MeerkatError) -> (Data, status: Int) {
+    /// A 2xx body and its status; anything else as a `MeerkatError`. Internal so
+    /// `MeerkatWrites.swift` can reach it; a body can only be a `WriteBody`, which only that file
+    /// can make.
+    func send(_ path: String, method: String = "GET", query: [URLQueryItem], accept: String,
+              body: WriteBody? = nil) async throws(MeerkatError) -> (Data, status: Int) {
         var url = credentials.server.url.appending(path: "api/v1/\(path)")
         if !query.isEmpty { url.append(queryItems: query) }
         var request = URLRequest(url: url)
         request.httpMethod = method
         request.setValue("Bearer \(credentials.token.secret)", forHTTPHeaderField: "Authorization")
         request.setValue(accept, forHTTPHeaderField: "Accept")
+        if let body {
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            request.httpBody = body.data
+        }
         do throws(Failure) {
             let (data, response) = try await Self.exchange(request, on: session)
             return (data, response.statusCode)
@@ -554,7 +560,7 @@ private struct WireActivity: Decodable {
 
 /// Go's `time.Time` in JSON: RFC 3339, with fractional seconds only when they aren't zero. Go
 /// always writes a valid time, so anything else is a malformed response.
-private struct WireTime: Decodable {
+struct WireTime: Decodable {
     let date: Date
 
     init(from decoder: any Decoder) throws {
