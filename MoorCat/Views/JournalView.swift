@@ -17,7 +17,7 @@ struct JournalView: View {
             .navigationDestination(for: JournalNoteLink.self) { JournalNoteView(id: $0.id) }
             .toolbar {
                 if model.canEdit {
-                    Button("New Note", systemImage: "square.and.pencil") {
+                    Button("New Journal Note", systemImage: "square.and.pencil") {
                         noteEditor = model.editor(.new(in: .journal))
                     }
                 }

@@ -70,6 +70,18 @@ private func contactNote(_ content: String = "Old") -> [String: Any] {
         #expect(server.note(id) == nil)
     }
 
+    @Test func newParentNamesWhereANewNoteGoes() async throws {
+        let server = NoteServer(notes: [contactNote()], contacts: [3])
+        let model = await signedIn(server)
+        let journal = try #require(model.editor(EditTarget<NoteResource>.new(in: .journal)))
+        let contact = try #require(model.editor(EditTarget<NoteResource>.new(in: .contact(alice))))
+        let existing = try #require(model.editor(EditTarget<NoteResource>.existing(7)))
+        #expect(journal.newParent == .journal)
+        #expect(contact.newParent == .contact(alice))
+        #expect(existing.newParent == nil)
+        #expect(journal.isNew && contact.isNew && !existing.isNew)
+    }
+
     @Test func aFailedSaveKeepsTheDraftAndTryAgainSaves() async throws {
         let down = Mutex(true)
         let server = NoteServer(notes: [contactNote()], contacts: [3]) { request, meerkat in

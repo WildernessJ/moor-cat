@@ -19,7 +19,7 @@ struct NoteEditorSheet: View {
                     form
                 }
             }
-            .navigationTitle(editor.isNew ? "New Note" : "Edit Note")
+            .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -60,6 +60,8 @@ struct NoteEditorSheet: View {
             } footer: {
                 if editor.hasChanges, let problem = editor.problems.first {
                     Text(problem)
+                } else if isNewJournalNote {
+                    Text("Journal notes belong to no contact. To add a note to a contact, use Add Note on the contact's page.")
                 }
             }
             Section {
@@ -72,6 +74,12 @@ struct NoteEditorSheet: View {
             }
         }
         .disabled(!editor.isEditable)
+    }
+
+    private var isNewJournalNote: Bool { editor.newParent == .journal }
+
+    private var title: String {
+        if isNewJournalNote { "New Journal Note" } else if editor.isNew { "New Note" } else { "Edit Note" }
     }
 
     private var alertShown: Binding<Bool> {

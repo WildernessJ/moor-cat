@@ -75,8 +75,11 @@ final class RecordEditor<R: EditableResource>: Identifiable {
 
     nonisolated var id: ObjectIdentifier { ObjectIdentifier(self) }
 
-    var isNew: Bool {
-        if case .new = subject { true } else { false }
+    var isNew: Bool { newParent != nil }
+
+    /// Where a new record will go; nil for an existing record.
+    var newParent: R.Parent? {
+        if case .new(let parent) = subject { parent } else { nil }
     }
 
     var isEditable: Bool { phase == .editing }
