@@ -266,7 +266,8 @@ Response 200:
 
 Bare JSON array of strings (not wrapped): distinct circle names. Raw SQL with no
 `deleted_at`/`archived` filter, so it **includes circles of archived and soft-deleted
-contacts**. Unordered. `null` when there are none **(inferred: nil slice from Scan; not probed, see §9)**.
+contacts**. Unordered. `null` when there are none (probed 2026-12-09 on 1.8.0 with an account that has no
+contacts). The app does not call this endpoint.
 
 ### 3.4 `GET /api/v1/contacts/birthdays` — contact_controller.go:281-298, services/birthday_service.go:14-145
 
@@ -432,6 +433,8 @@ Keys: gorm.Model keys, `contact_id`, `organization`, `department`, `job_title`, 
 - `GET /api/v1/contacts/:id/employment-history` — controllers/employment_history_controller.go:32-57.
   `{"employment_history": [EmploymentHistory]}`. Sorted (services/employment_history_service.go:50-67):
   open entries first (latest start first), then closed by latest end; undated last.
+  With two open entries, the contact's Organization and other Work fields come from the first
+  one, the latest start (probed 2026-12-09 on the dev server; the later-start job was created first).
 - Writes: `POST`, `PUT /:eid`, `DELETE /:eid`, `POST /:eid/end`.
 
 ### 5.5 Profile picture
@@ -587,7 +590,7 @@ A probe result is true for that server only. Other servers can differ.
      are also absent; empty `relationships` is `[]`.
    - `GET /contacts/:id/notes` and `GET /contacts/:id/reminders` with none: `[]`.
    - `GET /reminders/upcoming` with none: `{"reminders": []}`.
-   - `GET /contacts/circles` with no circles: not tested, because this server has circles.
+   - `GET /contacts/circles` with no circles: `null` (probed 2026-12-09 on the dev server).
 3. **Server timezone.** Probably UTC, not proven. Every stored time (`CreatedAt`, note `date`)
    serializes with `Z`, and GORM writes `time.Now()` in the local zone. The date in UTC and in
    US time zones was the same at the time of the probe, so the birthday window gave no proof.
