@@ -1,6 +1,6 @@
 # Project State — Moor Cat
 
-_Last updated: 2026-12-08_
+_Last updated: 2026-12-09_
 
 ## Live now
 - Nothing is released; the GitHub repo is still private. Goals: `docs/GOALS.md` (public,
@@ -97,13 +97,16 @@ _Last updated: 2026-12-08_
   2026-12-07, with the journal check (PR #67): 1,008 contacts, 84 journal notes, 0 mismatches.
 
 ## Next up
-The App Store release waits on editing (`docs/GOALS.md`); the version number does not matter.
-TestFlight builds go on as before.
-8. Editing: **Decide first** `[session]` #76 editing design (scope, create and delete,
-   conflicts on `PUT`, offline, older servers), then an ADR and one issue per resource.
-9. Badge: **Decide first** `[session]` #61 overdue badge on the Reminders tab (decide after some
-   days of using the tab on real data).
-10. Release, after editing: **Decide first** `[session]` #28 listing (icon approved in #57;
+The App Store release waits until the app edits every resource it shows (ADR-0011, accepted
+2026-12-09, #76). TestFlight builds go on as before.
+8. Editing, part 1: `[pstack]` #77 notes (builds the shared write layer), `[pstack]` #78
+   reminders.
+9. Editing, part 2: `[pstack]` #79 activities, `[pstack]` #80 contact fields and new contacts.
+10. Editing, part 3: `[pstack]` #81 relationships, `[pstack]` #82 employment history,
+    `[pstack]` #83 profile photo.
+11. Badge: **Decide first** `[session]` #61 overdue badge on the Reminders tab (decide after some
+    days of using the tab on real data).
+12. Release, after editing: **Decide first** `[session]` #28 listing (icon approved in #57;
     needs a privacy policy URL, ADR-0010), **Decide first** `[session]` #29 public repo and
     submission.
 
