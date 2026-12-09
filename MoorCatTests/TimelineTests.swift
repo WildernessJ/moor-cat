@@ -66,7 +66,7 @@ import Testing
             notes: ContactNotes([note(1, "2026-06-01T00:00:00Z", ""), note(2, "2026-06-01T00:00:00Z", " \n\t "), kept]),
             activities: []
         )
-        #expect(items == [.note(kept, row: DetailRow(label: kept.date.formattedMeerkatDay, value: "Hello", action: nil))])
+        #expect(items == [.note(NoteRow(note: kept, row: DetailRow(label: kept.date.formattedMeerkatDay, value: "Hello", action: nil)))])
     }
 
     @Test func noNotesAndNoActivitiesIsEmpty() {

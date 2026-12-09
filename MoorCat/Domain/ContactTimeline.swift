@@ -1,9 +1,9 @@
 import Foundation
 
-/// One entry of a contact's merged timeline. A note carries the row `noteRow` made for it, and
-/// `noteRow` makes none for a blank note, so a blank note can't be an entry.
+/// One entry of a contact's merged timeline. `noteRows` makes no row for a blank note, so a
+/// blank note can't be an entry.
 enum TimelineItem: Identifiable, Hashable, Sendable {
-    case note(Note, row: DetailRow)
+    case note(NoteRow)
     case activity(ContactActivity)
 
     /// Note and activity ids come from different tables and can be equal.
@@ -14,14 +14,14 @@ enum TimelineItem: Identifiable, Hashable, Sendable {
 
     var id: ID {
         switch self {
-        case .note(let note, _): .note(note.id)
+        case .note(let item): .note(item.id)
         case .activity(let item): .activity(item.id)
         }
     }
 
     var date: Date {
         switch self {
-        case .note(let note, _): note.date
+        case .note(let item): item.note.date
         case .activity(let item): item.activity.date
         }
     }
@@ -31,7 +31,7 @@ enum TimelineItem: Identifiable, Hashable, Sendable {
 /// by date, each already `date DESC, id DESC`): date DESC, then notes before activities, then id
 /// DESC. A total order, so the input order never matters.
 func contactTimeline(notes: ContactNotes, activities: [ContactActivity]) -> [TimelineItem] {
-    let noteItems = notes.notes.compactMap { note in noteRow(note).map { TimelineItem.note(note, row: $0) } }
+    let noteItems = noteRows(notes).map(TimelineItem.note)
     return (noteItems + activities.map(TimelineItem.activity)).sorted { a, b in
         if a.date != b.date { return a.date > b.date }
         switch (a.id, b.id) {

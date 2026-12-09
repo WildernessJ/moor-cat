@@ -111,44 +111,35 @@ import Testing
         #expect(parts[1].contains(months[10]) && parts[1].contains("15") && parts[1].contains("2019"))
     }
 
-    @Test func notesComeLastNewestFirstUnderTheirDay() {
-        let details = ContactDetails(customFields: ["Pet": "Cat"], notes: ContactNotes([
+    @Test func notesNewestFirstUnderTheirDayWithTheirIds() {
+        let rows = noteRows(ContactNotes([
             note(1, "2025-06-15T12:00:00Z", "Older"),
             note(2, "2026-11-15T12:00:00Z", "  Newer\n\nSecond paragraph \n"),
+            note(3, "2026-11-16T12:00:00Z", " \n "),
         ]))
-        let settings = FieldSettings(enabled: FieldSettings.default.enabled, customFieldNames: ["Pet"])
-        let sections = detailSections(for: person(details), settings: settings, maps: .apple)
-        #expect(sections.map(\.group) == [.custom, .notes])
-        #expect(sections.last?.title == "Notes")
-        #expect(rows(Array(sections.suffix(1))) == [
+        #expect(rows.map(\.id) == [2, 1], "a blank note gets no row")
+        #expect(rows.map { Pair($0.row.label, $0.row.value) } == [
             Pair(day("2026-11-15"), "Newer\n\nSecond paragraph"), Pair(day("2025-06-15"), "Older"),
         ])
     }
 
-    @Test func noNotesNoSection() {
-        let sections = detailSections(for: person(ContactDetails(organization: "Acme")), settings: .default, maps: .apple)
-        #expect(!sections.map(\.group).contains(.notes))
-    }
-
-    @Test func notesShowWhateverTheFieldSettings() {
-        let details = ContactDetails(notes: ContactNotes([note(1, "2026-11-15T12:00:00Z", "Hi")]))
-        let none = FieldSettings(enabled: [], customFieldNames: [])
-        #expect(rows(detailSections(for: person(details), settings: none, maps: .apple)) == [Pair(day("2026-11-15"), "Hi")])
+    @Test func notesAreNotADetailSection() {
+        let details = ContactDetails(customFields: ["Pet": "Cat"], notes: ContactNotes([note(1, "2026-11-15T12:00:00Z", "Hi")]))
+        let settings = FieldSettings(enabled: FieldSettings.default.enabled, customFieldNames: ["Pet"])
+        #expect(rows(detailSections(for: person(details), settings: settings, maps: .apple)) == [Pair("Pet", "Cat")])
     }
 
     /// The web UI saves a picked day as midnight UTC and shows the UTC day, so a note shows the
     /// same day at both ends of it in any time zone this runs in.
     @Test(arguments: ["2026-11-15T00:00:00Z", "2026-11-15T00:30:00Z", "2026-11-15T23:30:00Z"])
     func noteShowsTheUTCDayLikeMeerkatsWebUI(_ date: String) {
-        let details = ContactDetails(notes: ContactNotes([note(1, date, "Hi")]))
-        #expect(rows(detailSections(for: person(details), settings: .default, maps: .apple)).map(\.label) == [day("2026-11-15")])
+        #expect(noteRows(ContactNotes([note(1, date, "Hi")])).map(\.row.label) == [day("2026-11-15")])
     }
 
     @Test func aLongNoteShowsInFull() {
         let long = String(repeating: "Lorem ipsum dolor sit amet.\n", count: 178) + "End of the note."
-        let details = ContactDetails(notes: ContactNotes([note(1, "2026-11-15T12:00:00Z", long)]))
         #expect(long.count == 5_000)
-        #expect(rows(detailSections(for: person(details), settings: .default, maps: .apple)).map(\.value) == [long])
+        #expect(noteRows(ContactNotes([note(1, "2026-11-15T12:00:00Z", long)])).map(\.row.value) == [long])
     }
 
     @Test func circlesShowInMeerkatsOrder() {
