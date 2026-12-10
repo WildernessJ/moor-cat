@@ -79,3 +79,12 @@ note. Jason decided (2026-12-09):
 - With the birthday field off in Meerkat, the Birthdays tab stays hidden whatever its switch
   says, as before.
 - When a switch hides the selected tab, the root selects Contacts, as it does for a refresh.
+
+## Addendum 2026-12-10: no tab bar when Contacts is the only tab
+
+Jason decided (2026-12-10): when the Settings switches, or the birthday field off in Meerkat,
+leave only Contacts, the app shows the Contacts screen with no tab bar. A tab bar with one tab
+takes space and offers no choice. This replaces "the tab bar is now permanent" in the
+2026-12-06 addendum. When a switch brings a tab back, the tab bar returns. The change between the
+two layouts resets the navigation path, as a change of tabs already does. Settings is one sheet
+on the root (#97), so it stays open while the last optional tab is switched off.

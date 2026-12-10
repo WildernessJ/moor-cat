@@ -8,6 +8,9 @@ enum RootTab: String {
 
     /// Every tab shows unless its Settings switch hides it. Birthdays also needs Meerkat's
     /// birthday field, whatever its switch says (ADR-0007).
+    /// No tab bar when Contacts is the only tab (ADR-0007 addendum 2026-12-10).
+    static func showsTabBar(_ tabs: [RootTab]) -> Bool { tabs.count > 1 }
+
     static func visible(for snapshot: Snapshot?, hidden: Set<RootTab> = []) -> [RootTab] {
         let birthdays = (snapshot?.fieldSettings ?? .default).enabled.contains(.birthday)
         return [.contacts, .reminders, .birthdays, .journal].filter { tab in
@@ -60,7 +63,23 @@ struct RootView: View {
 
     private func signedIn(server: ServerURL) -> some View {
         let tabs = RootTab.visible(for: model.snapshot, hidden: hiddenTabs)
-        return TabView(selection: $tab) {
+        return Group {
+            if RootTab.showsTabBar(tabs) {
+                tabView(tabs)
+            } else {
+                // A tab bar with one tab only takes space (ADR-0007 addendum 2026-12-10).
+                NavigationStack { ContactListView().contactDestinations() }
+            }
+        }
+        // The restored or selected tab can disappear when a refresh turns its field off or a
+        // Settings switch hides it.
+        .onChange(of: tabs, initial: true) { _, tabs in
+            if !tabs.contains(tab) { tab = .contacts }
+        }
+    }
+
+    private func tabView(_ tabs: [RootTab]) -> some View {
+        TabView(selection: $tab) {
             Tab("Contacts", systemImage: "person.2", value: RootTab.contacts) {
                 NavigationStack { ContactListView().contactDestinations() }
             }
@@ -79,11 +98,6 @@ struct RootView: View {
                     NavigationStack { JournalView().contactDestinations() }
                 }
             }
-        }
-        // The restored or selected tab can disappear when a refresh turns its field off or a
-        // Settings switch hides it.
-        .onChange(of: tabs, initial: true) { _, tabs in
-            if !tabs.contains(tab) { tab = .contacts }
         }
     }
 }

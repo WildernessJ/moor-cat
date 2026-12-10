@@ -260,6 +260,14 @@ private func row(_ rowID: UInt, owner: UInt, _ label: String, linked: UInt? = ni
         #expect(RootTab.visible(for: snapshot(.default), hidden: [tab]) == Self.all.filter { $0 != tab })
     }
 
+    @Test func onlyContactsShowsNoTabBar() {
+        let onlyContacts = RootTab.visible(for: snapshot(.default), hidden: Set(RootTab.optional))
+        #expect(!RootTab.showsTabBar(onlyContacts))
+        let birthdaysOnly = RootTab.visible(for: snapshot(Self.noBirthdayField), hidden: [.reminders, .journal])
+        #expect(!RootTab.showsTabBar(birthdaysOnly), "the birthday field off leaves only Contacts")
+        #expect(RootTab.showsTabBar(RootTab.visible(for: snapshot(.default), hidden: [.reminders, .birthdays])))
+    }
+
     @Test func contactsCantBeHidden() {
         #expect(RootTab.visible(for: snapshot(.default), hidden: Set(Self.all)) == [.contacts])
     }
