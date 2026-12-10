@@ -2,10 +2,8 @@ import SwiftUI
 
 struct ContactListView: View {
     @Environment(AppModel.self) private var model
-    let server: ServerURL
     @State private var query = ""
     @State private var chosenCircle: String?
-    @State private var showsSettings = false
 
     var body: some View {
         let circles = model.directory.circles
@@ -39,10 +37,8 @@ struct ContactListView: View {
                 }
                 .accessibilityIdentifier("circle-filter")
             }
-            Button("Settings", systemImage: "gearshape") { showsSettings = true }
-                .accessibilityIdentifier("settings-button")
+            SettingsButton()
         }
-        .sheet(isPresented: $showsSettings) { SettingsView(server: server) }
     }
 
     @ViewBuilder private func emptyState(noMatches: Bool, circle: String?) -> some View {

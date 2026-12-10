@@ -7,6 +7,7 @@ struct BirthdaysView: View {
     var body: some View {
         content
             .navigationTitle("Birthdays")
+            .toolbar { SettingsButton() }
             .tracksToday($today)
     }
 

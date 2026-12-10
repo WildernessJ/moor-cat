@@ -19,6 +19,7 @@ struct JournalView: View {
                 if model.canEdit {
                     Button("New Journal Note", systemImage: "square.and.pencil", action: newNote)
                 }
+                SettingsButton()
             }
             .sheet(item: $noteEditor) { NoteEditorSheet(editor: $0) }
     }

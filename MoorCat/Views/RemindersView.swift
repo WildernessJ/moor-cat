@@ -7,6 +7,7 @@ struct RemindersView: View {
     var body: some View {
         content
             .navigationTitle("Reminders")
+            .toolbar { SettingsButton() }
             .tracksToday($today)
     }
 

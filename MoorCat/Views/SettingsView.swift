@@ -15,6 +15,25 @@ extension AppStorage where Value == ContactHistoryLayout {
 
 extension EnvironmentValues {
     @Entry var installedMaps: InstalledMaps = .appleOnly
+    /// Opens the one Settings sheet, which the root presents above the tabs, so a Tabs switch
+    /// that hides the current tab does not close it (#97).
+    @Entry var showSettings = ShowSettingsAction {}
+}
+
+struct ShowSettingsAction: Sendable {
+    let action: @MainActor @Sendable () -> Void
+    init(_ action: @escaping @MainActor @Sendable () -> Void) { self.action = action }
+    @MainActor func callAsFunction() { action() }
+}
+
+/// The gear on each tab's root screen.
+struct SettingsButton: View {
+    @Environment(\.showSettings) private var showSettings
+
+    var body: some View {
+        Button("Settings", systemImage: "gearshape") { showSettings() }
+            .accessibilityIdentifier("settings-button")
+    }
 }
 
 struct SettingsView: View {

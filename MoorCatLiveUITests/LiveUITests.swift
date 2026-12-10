@@ -478,10 +478,14 @@ final class LiveUITests: XCTestCase {
         app.buttons["settings-button"].tap()
         let toggle = detail("timeline-toggle", app)
         XCTAssertTrue(toggle.waitForExistence(timeout: 3), "Settings shows the Timeline toggle")
+        // The sheet can still be settling: wait until the switch takes taps, then for its new value.
+        _ = toggle.waitForHittable(timeout: 3)
         if (toggle.value as? String == "1") != on {
             toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
         }
-        XCTAssertEqual(toggle.value as? String, on ? "1" : "0", "Timeline toggle \(on ? "on" : "off")")
+        let wanted = NSPredicate(format: "value == %@", on ? "1" : "0")
+        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: wanted, object: toggle)], timeout: 3),
+                       .completed, "Timeline toggle \(on ? "on" : "off"): \(String(describing: toggle.value))")
         app.buttons["settings-done"].tap()
         XCTAssertTrue(app.navigationBars["Contacts"].waitForExistence(timeout: 3), "Done closes Settings")
     }
@@ -544,5 +548,14 @@ final class LiveUITests: XCTestCase {
         attachment.name = name
         attachment.lifetime = .keepAlways
         add(attachment)
+    }
+}
+
+extension XCUIElement {
+    /// True once the element can take a tap, false after the timeout.
+    @MainActor
+    func waitForHittable(timeout: TimeInterval) -> Bool {
+        let hittable = NSPredicate(format: "isHittable == true")
+        return XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: hittable, object: self)], timeout: timeout) == .completed
     }
 }

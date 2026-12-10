@@ -27,6 +27,7 @@ struct RootView: View {
     @Environment(\.scenePhase) private var scenePhase
     @SceneStorage("root-tab") private var tab = RootTab.contacts
     @State private var installedMaps = InstalledMaps.appleOnly
+    @State private var showsSettings = false
     @AppStorage(shown: .reminders) private var showReminders: Bool
     @AppStorage(shown: .birthdays) private var showBirthdays: Bool
     @AppStorage(shown: .journal) private var showJournal: Bool
@@ -39,8 +40,12 @@ struct RootView: View {
         switch model.phase {
         case .signedOut(let server, let notice):
             SignInView(prefill: server, notice: notice)
+                // Sign Out in Settings removes the sheet with the tabs; the next account starts closed.
+                .onAppear { showsSettings = false }
         case .signedIn(let server):
             signedIn(server: server)
+                .environment(\.showSettings, ShowSettingsAction { showsSettings = true })
+                .sheet(isPresented: $showsSettings) { SettingsView(server: server) }
                 .environment(\.installedMaps, installedMaps)
                 .task { await model.refreshIfDue() }
                 .onChange(of: scenePhase) { _, phase in
@@ -57,7 +62,7 @@ struct RootView: View {
         let tabs = RootTab.visible(for: model.snapshot, hidden: hiddenTabs)
         return TabView(selection: $tab) {
             Tab("Contacts", systemImage: "person.2", value: RootTab.contacts) {
-                NavigationStack { ContactListView(server: server).contactDestinations() }
+                NavigationStack { ContactListView().contactDestinations() }
             }
             if tabs.contains(.reminders) {
                 Tab("Reminders", systemImage: "bell", value: RootTab.reminders) {
