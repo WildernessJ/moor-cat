@@ -515,6 +515,7 @@
 				INFOPLIST_FILE = MoorCat/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "Moor Cat Dev";
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
+				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Moor Cat connects to your Meerkat server, which can be on your local network.";
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -570,6 +571,7 @@
 				INFOPLIST_FILE = MoorCat/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "Moor Cat";
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
+				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Moor Cat connects to your Meerkat server, which can be on your local network.";
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
 				LD_RUNPATH_SEARCH_PATHS = (
