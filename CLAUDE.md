@@ -26,8 +26,12 @@ WildernessJ/moor-cat (private until release); MIT license (ADR-0001). Meant for 
   `replaceText(in:with:)`; that helper refuses secure fields, so tests paste tokens (#5). Then it
   runs `make live-check-build`, which compiles live-check with no credentials or network (#52).
 - **Phone:** `make device` builds the Debug app and installs it on the one reachable iPhone
-  (`DEVICE=` picks another). A paired iPhone installs over the network; no cable is needed
-  when `xcrun devicectl list devices` shows it as `available (paired)`. If `xcodebuild` reports `PLA Update available`, the account holder
+  (`DEVICE=` picks another). Debug is its own app, `org.holdy.moorcat.dev`, "Moor Cat Dev", with
+  the DEV icon from `scripts/dev-icon.swift`, so it sits beside the TestFlight build with its own
+  sign-in (PR #95). Keep `org.holdy.moorcat` on the phone a Release (TestFlight) build. Two
+  Debug builds share one executable UUID (the Debug stub). iOS then gives the second app no
+  Local Network permission and never asks, and its requests fail as "This iPhone is offline"
+  (2026-12-10). A paired iPhone installs over the network; no cable is needed when `xcrun devicectl list devices` shows it as `available (paired)`. If `xcodebuild` reports `PLA Update available`, the account holder
   must accept Apple's new agreement at developer.apple.com/account.
 - **TestFlight:** `make testflight` archives the Release app and uploads it to App Store Connect
   (`NO_UPLOAD=1` stops after the archive). It refuses uncommitted changes, so each upload matches
@@ -64,7 +68,8 @@ WildernessJ/moor-cat (private until release); MIT license (ADR-0001). Meant for 
 ## Codebase rules
 - Never hand-edit or hand-merge `project.pbxproj`.
 - Target and product name stay `MoorCat`, with no space: a space breaks the test host path.
-  The display name `Moor Cat` comes from `INFOPLIST_KEY_CFBundleDisplayName`.
+  The display name comes from `INFOPLIST_KEY_CFBundleDisplayName`: `Moor Cat` in Release,
+  `Moor Cat Dev` in Debug.
 - Swift 6 language mode with complete strict concurrency; warnings fail the build.
 - The Meerkat server URL and API credentials live only in the iOS Keychain, never in code,
   defaults or logs.
@@ -83,14 +88,23 @@ WildernessJ/moor-cat (private until release); MIT license (ADR-0001). Meant for 
   `ghcr.io/fbuchner/meerkat-crm-backend:<ver>` (API only, earlier).
 - Meerkat's `docs/openapi.json` documents only notes. For other endpoints, read Meerkat's source
   (MIT), mainly `backend/routes/routes.go` and its handlers. Code copied from Meerkat keeps its
-  MIT notice.
+  MIT notice. A fresh clone is on `main`, which has routes that no release has (such as
+  `DELETE /contacts/:id/profile_picture`, 2026-12-09). Run `git checkout v<ver>` before you read
+  the source, and check the oldest supported tag as well.
 - Layouts that change at large text sizes: use `dynamicTypeSize.isAccessibilitySize` with
   `AnyLayout`, not `ViewThatFits`. Text that can wrap always "fits", so `ViewThatFits` picks the
   first choice and breaks words; `fixedSize` on that choice hid the text on the phone (PR #55).
   To check a layout before it goes to the phone, render the view with `ImageRenderer` in a
   scratch unit test at both sizes. `ImageRenderer` cannot draw a `Form` or `List`: it draws a
   yellow "unsupported view" placeholder. For those, host the view in a `UIWindow` with
-  `UIHostingController` and use `drawHierarchy` (#42). Convention, not enforced.
+  `UIHostingController` and use `drawHierarchy` (#42). Make the window with
+  `UIWindow(windowScene:)` and the test host's scene: `UIWindow(frame:)` is deprecated in iOS 26
+  and fails the build. Keep the window at phone height: a 4000-point window drew blank.
+  Convention, not enforced.
+- SwiftUI hyphenates long words at large text sizes, so a host name or other identifier can show
+  hyphens that are not in it. Show identifiers with `HostNameText` (`SettingsView.swift`) or its
+  `.typesettingLanguage(Locale.Language(identifier: "zxx"))`, which turns hyphenation off (#84).
+  Convention, not enforced.
 - UI tests: on the Journal tab, `app.searchFields` is empty until `swipeDown()` on the list opens
   the iOS search drawer. The Contacts tab shows its search field at launch.
 - UI tests: about 5 s after a password sign-in, iOS shows "Save Password?" from a system
