@@ -1,73 +1,57 @@
 # Project State — Moor Cat
 
-_Last updated: 2026-12-10_
+_Last updated: 2026-12-11_
 
 ## Live now
 - Nothing is released; the GitHub repo is private. Goals: `docs/GOALS.md`.
-- Notes are editable (#77, PR #87, ADR-0011): create, edit and delete on a contact page and in
-  the Journal, through the shared write layer the next editing issues reuse. Checked on the dev
-  server (1.8.0) and a throwaway 1.6.0 server with `MEERKAT_ALLOW_WRITES=1 make live-check`. Jason
-  checked add, edit, delete, the conflict alert and large text on his phone (2026-12-09).
-- Since then, checked by Jason on his phone in Moor Cat Dev (2026-12-10): "New Journal Note"
-  wording (#89, PR #92); the Journal tab always shows, and Settings switches hide Reminders,
-  Birthdays and Journal (#91, PR #93); names as First "Nickname" Last, sorted by first name
-  (#88, PR #94); the Settings gear on every tab, with one Settings sheet on the root (#97,
-  PR #99); no tab bar when Contacts is the only tab (#98, PR #100, ADR-0007 addendum 2026-12-10).
-- Debug builds are a separate app, Moor Cat Dev (`org.holdy.moorcat.dev`, PR #95). The app
-  explains local network access to iOS (`NSLocalNetworkUsageDescription`, PR #96).
-- Everything else is read-only apart from sign-in and sign-out. It has these tabs: Contacts (search,
-  circle filter, contact page), Birthdays, Reminders and Journal. It also has Settings, an
-  offline snapshot, password or token sign-in, and support for Meerkat 1.5.0 and later
-  (ADR-0002 to ADR-0005, ADR-0007 to ADR-0009). Jason checked every merged feature on his
-  phone, through #84 (PR #86, 2026-12-09).
-- TestFlight (#18): record `org.holdy.moorcat`, version 0.1.0, internal group. Jason's iPhone
-  has build `20261210.1343` (commit `7991551`, through #96) beside Moor Cat Dev. Jason checked
-  it with his own account, the empty Journal included (2026-12-10). It lacks #97 and #98.
+- Notes are editable (#77, ADR-0011). Jason checked them on his phone (2026-12-09).
+- Reminders are editable (#78, PR #101). The contact page creates, edits and deletes them. A
+  swipe, the row menu or a VoiceOver action completes one, on the contact page and the
+  Reminders tab. On Meerkat 1.5.0 to 1.7.x, Complete is hidden for a repeating reminder that
+  does not count from completion (`ServerFeature.fixedDateCompletion`). Checked with live-check
+  writes on the dev server (1.8.0) and a throwaway 1.7.0 container, and with the live UI test.
+  Jason checked add, edit, delete, swipe Complete, Edit Reminder and large text on his phone
+  in Moor Cat Dev (2026-12-11).
+- Everything else is read-only apart from sign-in and sign-out. Tabs: Contacts, Birthdays,
+  Reminders and Journal, plus Settings, an offline snapshot, password or token sign-in, and
+  Meerkat 1.5.0 and later (ADR-0002 to ADR-0005, ADR-0007 to ADR-0009).
+- Debug builds are a separate app, Moor Cat Dev (`org.holdy.moorcat.dev`, PR #95).
+- TestFlight (#18): Jason's iPhone has build `20261210.1343` (commit `7991551`). It lacks #97,
+  #98 and #78.
 - App Store paperwork is ready: export compliance (ADR-0006), privacy manifest and "Data Not
   Collected" (ADR-0010), and the approved icon (`design/README.md`).
 - Dev server (#32, access in `CLAUDE.local.md`): 1,008 made-up contacts from `make seed-dev`.
-  `make live-check` takes about 45 minutes there. The last full run (2026-12-07) found 0
+  A full `make live-check` takes about 45 minutes there; the last full run (2026-12-07) found 0
   mismatches.
 
 ## Next up
 The App Store release waits until the app edits every resource it shows (ADR-0011, #76).
-TestFlight builds go on as before.
-7. Editing, part 1: `[pstack]` #78 reminders.
-8. Editing, part 2: `[pstack]` #79 activities, `[pstack]` #80 contact fields and new contacts.
-9. Editing, part 3: `[pstack]` #81 relationships, `[pstack]` #82 employment history,
+1. Editing, part 2: `[pstack]` #79 activities, `[pstack]` #80 contact fields and new contacts.
+2. Editing, part 3: `[pstack]` #81 relationships, `[pstack]` #82 employment history,
    `[pstack]` #83 profile photo.
-10. Badge: **Decide first** `[session]` #61 overdue badge on the Reminders tab, after some days
-    of use on real data.
-11. Release: **Decide first** `[session]` #28 listing (needs a privacy policy URL),
-    **Decide first** `[session]` #29 public repo and submission.
+3. Badge: **Decide first** `[session]` #61 overdue badge on the Reminders tab.
+4. Release: **Decide first** `[session]` #28 listing (needs a privacy policy URL),
+   **Decide first** `[session]` #29 public repo and submission.
 
 ## Holds
-- OIDC sign-in waits on meerkat-crm#348, a native-app flow that ends with an API token. Until
-  then OIDC accounts paste a token.
-- #85 waits on the next Meerkat release: `main` sends `photo_thumbnail` as a path, which the app
-  reads as no thumbnail, and adds user-settable keys. Read from `main`, 2026-12-09.
-- Jason's own Meerkat use is on trial. It waits on meerkat-crm#345, a CardDAV bug, not this API.
+- OIDC sign-in waits on meerkat-crm#348. Until then OIDC accounts paste a token.
+- `[session]` #85 waits on the next Meerkat release (`photo_thumbnail` as a path, new keys).
+- `[session]` #90 (seed-dev diary text for journal notes) waits for the next dev reseed.
+- Jason's own Meerkat use is on trial; it waits on meerkat-crm#345.
 
 ## Unverified
+- 1.5.0 to 1.7.x: a repeating reminder already completed in the web UI with "count from
+  completion" off is stuck (`completed: true`, date never moves), and the app still lists it as due.
+- Meerkat 1.5.0 to 1.6.x were not run for reminder writes; 1.7.0 shares their handlers.
+- How 1.8.0 completes a fixed-date reminder that is not yet due: not measured.
+- Timeline mode with editing on shows a "Notes" section that holds only "Add Note" (#77).
 - At `.accessibility5` the new journal note title shows "New Journal No…" (#89). Long names
-  break mid-word with hyphens, more often now that names carry the nickname (#88).
-- #90 (seed-dev diary text for journal notes) waits for the next dev reseed.
-- Reload after a conflict discards the draft; Jason checked and accepted it (2026-12-09).
+  break mid-word with hyphens (#88).
 - No live-check has run against Jason's real data, only phone spot checks (2026-12-07).
-- App Review can still question ADR-0006 (CryptoKit read as OS encryption) and ADR-0010 ("Data
-  Not Collected" for a server the user runs). Apple has not ruled on either.
-- Midnight: an open contact page keeps old overdue marks until it redraws. Nobody has seen the
-  Reminders tab change at midnight in the running app.
-- Notes from the same day: the app orders by id; Meerkat's web UI keeps fetch order, so the two
-  can differ.
-- Meerkat 1.5.0 to 1.6.x were not run, only read from the source (1.5.0 has no image).
-- Tests: no test separates PhotoStore's write gate from download cancellation
-  (`noWriteAfterClose` passes without the gate). The live UI test takes about 6 minutes. Its
-  photo step misses about 1.4% of the time, its Maps step failed once (Maps did not come to the
-  front in 15 s; twice by 2026-12-10, each rerun passed), and Sign Out once found no hit point
-  just after the "Save Password?" prompt (the test alone passed), it has no search step (#4), and its Timeline step
-  checks only the rows on screen.
-- `make device`: not reachable over the VPN away from home (2026-12-05). The Developer Mode
-  message and the case with several phones are untested.
+- App Review can still question ADR-0006 and ADR-0010.
+- Live UI test (about 8 to 12 minutes now): its Maps step failed twice on 2026-12-11 with Safari
+  still in front (passed on `main` once); its photo step misses about 1.4% of the time; it has no
+  search step (#4).
+- `make device`: not reachable over the VPN away from home (2026-12-05).
 - Open API facts (`docs/meerkat-api-1.8.0.md` §9): the server timezone, and whether all clients
   share one rate-limit bucket.
