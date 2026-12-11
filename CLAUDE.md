@@ -87,7 +87,10 @@ WildernessJ/moor-cat (private until release); MIT license (ADR-0001). Meant for 
   release lacks needs a marker key and a `ServerFeature` case, or the refresh fails there.
   Convention, not enforced. To test an older release, run a throwaway container of it.
   Images: `ghcr.io/meerkatcrm/meerkat-crm:<ver>` (1.6.0 and later) and
-  `ghcr.io/fbuchner/meerkat-crm-backend:<ver>` (API only, earlier).
+  `ghcr.io/fbuchner/meerkat-crm-backend:<ver>` (API only, earlier). The 1.7.0 image needs
+  `JWT_SECRET_KEY`, not `JWT_SECRET`, or it crashes at start. There is no `1.7.1` tag. On 1.7.0,
+  `POST /login` sets a cookie and returns no token: make a token with `POST /api-tokens` and
+  that cookie.
 - Meerkat's `docs/openapi.json` documents only notes. For other endpoints, read Meerkat's source
   (MIT), mainly `backend/routes/routes.go` and its handlers. Code copied from Meerkat keeps its
   MIT notice. A fresh clone is on `main`, which has routes that no release has (such as
@@ -112,6 +115,9 @@ WildernessJ/moor-cat (private until release); MIT license (ADR-0001). Meant for 
 - UI tests: about 5 s after a password sign-in, iOS shows "Save Password?" from a system
   process. `app.sheets` does not see it, and it takes the next tap. Wait for its "Not Now"
   button in SpringBoard or the app and tap it, as `testPasswordSignIn` does (#24).
+- UI tests: a List draws only the rows near the screen, so `.exists` on a header or row changes
+  when the page grows (#78). Assert the relation you mean, such as a row above a header, not
+  bare existence. Convention, not enforced.
 - Don't call the app "official", and don't use the Meerkat name or logo as its branding
   (meerkat-crm#107: allowed only for open-source clients).
 
