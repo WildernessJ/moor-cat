@@ -1,0 +1,133 @@
+import SwiftUI
+
+extension View {
+    /// Every editor sheet's alert, one modifier so the sheets cannot drift. `dismiss` is the sheet's.
+    func editorAlert<R: EditableResource>(_ editor: RecordEditor<R>, noun: String, dismiss: DismissAction) -> some View {
+        modifier(EditorAlertModifier(editor: editor, noun: noun, dismiss: dismiss))
+    }
+
+    /// The alert after a completion from a list. The row already shows the outcome it can.
+    func completionAlert<R: CompletableResource>(_ completion: Binding<RecordCompleter<R>?>, noun: String) -> some View {
+        modifier(CompletionAlertModifier(completion: completion, noun: noun))
+    }
+}
+
+private struct EditorAlertModifier<R: EditableResource>: ViewModifier {
+    @Bindable var editor: RecordEditor<R>
+    let noun: String
+    let dismiss: DismissAction
+
+    func body(content: Content) -> some View {
+        content.alert(editor.alert?.title(noun: noun) ?? "", isPresented: shown, presenting: editor.alert) { alert in
+            buttons(for: alert)
+        } message: { alert in
+            Text(alert.message(noun: noun, isNew: editor.isNew))
+        }
+    }
+
+    private var shown: Binding<Bool> {
+        Binding(get: { editor.alert != nil }, set: { if !$0 { editor.alert = nil } })
+    }
+
+    @ViewBuilder private func buttons(for alert: EditorAlert) -> some View {
+        switch alert {
+        case .changed:
+            Button("Reload") { editor.reload() }
+            Button("Keep Editing", role: .cancel) {}
+        case .gone:
+            Button("Close") { dismiss() }
+        case .rejected:
+            Button("OK", role: .cancel) {}
+        case .failed(_, .open):
+            Button("Try Again") { Task { await editor.retry(.open) } }
+            Button("Close", role: .cancel) { dismiss() }
+        case .failed(_, let action), .outcomeUnknown(_, let action):
+            Button("Try Again") { Task { await editor.retry(action) } }
+            Button("Cancel", role: .cancel) {}
+        }
+    }
+}
+
+@MainActor extension EditorAlert {
+    func title(noun: String) -> String {
+        switch self {
+        case .changed: "Changed on the Server"
+        case .gone: "Not Found"
+        case .rejected: "Not Saved"
+        case .failed(_, .open): "Can't Open the \(noun.capitalized)"
+        case .failed(_, .save): "Not Saved"
+        case .failed(_, .delete): "Not Deleted"
+        case .outcomeUnknown(_, .delete): "Maybe Not Deleted"
+        case .outcomeUnknown: "Maybe Not Saved"
+        }
+    }
+
+    func message(noun: String, isNew: Bool) -> String {
+        switch self {
+        case .changed:
+            "This \(noun) changed on the server. Reload shows the server's version and discards your changes."
+        case .gone:
+            isNew ? "Its contact is no longer on the server." : "This \(noun) was deleted on the server."
+        case .rejected(let reason):
+            "The server refused the \(noun): \(reason)"
+        case .failed(let error, _):
+            AppModel.message(for: error)
+        case .outcomeUnknown(let error, let action):
+            "Moor Cat can't tell whether the server \(action == .delete ? "deleted" : "saved") the \(noun). "
+                + "Try Again checks first. \(AppModel.message(for: error))"
+        }
+    }
+}
+
+private struct CompletionAlertModifier<R: CompletableResource>: ViewModifier {
+    @Binding var completion: RecordCompleter<R>?
+    let noun: String
+
+    func body(content: Content) -> some View {
+        let alert = completion?.alert
+        content.alert(alert?.title ?? "", isPresented: shown, presenting: alert) { alert in
+            switch alert {
+            case .failed, .outcomeUnknown:
+                Button("Try Again") {
+                    if let completion { Task { await completion.complete() } }
+                }
+                Button("Cancel", role: .cancel) { completion = nil }
+            case .changed, .gone, .rejected:
+                Button("OK", role: .cancel) { completion = nil }
+            }
+        } message: { alert in
+            Text(alert.message(noun: noun))
+        }
+    }
+
+    private var shown: Binding<Bool> {
+        Binding(get: { completion?.alert != nil }, set: { if !$0 { completion?.alert = nil } })
+    }
+}
+
+@MainActor extension CompletionAlert {
+    var title: String {
+        switch self {
+        case .changed: "Changed on the Server"
+        case .gone: "Not Found"
+        case .rejected, .failed: "Not Completed"
+        case .outcomeUnknown: "Maybe Not Completed"
+        }
+    }
+
+    func message(noun: String) -> String {
+        switch self {
+        case .changed:
+            "This \(noun) changed on the server, so nothing was completed. The list shows the server's version."
+        case .gone:
+            "This \(noun) was deleted on the server."
+        case .rejected(let reason):
+            "The \(noun) was not completed: \(reason)"
+        case .failed(let error):
+            AppModel.message(for: error)
+        case .outcomeUnknown(let error):
+            "Moor Cat can't tell whether the server completed the \(noun). Try Again checks first. "
+                + AppModel.message(for: error)
+        }
+    }
+}

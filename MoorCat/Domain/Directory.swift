@@ -372,13 +372,20 @@ enum ServerFeature: String, CaseIterable, Hashable, Sendable {
     /// Meerkat 1.8.0 added job history and the deceased fields in the same release.
     case employmentHistory = "employment_history"
     case deceased
+    /// Meerkat 1.8.0 fixed completing a repeating reminder that counts from its due date: 1.5.0 to
+    /// 1.7.x mark it completed and never move it.
+    case fixedDateCompletion = "fixed_date_completion"
 
     var name: String {
         switch self {
         case .employmentHistory: "job history"
         case .deceased: "deceased fields"
+        case .fixedDateCompletion: "completion of reminders that repeat on fixed dates"
         }
     }
+
+    /// Everything the refresh's one marker, a contact without `is_deceased`, stands for.
+    static let addedIn1_8 = Set(allCases)
 }
 
 extension Set<ServerFeature> {

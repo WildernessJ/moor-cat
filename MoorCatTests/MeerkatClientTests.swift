@@ -526,7 +526,7 @@ import Testing
         let server = server(contacts: [Fixture.contactBefore18(1, "Alice"), Fixture.contactBefore18(2, "Bob")])
         let snapshot = try await server.client().snapshot()
 
-        #expect(snapshot.missingFeatures == [.employmentHistory, .deceased])
+        #expect(snapshot.missingFeatures == [.employmentHistory, .deceased, .fixedDateCompletion])
         #expect(snapshot.directory.contactIDs.count == 2)
         let alice = try #require(snapshot.directory.page(for: ContactID(rawValue: 1))?.person.details)
         #expect(!alice.isDeceased)
@@ -553,8 +553,9 @@ import Testing
 
     @Test func noticeNamesWhatTheServerLacks() {
         #expect(Set<ServerFeature>().notice == nil)
-        #expect(Set<ServerFeature>([.employmentHistory, .deceased]).notice
-            == "This server has no job history or deceased fields. They need Meerkat 1.8.0 or later.")
+        #expect(ServerFeature.addedIn1_8.notice
+            == "This server has no job history, deceased fields, or completion of reminders that repeat on fixed dates. "
+            + "They need Meerkat 1.8.0 or later.")
     }
 }
 

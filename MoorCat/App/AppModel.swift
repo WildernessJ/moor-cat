@@ -148,6 +148,33 @@ final class AppModel {
         }
     }
 
+    /// The one gate for every Complete action: signed in, the value in the snapshot, and allowed
+    /// on this server.
+    func canComplete<R: CompletableResource>(_: R.Type, _ key: R.Key) -> Bool {
+        guard account != nil, let snapshot, let seen = R.seen(key, in: snapshot) else { return false }
+        return R.canComplete(seen, missing: snapshot.missingFeatures)
+    }
+
+    /// Nil exactly when `canComplete` is false. Lands like an editor, so a completion that finishes
+    /// after a sign-out changes nothing.
+    func completer<R: CompletableResource>(_: R.Type, _ key: R.Key) -> RecordCompleter<R>? {
+        guard canComplete(R.self, key), let account, let snapshot, let seen = R.seen(key, in: snapshot) else {
+            return nil
+        }
+        let credentials = account.client.credentials
+        return RecordCompleter(seen: seen, missing: snapshot.missingFeatures, client: account.client) { [weak self] change in
+            await self?.land(change, R.self, for: credentials)
+        }
+    }
+
+    /// For a list's Complete action: one completion at a time per list, which keeps the completer
+    /// for its alert. The completion runs in its own task, so it lands even if the list goes away.
+    func startCompleting<R: CompletableResource>(_ key: R.Key, after current: RecordCompleter<R>?) -> RecordCompleter<R>? {
+        guard current?.isBusy != true, let completer = completer(R.self, key) else { return current }
+        Task { await completer.complete() }
+        return completer
+    }
+
     /// ADR-0011 step 4, from the server's reply: no refresh, which would spend a dozen requests of
     /// the shared rate limit on every save.
     private func land<R: EditableResource>(_ change: RecordChange<R.Value>, _: R.Type, for credentials: Credentials) async {

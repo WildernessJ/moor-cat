@@ -76,12 +76,12 @@ enum NoteResource: EditableResource {
     static func edits(_ draft: NoteDraft, from base: NoteDraft) -> JSONObject {
         var edits: JSONObject = [:]
         if draft.content != base.content { edits["content"] = .string(draft.content) }
-        if draft.day != base.day { edits["date"] = .string(wireDate(draft.day)) }
+        if draft.day != base.day { edits["date"] = .string(draft.day.wireMidnight) }
         return edits
     }
 
     static func newRecord(_ draft: NoteDraft, in home: NoteHome) -> JSONObject {
-        var record: JSONObject = ["content": .string(draft.content), "date": .string(wireDate(draft.day))]
+        var record: JSONObject = ["content": .string(draft.content), "date": .string(draft.day.wireMidnight)]
         if case .contact(let id) = home { record["contact_id"] = .integer(Int64(id.rawValue)) }
         return record
     }
@@ -111,9 +111,5 @@ enum NoteResource: EditableResource {
             }
             return directory.map { snapshot.replacing(directory: $0) }
         }
-    }
-
-    private static func wireDate(_ day: CalendarDay) -> String {
-        String(format: "%04d-%02d-%02dT00:00:00Z", day.year, day.month, day.day)
     }
 }

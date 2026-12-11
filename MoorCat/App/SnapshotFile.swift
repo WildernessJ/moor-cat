@@ -108,9 +108,10 @@ private struct StoredSnapshot: Codable {
             guard let feature = ServerFeature(rawValue: key) else { throw SnapshotFormatError() }
             return feature
         }
+        // A file from before a 1.8.0 feature was added lacks it: one marker stands for them all.
         return Snapshot(directory: directory, journal: Journal(journal.map { $0.note() }),
                         fieldSettings: FieldSettings(enabled: Set(enabled), customFieldNames: customFieldNames),
-                        missingFeatures: Set(missing), fetchedAt: fetchedAt)
+                        missingFeatures: missing.isEmpty ? [] : ServerFeature.addedIn1_8, fetchedAt: fetchedAt)
     }
 }
 

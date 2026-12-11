@@ -6,6 +6,8 @@ struct ContactView: View {
     @AppStorage() private var mapsChoice: MapsApp
     @AppStorage() private var historyLayout: ContactHistoryLayout
     @State private var noteEditor: RecordEditor<NoteResource>?
+    @State private var reminderEditor: RecordEditor<ReminderResource>?
+    @State private var completion: RecordCompleter<ReminderResource>?
     let id: ContactID
 
     var body: some View {
@@ -14,6 +16,8 @@ struct ContactView: View {
             let sections = detailSections(for: page.person, settings: settings,
                                           maps: installedMaps.effective(mapsChoice))
             let openNote: ((EditTarget<NoteResource>) -> Void)? = model.canEdit ? { noteEditor = model.editor($0) } : nil
+            let openReminder: ((EditTarget<ReminderResource>) -> Void)? =
+                model.canEdit ? { reminderEditor = model.editor($0) } : nil
             List {
                 Section {
                     header(page.person, birthday: settings.shownBirthday(page.person.birthday))
@@ -30,7 +34,8 @@ struct ContactView: View {
                     }
                 }
                 ForEach(sections.filter { $0.group != .communication }, id: \.group, content: DetailSectionView.init)
-                ReminderSection(rows: reminderRows(for: page.person, today: CalendarDay(.now, in: .current)))
+                ReminderSection(rows: reminderRows(for: page.person, today: CalendarDay(.now, in: .current)),
+                                contact: id, open: openReminder, completion: $completion)
                 switch historyLayout {
                 case .separate:
                     ActivitySections(activities: page.activities)
@@ -43,6 +48,8 @@ struct ContactView: View {
             .navigationTitle(page.person.displayName)
             .navigationBarTitleDisplayMode(.inline)
             .sheet(item: $noteEditor) { NoteEditorSheet(editor: $0) }
+            .sheet(item: $reminderEditor) { ReminderEditorSheet(editor: $0) }
+            .completionAlert($completion, noun: "reminder")
         } else {
             ContentUnavailableView(
                 "Contact Not Found",
@@ -162,16 +169,36 @@ private struct DetailRowView: View {
     }
 }
 
-/// No reminders, no section.
+/// Reminders, then Add Reminder when the app can edit. No reminders and no editing, no section.
 private struct ReminderSection: View {
+    @Environment(AppModel.self) private var model
     let rows: [ReminderRow]
+    let contact: ContactID
+    let open: ((EditTarget<ReminderResource>) -> Void)?
+    @Binding var completion: RecordCompleter<ReminderResource>?
 
     var body: some View {
-        if !rows.isEmpty {
+        if !rows.isEmpty || open != nil {
             Section("Reminders") {
                 ForEach(rows) { row in
-                    ReminderRowView(row: row)
-                        .accessibilityIdentifier(row.isOverdue ? "reminder-overdue" : "reminder-row")
+                    Group {
+                        if let open {
+                            // Color.primary, not .primary: inside a Button, .primary resolves to the tint.
+                            Button { open(.existing(row.id)) } label: {
+                                ReminderRowView(row: row).foregroundStyle(Color.primary)
+                            }
+                            .accessibilityHint("Opens the editor")
+                        } else {
+                            ReminderRowView(row: row)
+                        }
+                    }
+                    .reminderActions(row, completing: completion?.key == row.id && completion?.isBusy == true,
+                                     complete: model.canComplete(ReminderResource.self, row.id)
+                                         ? { completion = model.startCompleting(row.id, after: completion) } : nil)
+                    .accessibilityIdentifier(row.isOverdue ? "reminder-overdue" : "reminder-row")
+                }
+                if let open {
+                    Button("Add Reminder", systemImage: "plus") { open(.new(in: contact)) }
                 }
             }
         }

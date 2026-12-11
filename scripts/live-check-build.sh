@@ -17,5 +17,6 @@ swiftc -swift-version 6 -warnings-as-errors -parse-as-library -O \
   "$root/MoorCat/Meerkat/JSONValue.swift" \
   "$root/MoorCat/Meerkat/MeerkatWrites.swift" \
   "$root/MoorCat/Meerkat/NoteResource.swift" \
+  "$root/MoorCat/Meerkat/ReminderResource.swift" \
   "$root/scripts/live-check.swift" \
   -o "$root/build/live-check"

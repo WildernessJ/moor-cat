@@ -76,4 +76,10 @@ struct ContactReminders: Hashable, Sendable {
     }
 
     static let empty = ContactReminders([])
+
+    func upserting(_ reminder: Reminder) -> ContactReminders {
+        ContactReminders(reminders.filter { $0.id != reminder.id } + [reminder])
+    }
+
+    func removing(_ id: UInt) -> ContactReminders { ContactReminders(reminders.filter { $0.id != id }) }
 }

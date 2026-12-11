@@ -157,7 +157,10 @@ final class LiveUITests: XCTestCase {
         XCTAssertTrue(mixed, "a contact with both notes and activities")
         if mixed {
             XCTAssertFalse(app.staticTexts["Activities"].exists, "no Activities header in the timeline")
-            XCTAssertFalse(app.staticTexts["Notes"].exists, "no Notes header in the timeline")
+            // With editing on, a Notes section holds only Add Note, below the timeline (#77).
+            let notesHeader = app.staticTexts["Notes"]
+            XCTAssertTrue(!notesHeader.exists || timelineNote.frame.maxY < notesHeader.frame.minY,
+                          "no note under a Notes header in the timeline")
             let header = app.staticTexts["Timeline"]
             for _ in 0..<6 where !header.isHittable { app.collectionViews.firstMatch.swipeDown() }
             XCTAssertTrue(header.isHittable, "Timeline header on screen")
@@ -312,6 +315,69 @@ final class LiveUITests: XCTestCase {
         let restored = (tokenField.value as? String) ?? ""
         XCTAssertFalse(restored.isEmpty || restored == tokenField.placeholderValue, "token restored after a failed sign-in")
         attach("15 failed sign-in")
+    }
+
+    /// #78: Add Reminder on a contact, then a swipe Complete on the Reminders tab. A `once`
+    /// reminder is deleted when completed, so the test leaves nothing behind when it passes.
+    @MainActor
+    func testReminderAddAndComplete() throws {
+        let env = ProcessInfo.processInfo.environment.filter { !$0.value.isEmpty }
+        let url = try XCTUnwrap(env["MEERKAT_URL"], "Run with make live-ui-test and MEERKAT_URL set.")
+        let token = try XCTUnwrap(env["MEERKAT_TOKEN"], "Run with make live-ui-test and MEERKAT_TOKEN set.")
+        guard env["MEERKAT_ALLOW_WRITES"] == "1" else {
+            throw XCTSkip("Set MEERKAT_ALLOW_WRITES=1 to add and complete a test reminder on this server.")
+        }
+
+        let app = XCUIApplication()
+        app.launch()
+        let serverField = app.textFields["server-field"]
+        if !serverField.waitForExistence(timeout: 5) {
+            signOut(app)
+            XCTAssertTrue(serverField.waitForExistence(timeout: 5), "sign-in form after sign-out")
+        }
+        replaceText(in: serverField, with: url)
+        app.buttons["sign-in-method-button"].tap()
+        paste(token, into: app.secureTextFields["token-field"], app)
+        app.buttons["sign-in-button"].tap()
+        let rows = app.descendants(matching: .any).matching(identifier: "contact-row")
+        XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 60), "contact list loaded")
+        guard rows.firstMatch.exists else { return }
+
+        rows.firstMatch.tap()
+        let add = app.buttons["Add Reminder"]
+        for _ in 0..<10 where !(add.exists && add.isHittable) {
+            app.collectionViews.firstMatch.swipeUp()
+        }
+        XCTAssertTrue(add.isHittable, "Add Reminder on the contact page")
+        add.tap()
+        let message = "Moor Cat UI test \(Date.now.formatted(.iso8601))"
+        let field = detail("reminder-editor-message", app)
+        XCTAssertTrue(field.waitForExistence(timeout: 3), "the reminder editor opened")
+        replaceText(in: field, with: message)
+        attach("r1 new reminder")
+        app.buttons["Save"].tap()
+
+        let mine = NSPredicate(format: "label CONTAINS %@", message)
+        let onContact = app.descendants(matching: .any).matching(identifier: "reminder-row").matching(mine).firstMatch
+        XCTAssertTrue(onContact.waitForExistence(timeout: 15), "the saved reminder shows on the contact page")
+        attach("r2 saved reminder")
+
+        app.tabBars.buttons["Reminders"].tap()
+        let agenda = app.descendants(matching: .any).matching(identifier: "agenda-row").matching(mine).firstMatch
+        for _ in 0..<15 where !(agenda.exists && agenda.isHittable) {
+            app.collectionViews.firstMatch.swipeUp()
+        }
+        XCTAssertTrue(agenda.isHittable, "the new reminder on the Reminders tab; delete \"\(message)\" by hand")
+        guard agenda.isHittable else { return }
+        agenda.swipeRight()
+        let complete = app.buttons["Complete"]
+        XCTAssertTrue(complete.waitForExistence(timeout: 3), "Complete behind a leading swipe")
+        attach("r3 swipe complete")
+        complete.tap()
+        let gone = NSPredicate(format: "exists == false")
+        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: gone, object: agenda)], timeout: 15),
+                       .completed, "completing a once reminder removes its row; delete \"\(message)\" by hand if not")
+        attach("r4 completed")
     }
 
     /// Never run with a wrong password: Meerkat locks the account from the 5th failure.

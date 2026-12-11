@@ -39,6 +39,26 @@ protocol EditableResource: Sendable {
     static func patch(_ snapshot: Snapshot, _ change: RecordChange<Value>) -> Snapshot?
 }
 
+/// A resource with a bodiless "complete" action whose outcome is: gone, or changed by the server.
+protocol CompletableResource: EditableResource {
+    static func completePath(_ key: Key) -> String
+    /// The snapshot's value for `key`: what the row the user acted on shows. Only compared with the
+    /// server and used to place the result, never to build a body (complete has none).
+    static func seen(_ key: Key, in snapshot: Snapshot) -> Value?
+    /// False where completing would damage the record on a server that lacks `missing`.
+    static func canComplete(_ value: Value, missing: Set<ServerFeature>) -> Bool
+    /// True when completing `seen` makes the server delete it.
+    static func vanishesOnCompletion(_ seen: Value) -> Bool
+    /// True when `latest` is `seen` after one completion landed: every user field equal except the
+    /// day, which differs. Not "later": a reminder that counts from completion can move earlier.
+    static func isCompletion(of seen: Value, _ latest: Value) -> Bool
+}
+
+extension CalendarDay {
+    /// The day at midnight UTC, the way Meerkat's web UI sends a picked day.
+    var wireMidnight: String { String(format: "%04d-%02d-%02dT00:00:00Z", year, month, day) }
+}
+
 enum Locator: Sendable {
     /// The record's own endpoint, such as `notes/7`.
     case record(String)
@@ -213,6 +233,55 @@ extension MeerkatClient {
                                accept: "application/json")
         } catch .notFound {
             return
+        } catch {
+            throw Self.failure(error)
+        }
+    }
+
+    /// Completes the record the user saw, never one that changed under them.
+    ///
+    /// The check compares user fields (`R.draft(of:)`), not the whole record: completion writes no
+    /// field, so it cannot clobber one the app doesn't know, and the mail scheduler's writes on the
+    /// due day must not block it. A moved day does block it: that is someone else's completion, and
+    /// a second one would skip a period.
+    ///
+    /// `seen` is the snapshot's value, not a `ServerCopy`: complete sends no body, and the first GET
+    /// here is the fresh read ADR-0004 asks for. `mayHaveLanded` is for Try Again after
+    /// `.outcomeUnknown`: a 404 or a moved day then means the earlier POST landed. `missing` is the
+    /// snapshot's: where `R.canComplete` refuses the server's copy, nothing is posted.
+    func complete<R: CompletableResource>(_: R.Type, _ seen: R.Value, missing: Set<ServerFeature>, mayHaveLanded: Bool)
+        async throws(WriteFailure<R>) -> RecordChange<R.Value> {
+        let key = R.key(of: seen)
+        let latest: ServerCopy<R>
+        do throws(MeerkatError) {
+            latest = try await fetch(R.self, key)
+        } catch .notFound {
+            if mayHaveLanded { return .deleted(seen) }
+            throw .gone
+        } catch {
+            throw .notSaved(error)
+        }
+        if R.draft(of: latest.value) != R.draft(of: seen) {
+            if mayHaveLanded && R.isCompletion(of: seen, latest.value) { return .saved(latest.value) }
+            throw .changedOnServer(latest)
+        }
+        guard R.canComplete(latest.value, missing: missing) else {
+            throw .rejected(message: "this Meerkat release can't complete it correctly; that needs Meerkat 1.8.0 or later")
+        }
+        let path = R.completePath(key)
+        do throws(MeerkatError) {
+            let (data, _) = try await send(path, method: "POST", query: [], accept: "application/json")
+            if let copy = ServerCopy<R>(reply: data) { return .saved(copy.value) }
+            if R.vanishesOnCompletion(seen) { return .deleted(seen) }
+            do throws(MeerkatError) {
+                return .saved(try await fetch(R.self, key).value)
+            } catch .notFound {
+                return .deleted(seen)
+            } catch {
+                throw .unexpectedResponse(context: path)
+            }
+        } catch .notFound {
+            throw .gone
         } catch {
             throw Self.failure(error)
         }

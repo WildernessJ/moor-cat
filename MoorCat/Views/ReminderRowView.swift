@@ -27,9 +27,6 @@ struct ReminderRowView: View {
             }
         }
         .accessibilityElement(children: .combine)
-        .contextMenu {
-            Button("Copy", systemImage: "doc.on.doc") { UIPasteboard.general.string = row.message }
-        }
     }
 
     /// Side by side at standard text sizes; one above the other at accessibility sizes, where
@@ -57,6 +54,31 @@ struct ReminderRowView: View {
         if let recurrence = row.recurrence {
             Label(recurrence, systemImage: "repeat")
                 .foregroundStyle(.secondary)
+        }
+    }
+}
+
+extension View {
+    /// A reminder row's actions. `complete` is nil where the app can't complete it on this server.
+    /// Not a full swipe: completing a `once` reminder deletes it, and there is no undo.
+    func reminderActions(_ row: ReminderRow, completing: Bool, complete: (() -> Void)?,
+                         edit: (() -> Void)? = nil) -> some View {
+        swipeActions(edge: .leading, allowsFullSwipe: false) {
+            if let complete {
+                Button("Complete", systemImage: "checkmark", action: complete)
+                    .tint(.green)
+            }
+        }
+        .contextMenu {
+            if let complete { Button("Complete", systemImage: "checkmark", action: complete) }
+            if let edit { Button("Edit Reminder", systemImage: "pencil", action: edit) }
+            Button("Copy", systemImage: "doc.on.doc") { UIPasteboard.general.string = row.message }
+        }
+        .accessibilityActions {
+            if let complete { Button("Complete", action: complete) }
+        }
+        .overlay(alignment: .trailing) {
+            if completing { ProgressView() }
         }
     }
 }

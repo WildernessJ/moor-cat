@@ -34,8 +34,10 @@ struct LiveCheck {
         }
         if allowWrites {
             await checkNoteWrites(client, snapshot)
+            await checkReminderWrites(client, snapshot)
         } else {
-            print("note writes: skipped; MEERKAT_ALLOW_WRITES=1 creates, edits and deletes test notes on this server")
+            print("note and reminder writes: skipped; MEERKAT_ALLOW_WRITES=1 creates, edits, completes and deletes "
+                + "test notes and reminders on this server")
         }
         if writesOnly { Foundation.exit(0) }
         let directory = snapshot.directory
@@ -401,6 +403,151 @@ struct LiveCheck {
                 Foundation.exit(1)
             }
         }
+    }
+
+    /// Creates, edits, completes and deletes test reminders on one contact through the app's write
+    /// layer, checking each step with a GET. Deletes what it made if a step fails.
+    static func checkReminderWrites(_ client: MeerkatClient, _ snapshot: Snapshot) async {
+        let people = snapshot.directory.people
+        // Archiving a contact deletes its reminders.
+        guard let contact = people.first(where: { !$0.isArchived }) else {
+            exit("reminder writes: the account has no unarchived contact to put a test reminder on.", 2)
+        }
+        var made: [UInt] = []
+        do {
+            try await reminderRoundTrip(client, contact: contact.id, missing: snapshot.missingFeatures,
+                                        known: ReminderResource.knownKeys(in: contact.id, of: snapshot)) { made.append($0) }
+        } catch {
+            print("MISMATCH reminder writes (contact \(contact.id.rawValue)): \(error)")
+            for id in made {
+                try? await Task.sleep(for: pause)
+                if let copy = try? await client.fetch(ReminderResource.self, id) {
+                    do throws(WriteFailure<ReminderResource>) {
+                        try await client.delete(copy)
+                    } catch {
+                        print("live-check: delete the test reminder \(id) by hand: \(error)")
+                    }
+                }
+            }
+            Foundation.exit(1)
+        }
+    }
+
+    private static func reminderRoundTrip(_ client: MeerkatClient, contact: ContactID, missing: Set<ServerFeature>,
+                                          known: Set<UInt>, made: (UInt) -> Void) async throws {
+        func read(_ id: UInt) async throws -> OwnedReminder {
+            try? await Task.sleep(for: pause)
+            return try await client.fetch(ReminderResource.self, id).value
+        }
+        func check(_ id: UInt, _ draft: ReminderDraft, _ step: String) async throws {
+            let value = try await read(id)
+            guard ReminderResource.draft(of: value) == draft, value.contact == contact else {
+                throw WriteCheckFailed(description: "after \(step), GET reminders/\(id) holds \(value), expected \(draft)")
+            }
+        }
+        func complete(_ seen: OwnedReminder) async throws -> RecordChange<OwnedReminder> {
+            try? await Task.sleep(for: pause)
+            return try await client.complete(ReminderResource.self, seen, missing: missing, mayHaveLanded: false)
+        }
+        func isGone(_ id: UInt) async throws -> Bool {
+            try? await Task.sleep(for: pause)
+            do throws(MeerkatError) {
+                _ = try await client.fetch(ReminderResource.self, id)
+                return false
+            } catch .notFound {
+                return true
+            }
+        }
+        /// After a completion: the day moved past today, and every other user field held.
+        func checkMoved(_ change: RecordChange<OwnedReminder>, from before: ReminderDraft, _ step: String) async throws {
+            guard case .saved(let value) = change else {
+                throw WriteCheckFailed(description: "\(step): the reminder was deleted, expected it to move")
+            }
+            var expected = before
+            expected.day = value.reminder.day
+            guard value.reminder.day != before.day, value.reminder.day > today else {
+                throw WriteCheckFailed(description: "\(step): the day is \(value.reminder.day), was \(before.day)")
+            }
+            try await check(value.reminder.id, expected, step)
+        }
+
+        let today = CalendarDay(.now, in: .current)
+        // Three days ahead, so the server's mail scheduler sends nothing while by mail is on.
+        let ahead = CalendarDay(Date.now.addingTimeInterval(3 * 86_400), in: .current)
+        let stamp = Date.now.formatted(.iso8601)
+        var draft = ReminderDraft(message: "Moor Cat live-check \(stamp), weekly", day: ahead, recurrence: .weekly,
+                                  byMail: true, countsFromCompletion: true)
+        try? await Task.sleep(for: pause)
+        let weekly = try await client.create(ReminderResource.self, draft, in: contact, knownKeys: known,
+                                             checkFirst: false).key
+        made(weekly)
+        try await check(weekly, draft, "create")
+
+        try? await Task.sleep(for: pause)
+        let opened = try await client.fetch(ReminderResource.self, weekly)
+        draft.message += " (edited)"
+        draft.byMail = false
+        draft.countsFromCompletion = false
+        // Past due, so a completion moves it whether the server counts from the due day or from today.
+        draft.day = CalendarDay(Date.now.addingTimeInterval(-86_400), in: .current)
+        try? await Task.sleep(for: pause)
+        _ = try await client.update(opened, to: draft)
+        try await check(weekly, draft, "editing the message, the day and turning both flags off")
+
+        let fixed = try await read(weekly)
+        if ReminderResource.canComplete(fixed, missing: missing) {
+            try await checkMoved(try await complete(fixed), from: draft, "completing on fixed dates")
+            print("reminder writes: completing on fixed dates moved the day")
+        } else {
+            let refused: Bool
+            try? await Task.sleep(for: pause)
+            do throws(WriteFailure<ReminderResource>) {
+                _ = try await client.complete(ReminderResource.self, fixed, missing: missing, mayHaveLanded: false)
+                refused = false
+            } catch .rejected {
+                refused = true
+            }
+            guard refused else {
+                throw WriteCheckFailed(description: "the gate let a fixed-date completion through on a server that lacks it")
+            }
+            try? await Task.sleep(for: pause)
+            let stored = try await client.get("reminders/\(weekly)", query: [], as: EndpointReminder.self)
+            guard !stored.completed else {
+                throw WriteCheckFailed(description: "reminders/\(weekly) is completed: the gate refused after a POST")
+            }
+            try await check(weekly, draft, "the refused completion")
+            print("reminder writes: this server lacks \(ServerFeature.fixedDateCompletion.rawValue); "
+                + "the gate refused completing on fixed dates and sent no POST")
+        }
+
+        try? await Task.sleep(for: pause)
+        let reopened = try await client.fetch(ReminderResource.self, weekly)
+        draft = ReminderResource.draft(of: reopened.value)
+        draft.countsFromCompletion = true
+        try? await Task.sleep(for: pause)
+        _ = try await client.update(reopened, to: draft)
+        try await check(weekly, draft, "turning counts from completion back on")
+        try await checkMoved(try await complete(try await read(weekly)), from: draft, "completing from completion")
+
+        let onceDraft = ReminderDraft(message: "Moor Cat live-check \(stamp), once", day: ahead, recurrence: .once,
+                                      byMail: false, countsFromCompletion: true)
+        try? await Task.sleep(for: pause)
+        let once = try await client.create(ReminderResource.self, onceDraft, in: contact, knownKeys: known.union([weekly]),
+                                           checkFirst: false).key
+        made(once)
+        try await check(once, onceDraft, "creating a once reminder")
+        let seenOnce = try await read(once)
+        guard try await complete(seenOnce) == .deleted(seenOnce), try await isGone(once) else {
+            throw WriteCheckFailed(description: "completing the once reminder \(once) left it on the server")
+        }
+
+        try? await Task.sleep(for: pause)
+        try await client.delete(try await client.fetch(ReminderResource.self, weekly))
+        guard try await isGone(weekly) else {
+            throw WriteCheckFailed(description: "GET reminders/\(weekly) still answers after the delete")
+        }
+        print("reminder writes: created, edited with both flags off, completed, completed from completion, "
+            + "completed a once reminder, deleted, each checked with a GET: ok")
     }
 
     private struct WriteCheckFailed: Error, CustomStringConvertible {

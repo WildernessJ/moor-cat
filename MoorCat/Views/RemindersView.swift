@@ -3,6 +3,8 @@ import SwiftUI
 struct RemindersView: View {
     @Environment(AppModel.self) private var model
     @State private var today = CalendarDay(.now, in: .current)
+    @State private var editor: RecordEditor<ReminderResource>?
+    @State private var completion: RecordCompleter<ReminderResource>?
 
     var body: some View {
         content
@@ -21,6 +23,11 @@ struct RemindersView: View {
                             NavigationLink(value: due.person.id) {
                                 DueReminderRow(due: due)
                             }
+                            .reminderActions(
+                                due.row, completing: completion?.key == due.id && completion?.isBusy == true,
+                                complete: model.canComplete(ReminderResource.self, due.id)
+                                    ? { completion = model.startCompleting(due.id, after: completion) } : nil,
+                                edit: model.canEdit ? { editor = model.editor(.existing(due.id)) } : nil)
                             .accessibilityIdentifier(due.row.isOverdue ? "agenda-overdue" : "agenda-row")
                         }
                     }
@@ -30,6 +37,8 @@ struct RemindersView: View {
                 if sections.isEmpty { ContentUnavailableView("No Reminders", systemImage: "bell") }
             }
             .refreshable { await model.refresh() }
+            .sheet(item: $editor) { ReminderEditorSheet(editor: $0) }
+            .completionAlert($completion, noun: "reminder")
         } else {
             FirstLoadView()
         }

@@ -213,9 +213,9 @@ struct MeerkatClient: Sendable {
 
     /// `is_deceased` has no `omitempty`, so a 1.8.0 contact always has it. `employment_histories`
     /// is `omitempty` and can't tell a 1.7 server from a contact with no jobs; the two features
-    /// came in the same release, so `is_deceased` stands for both.
+    /// came in the same release, so `is_deceased` stands for every 1.8.0 feature.
     private static func missingFeatures(of contacts: [WireContact]) -> Set<ServerFeature> {
-        contacts.contains { $0.is_deceased == nil } ? [.employmentHistory, .deceased] : []
+        contacts.contains { $0.is_deceased == nil } ? ServerFeature.addedIn1_8 : []
     }
 
     private static func directory(of contacts: [WireContact]) -> Directory {
