@@ -17,6 +17,10 @@ _Last updated: 2026-12-12_
   `POST …/end`) and delete. A save patches the contact's four job fields with a port of
   Meerkat's `MostRecentOpenEntry`; live-check matched it with the server after each write on the
   dev server; Jason checked it on his phone in Moor Cat Dev (2026-12-12).
+- Profile photos can be changed (#83, PR #112): pick with `PhotosPicker` on the contact page,
+  prepared on the phone (EXIF orientation applied, centre square, at most 400×400 JPEG) and
+  uploaded as multipart. live-check uploads passed on the dev server (2026-12-12). Not yet
+  checked on the phone. Removing a photo waits on a Meerkat release (see Holds).
 - Everything else is read-only apart from sign-in and sign-out. Tabs: Contacts, Birthdays,
   Reminders and Journal, plus Settings, an offline snapshot and password or token sign-in.
 - Supported Meerkat: 1.8.0 and later (ADR-0012, PR #105). Sign-in and refresh refuse a server
@@ -24,7 +28,7 @@ _Last updated: 2026-12-12_
   Jason checked it on his phone in Moor Cat Dev (2026-12-12).
 - Debug builds are a separate app, Moor Cat Dev (`org.holdy.moorcat.dev`, PR #95).
 - TestFlight (#18): Jason's iPhone has build `20261210.1343` (commit `7991551`). It lacks #97,
-  #98, #78, #79, #104, #80, #103, #107, #81 and #82.
+  #98, #78, #79, #104, #80, #103, #107, #81, #82 and #83.
 - App Store paperwork is ready: export compliance (ADR-0006), privacy manifest and "Data Not
   Collected" (ADR-0010), and the approved icon (`design/README.md`).
 - Dev server (#32, access in `CLAUDE.local.md`): 1,008 made-up contacts from `make seed-dev`.
@@ -32,16 +36,17 @@ _Last updated: 2026-12-12_
   mismatches.
 
 ## Next up
-The App Store release waits until the app edits every resource it shows (ADR-0011, #76).
-1. Editing, part 3: `[pstack]` #83 profile photo.
-2. Badge: **Decide first** `[session]` #61 overdue badge on the Reminders tab.
-3. Release: **Decide first** `[session]` #28 listing (needs a privacy policy URL),
+Every resource ADR-0011 lists is now editable, except removing a photo (Holds).
+1. Badge: **Decide first** `[session]` #61 overdue badge on the Reminders tab.
+2. Release: **Decide first** `[session]` #28 listing (needs a privacy policy URL),
    **Decide first** `[session]` #29 public repo and submission.
 
 ## Holds
 - OIDC sign-in waits on meerkat-crm#348. Until then OIDC accounts paste a token.
 - `[session]` #85 waits on the next Meerkat release (`photo_thumbnail` as a path, new keys).
 - `[session]` #90 (seed-dev diary text for journal notes) waits for the next dev reseed.
+- Removing a profile photo waits on a Meerkat release with `DELETE /contacts/:id/profile_picture`
+  (on Meerkat's main, not in 1.8.0; ADR-0011). No issue filed.
 - Jason's own Meerkat use is on trial; it waits on meerkat-crm#345.
 
 ## Unverified
@@ -57,6 +62,10 @@ The App Store release waits until the app edits every resource it shows (ADR-001
   dropped it, and `scrollTo` only swipes up. Likely fix: `swipeDown()` before
   `scrollTo(address, app)`. Not filed. Its photo step misses about 1.4% of the time; it has no
   search step (#4).
+- Photo change on the phone (PR #112): tapping the avatar opens the picker with no permission
+  prompt; a portrait HEIC photo lands upright on the page, in the list and in Meerkat's web UI;
+  progress shows while uploading; airplane mode gives Try Again; VoiceOver reads "Photo of X"
+  then "Change Photo"; the list thumbnail survives a refresh. `make live-ui-test` not run.
 - At accessibility sizes a long organization is cut off in the job editor's single-line field
   (PR #111). Not filed.
 - Linking a contact deleted elsewhere since the last refresh: Meerkat's 404 "Related contact"
