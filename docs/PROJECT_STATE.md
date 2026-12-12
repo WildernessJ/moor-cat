@@ -10,6 +10,9 @@ _Last updated: 2026-12-12_
   and custom fields, but not the four job fields (they mirror the current job, #82). No delete
   (ADR-0011). live-check writes passed on the dev server; Jason checked it on his phone
   (2026-12-12).
+- Relationships are editable (#81, PR #110): create, edit, link or unlink a contact, delete.
+  Outgoing ties only; an incoming tie is edited from its owner's page. live-check writes passed
+  on the dev server (2026-12-12). Not yet checked on the phone.
 - Everything else is read-only apart from sign-in and sign-out. Tabs: Contacts, Birthdays,
   Reminders and Journal, plus Settings, an offline snapshot and password or token sign-in.
 - Supported Meerkat: 1.8.0 and later (ADR-0012, PR #105). Sign-in and refresh refuse a server
@@ -17,7 +20,7 @@ _Last updated: 2026-12-12_
   Jason checked it on his phone in Moor Cat Dev (2026-12-12).
 - Debug builds are a separate app, Moor Cat Dev (`org.holdy.moorcat.dev`, PR #95).
 - TestFlight (#18): Jason's iPhone has build `20261210.1343` (commit `7991551`). It lacks #97,
-  #98, #78, #79, #104, #80, #103 and #107.
+  #98, #78, #79, #104, #80, #103, #107 and #81.
 - App Store paperwork is ready: export compliance (ADR-0006), privacy manifest and "Data Not
   Collected" (ADR-0010), and the approved icon (`design/README.md`).
 - Dev server (#32, access in `CLAUDE.local.md`): 1,008 made-up contacts from `make seed-dev`.
@@ -26,8 +29,7 @@ _Last updated: 2026-12-12_
 
 ## Next up
 The App Store release waits until the app edits every resource it shows (ADR-0011, #76).
-1. Editing, part 3: `[pstack]` #81 relationships, `[pstack]` #82 employment history,
-   `[pstack]` #83 profile photo.
+1. Editing, part 3: `[pstack]` #82 employment history, `[pstack]` #83 profile photo.
 2. Badge: **Decide first** `[session]` #61 overdue badge on the Reminders tab.
 3. Release: **Decide first** `[session]` #28 listing (needs a privacy policy URL),
    **Decide first** `[session]` #29 public repo and submission.
@@ -51,6 +53,12 @@ The App Store release waits until the app edits every resource it shows (ADR-001
   dropped it, and `scrollTo` only swipes up. Likely fix: `swipeDown()` before
   `scrollTo(address, app)`. Not filed. Its photo step misses about 1.4% of the time; it has no
   search step (#4).
+- Relationship editing on the phone (PR #110): the single-choice picker links and returns to
+  the editor; a linked tie shows Edit on swipe and long press and still opens the contact on tap;
+  a tap on an unlinked tie opens the editor; the type preset menu fills the field.
+- Linking a contact deleted elsewhere since the last refresh: Meerkat's 404 "Related contact"
+  maps to `.gone`, so the editor reports the relationship gone and hides it until the next
+  refresh. Same mapping as activities. Not filed.
 - `make device`: not reachable over the VPN away from home (2026-12-05).
 - Whether Jason's servers set `TRUSTED_PROXIES` (else all clients share one rate-limit bucket,
   `docs/meerkat-api-1.8.0.md` §7). The container check needs Jason.
