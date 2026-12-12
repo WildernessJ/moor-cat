@@ -17,7 +17,7 @@ _Last updated: 2026-12-12_
   Jason checked it on his phone in Moor Cat Dev (2026-12-12).
 - Debug builds are a separate app, Moor Cat Dev (`org.holdy.moorcat.dev`, PR #95).
 - TestFlight (#18): Jason's iPhone has build `20261210.1343` (commit `7991551`). It lacks #97,
-  #98, #78, #79, #104 and #80.
+  #98, #78, #79, #104, #80, #103 and #107.
 - App Store paperwork is ready: export compliance (ADR-0006), privacy manifest and "Data Not
   Collected" (ADR-0010), and the approved icon (`design/README.md`).
 - Dev server (#32, access in `CLAUDE.local.md`): 1,008 made-up contacts from `make seed-dev`.
@@ -26,13 +26,10 @@ _Last updated: 2026-12-12_
 
 ## Next up
 The App Store release waits until the app edits every resource it shows (ADR-0011, #76).
-1. Editing, part 2: `[session]` #103 duplicate create after Try Again on an edited draft
-   (notes, reminders, activities), `[session]` #107 show Meerkat's per-field reasons on a
-   rejected write.
-2. Editing, part 3: `[pstack]` #81 relationships, `[pstack]` #82 employment history,
+1. Editing, part 3: `[pstack]` #81 relationships, `[pstack]` #82 employment history,
    `[pstack]` #83 profile photo.
-3. Badge: **Decide first** `[session]` #61 overdue badge on the Reminders tab.
-4. Release: **Decide first** `[session]` #28 listing (needs a privacy policy URL),
+2. Badge: **Decide first** `[session]` #61 overdue badge on the Reminders tab.
+3. Release: **Decide first** `[session]` #28 listing (needs a privacy policy URL),
    **Decide first** `[session]` #29 public repo and submission.
 
 ## Holds
