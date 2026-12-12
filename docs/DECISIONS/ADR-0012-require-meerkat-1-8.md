@@ -1,5 +1,5 @@
 ---
-status: Accepted
+status: Enacted
 date: 2026-12-12
 deciders: Jason, Claude (issue #104)
 phase: —

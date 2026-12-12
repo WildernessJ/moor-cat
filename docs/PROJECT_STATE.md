@@ -8,11 +8,12 @@ _Last updated: 2026-12-12_
   checked each on his phone in Moor Cat Dev (2026-12-09 and 2026-12-11).
 - Everything else is read-only apart from sign-in and sign-out. Tabs: Contacts, Birthdays,
   Reminders and Journal, plus Settings, an offline snapshot and password or token sign-in.
-- Supported Meerkat: ADR-0012 (2026-12-12) sets 1.8.0 and later and supersedes ADR-0009. The
-  code still follows ADR-0009 (1.5.0 and later, with `ServerFeature` gates) until #104 lands.
+- Supported Meerkat: 1.8.0 and later (ADR-0012, PR #105). Sign-in and refresh refuse a server
+  whose `/users/me` has no `hide_empty_contact_fields`. Snapshot format is 12.
+  Jason checked it on his phone in Moor Cat Dev (2026-12-12).
 - Debug builds are a separate app, Moor Cat Dev (`org.holdy.moorcat.dev`, PR #95).
 - TestFlight (#18): Jason's iPhone has build `20261210.1343` (commit `7991551`). It lacks #97,
-  #98, #78 and #79.
+  #98, #78, #79 and #104.
 - App Store paperwork is ready: export compliance (ADR-0006), privacy manifest and "Data Not
   Collected" (ADR-0010), and the approved icon (`design/README.md`).
 - Dev server (#32, access in `CLAUDE.local.md`): 1,008 made-up contacts from `make seed-dev`.
@@ -21,13 +22,12 @@ _Last updated: 2026-12-12_
 
 ## Next up
 The App Store release waits until the app edits every resource it shows (ADR-0011, #76).
-1. Versions: `[pstack]` #104 require Meerkat 1.8.0 (removes the gates before #80 touches contacts).
-2. Editing, part 2: `[pstack]` #80 contact fields and new contacts, `[session]` #103 duplicate
+1. Editing, part 2: `[pstack]` #80 contact fields and new contacts, `[session]` #103 duplicate
    create after Try Again on an edited draft (notes, reminders, activities).
-3. Editing, part 3: `[pstack]` #81 relationships, `[pstack]` #82 employment history,
+2. Editing, part 3: `[pstack]` #81 relationships, `[pstack]` #82 employment history,
    `[pstack]` #83 profile photo.
-4. Badge: **Decide first** `[session]` #61 overdue badge on the Reminders tab.
-5. Release: **Decide first** `[session]` #28 listing (needs a privacy policy URL),
+3. Badge: **Decide first** `[session]` #61 overdue badge on the Reminders tab.
+4. Release: **Decide first** `[session]` #28 listing (needs a privacy policy URL),
    **Decide first** `[session]` #29 public repo and submission.
 
 ## Holds
@@ -37,8 +37,8 @@ The App Store release waits until the app edits every resource it shows (ADR-001
 - Jason's own Meerkat use is on trial; it waits on meerkat-crm#345.
 
 ## Unverified
-- The 1.8.0 marker for #104 (`hide_empty_contact_fields` in `/users/me`) comes from Meerkat's
-  source; no 1.7 server was probed.
+- The 1.8.0 marker (`hide_empty_contact_fields` in `/users/me`, PR #105) comes from Meerkat's
+  source and unit-test stubs; no live 1.7 server was probed. Present on the dev server (1.8.0).
 - Timeline mode with editing on shows a "Notes" section that holds only "Add Note" (#77).
 - At `.accessibility5` the new journal note title shows "New Journal No…" (#89). Long names
   break mid-word with hyphens (#88).

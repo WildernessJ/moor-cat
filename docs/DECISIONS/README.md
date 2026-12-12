@@ -13,4 +13,4 @@
 | [ADR-0009](ADR-0009-supported-meerkat-versions.md) | Moor Cat supports Meerkat 1.5.0 and later, and detects what an older server lacks | Superseded by ADR-0012 | 2026-12-08 |
 | [ADR-0010](ADR-0010-privacy-manifest-and-label.md) | Privacy manifest declares UserDefaults only, and the App Store label is "Data Not Collected" | Accepted | 2026-12-08 |
 | [ADR-0011](ADR-0011-editing-design.md) | The app edits every resource it shows, online only, with a check for changes before each write (note 2026-12-11: its example that 1.5.0 cannot turn a reminder flag off is wrong; measured on 1.7.0, which has the same handler, a PUT turns both flags off, #78) | Accepted | 2026-12-09 |
-| [ADR-0012](ADR-0012-require-meerkat-1-8.md) | Moor Cat supports Meerkat 1.8.0 and later (code change in #104) | Accepted | 2026-12-12 |
+| [ADR-0012](ADR-0012-require-meerkat-1-8.md) | Moor Cat supports Meerkat 1.8.0 and later (enacted in PR #105) | Enacted | 2026-12-12 |
