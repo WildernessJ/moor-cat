@@ -45,8 +45,6 @@ The App Store release waits until the app edits every resource it shows (ADR-001
 - Jason's own Meerkat use is on trial; it waits on meerkat-crm#345.
 
 ## Unverified
-- `meerkat-dev`'s `ENCRYPTION_KEY` was printed into a session's context by `docker inspect`
-  (2026-12-11). Not written anywhere. Rotate or not: Jason's call (made-up data only).
 - 1.5.0 to 1.7.x: a repeating reminder already completed in the web UI with "count from
   completion" off is stuck (`completed: true`, date never moves), and the app still lists it as due.
 - Meerkat 1.5.0 to 1.6.x were not run for reminder writes; 1.7.0 shares their handlers.
