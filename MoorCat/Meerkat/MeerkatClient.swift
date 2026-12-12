@@ -110,7 +110,7 @@ enum MeerkatError: Error, Equatable, Sendable {
     case server(code: String, message: String)
     case unreachable(URLError.Code)
     case unexpectedResponse(context: String)
-    /// Older than Meerkat 1.5.0, the oldest release Moor Cat supports (ADR-0009).
+    /// Older than Meerkat 1.8.0, the oldest release Moor Cat supports (ADR-0012).
     case serverTooOld
 }
 
@@ -167,7 +167,7 @@ struct MeerkatClient: Sendable {
 
     var sessionConfiguration: URLSessionConfiguration { session.configuration }
 
-    /// Also refuses a server older than Meerkat 1.5.0.
+    /// Also refuses a server older than Meerkat 1.8.0.
     func verify() async throws(MeerkatError) {
         _ = try await me()
     }
@@ -179,7 +179,7 @@ struct MeerkatClient: Sendable {
         let contacts = try await contacts()
         let journal = try await journal()
         return Snapshot(directory: Self.directory(of: contacts), journal: journal, fieldSettings: fieldSettings,
-                        missingFeatures: Self.missingFeatures(of: contacts), fetchedAt: .now)
+                        fetchedAt: .now)
     }
 
     func fieldSettings() async throws(MeerkatError) -> FieldSettings {
@@ -187,11 +187,11 @@ struct MeerkatClient: Sendable {
         return FieldSettings(meerkatEnabled: me.enabled_contact_fields, customFieldNames: me.custom_field_names)
     }
 
-    /// Meerkat added `enabled_contact_fields` in 1.5.0. From then on the key is always there,
-    /// `null` when the account never chose.
+    /// Meerkat added `hide_empty_contact_fields` in 1.8.0, with no `omitempty`: every reply from
+    /// 1.8.0 has it, and Meerkat reports no version (ADR-0012).
     private func me() async throws(MeerkatError) -> WireMe {
         let me = try await get("users/me", query: [], as: WireMe.self)
-        guard me.hasFieldSettings else { throw .serverTooOld }
+        guard me.isMeerkat18OrLater else { throw .serverTooOld }
         return me
     }
 
@@ -199,8 +199,6 @@ struct MeerkatClient: Sendable {
         Self.directory(of: try await contacts())
     }
 
-    /// Meerkat before 1.8.0 drops the field and include names it doesn't know, so the same
-    /// request works on 1.5.0 to 1.7.x.
     private func contacts() async throws(MeerkatError) -> [WireContact] {
         try await allPages("contacts", query: [
             URLQueryItem(name: "sort", value: "id"),
@@ -209,13 +207,6 @@ struct MeerkatClient: Sendable {
             URLQueryItem(name: "includes", value: "relationships,employment_history,notes,activities,reminders"),
             URLQueryItem(name: "fields", value: Self.contactFields),
         ], as: WireContactPage.self)
-    }
-
-    /// `is_deceased` has no `omitempty`, so a 1.8.0 contact always has it. `employment_histories`
-    /// is `omitempty` and can't tell a 1.7 server from a contact with no jobs; the two features
-    /// came in the same release, so `is_deceased` stands for every 1.8.0 feature.
-    private static func missingFeatures(of contacts: [WireContact]) -> Set<ServerFeature> {
-        contacts.contains { $0.is_deceased == nil } ? ServerFeature.addedIn1_8 : []
     }
 
     private static func directory(of contacts: [WireContact]) -> Directory {
@@ -484,9 +475,8 @@ private struct WireContact: Decodable {
     let work_information: String
     let gender: String
     let anniversary: String
-    /// Absent before Meerkat 1.8.0.
-    let is_deceased: Bool?
-    let deceased_date: String?
+    let is_deceased: Bool
+    let deceased_date: String
     let how_we_met: String
     let food_preference: String
     let contact_information: String
@@ -582,10 +572,12 @@ struct WireTime: Decodable {
 private struct WireMe: Decodable {
     let custom_field_names: [String]?
     let enabled_contact_fields: [String]?
-    /// False when the key is absent, as before Meerkat 1.5.0; `null` still counts as present.
-    let hasFieldSettings: Bool
+    /// False when `hide_empty_contact_fields` is absent, as before Meerkat 1.8.0.
+    let isMeerkat18OrLater: Bool
 
-    private enum CodingKeys: String, CodingKey { case username, custom_field_names, enabled_contact_fields }
+    private enum CodingKeys: String, CodingKey {
+        case username, custom_field_names, enabled_contact_fields, hide_empty_contact_fields
+    }
 
     init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -593,7 +585,7 @@ private struct WireMe: Decodable {
         _ = try c.decode(String.self, forKey: .username)
         custom_field_names = try c.decodeIfPresent([String].self, forKey: .custom_field_names)
         enabled_contact_fields = try c.decodeIfPresent([String].self, forKey: .enabled_contact_fields)
-        hasFieldSettings = c.contains(.enabled_contact_fields)
+        isMeerkat18OrLater = c.contains(.hide_empty_contact_fields)
     }
 }
 
@@ -659,8 +651,8 @@ private extension Person {
                 workInformation: wire.work_information,
                 gender: wire.gender,
                 anniversary: PartialDate(meerkat: wire.anniversary),
-                isDeceased: wire.is_deceased ?? false,
-                deceasedDate: wire.deceased_date.flatMap(PartialDate.init(meerkat:)),
+                isDeceased: wire.is_deceased,
+                deceasedDate: PartialDate(meerkat: wire.deceased_date),
                 howWeMet: wire.how_we_met,
                 foodPreference: wire.food_preference,
                 contactInformation: wire.contact_information,

@@ -42,8 +42,6 @@ struct LiveCheck {
         }
         if writesOnly { Foundation.exit(0) }
         let directory = snapshot.directory
-        let hasJobs = !snapshot.missingFeatures.contains(.employmentHistory)
-        print("server lacks: \(snapshot.missingFeatures.map(\.rawValue).sorted())")
 
         let session = URLSession(configuration: MeerkatClient.sessionConfiguration())
         func fetch<T: Decodable>(_ path: String, query: [URLQueryItem] = [], as _: T.Type) async -> T {
@@ -253,11 +251,8 @@ struct LiveCheck {
                 .relationships ?? []
             let incoming = await fetch("contacts/\(id.rawValue)/incoming-relationships", as: IncomingReply.self)
                 .incoming_relationships ?? []
-            // Before Meerkat 1.8.0 the route doesn't exist; the snapshot then has no jobs either.
-            let endpointJobs = hasJobs
-                ? await fetch("contacts/\(id.rawValue)/employment-history", as: EmploymentReply.self)
-                    .employment_history?.map(\.ID) ?? []
-                : []
+            let endpointJobs = await fetch("contacts/\(id.rawValue)/employment-history", as: EmploymentReply.self)
+                .employment_history?.map(\.ID) ?? []
             let endpointNotes = (await fetch("contacts/\(id.rawValue)/notes", as: NotesReply.self).notes ?? [])
                 .map { (id: $0.ID, date: time($0.date), content: $0.content) }
                 .sorted { a, b in a.date != b.date ? a.date > b.date : a.id > b.id }
@@ -416,7 +411,7 @@ struct LiveCheck {
         }
         var made: [UInt] = []
         do {
-            try await reminderRoundTrip(client, contact: contact.id, missing: snapshot.missingFeatures,
+            try await reminderRoundTrip(client, contact: contact.id,
                                         known: ReminderResource.knownKeys(in: contact.id, of: snapshot)) { made.append($0) }
         } catch {
             print("MISMATCH reminder writes (contact \(contact.id.rawValue)): \(error)")
@@ -434,8 +429,8 @@ struct LiveCheck {
         }
     }
 
-    private static func reminderRoundTrip(_ client: MeerkatClient, contact: ContactID, missing: Set<ServerFeature>,
-                                          known: Set<UInt>, made: (UInt) -> Void) async throws {
+    private static func reminderRoundTrip(_ client: MeerkatClient, contact: ContactID, known: Set<UInt>,
+                                          made: (UInt) -> Void) async throws {
         func read(_ id: UInt) async throws -> OwnedReminder {
             try? await Task.sleep(for: pause)
             return try await client.fetch(ReminderResource.self, id).value
@@ -448,7 +443,7 @@ struct LiveCheck {
         }
         func complete(_ seen: OwnedReminder) async throws -> RecordChange<OwnedReminder> {
             try? await Task.sleep(for: pause)
-            return try await client.complete(ReminderResource.self, seen, missing: missing, mayHaveLanded: false)
+            return try await client.complete(ReminderResource.self, seen, mayHaveLanded: false)
         }
         func isGone(_ id: UInt) async throws -> Bool {
             try? await Task.sleep(for: pause)
@@ -496,30 +491,8 @@ struct LiveCheck {
         try await check(weekly, draft, "editing the message, the day and turning both flags off")
 
         let fixed = try await read(weekly)
-        if ReminderResource.canComplete(fixed, missing: missing) {
-            try await checkMoved(try await complete(fixed), from: draft, "completing on fixed dates")
-            print("reminder writes: completing on fixed dates moved the day")
-        } else {
-            let refused: Bool
-            try? await Task.sleep(for: pause)
-            do throws(WriteFailure<ReminderResource>) {
-                _ = try await client.complete(ReminderResource.self, fixed, missing: missing, mayHaveLanded: false)
-                refused = false
-            } catch .rejected {
-                refused = true
-            }
-            guard refused else {
-                throw WriteCheckFailed(description: "the gate let a fixed-date completion through on a server that lacks it")
-            }
-            try? await Task.sleep(for: pause)
-            let stored = try await client.get("reminders/\(weekly)", query: [], as: EndpointReminder.self)
-            guard !stored.completed else {
-                throw WriteCheckFailed(description: "reminders/\(weekly) is completed: the gate refused after a POST")
-            }
-            try await check(weekly, draft, "the refused completion")
-            print("reminder writes: this server lacks \(ServerFeature.fixedDateCompletion.rawValue); "
-                + "the gate refused completing on fixed dates and sent no POST")
-        }
+        try await checkMoved(try await complete(fixed), from: draft, "completing on fixed dates")
+        print("reminder writes: completing on fixed dates moved the day")
 
         try? await Task.sleep(for: pause)
         let reopened = try await client.fetch(ReminderResource.self, weekly)

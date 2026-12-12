@@ -352,59 +352,17 @@ struct Directory: Sendable {
     }
 }
 
-/// One account's contacts, its journal, its field choices, what the server lacks, and when the
-/// server sent them. `fetchedAt` is saved with the data, so after a relaunch it still says how old
-/// the contacts are.
+/// One account's contacts, its journal, its field choices, and when the server sent them.
+/// `fetchedAt` is saved with the data, so after a relaunch it still says how old the contacts are.
 struct Snapshot: Sendable {
     let directory: Directory
     let journal: Journal
     let fieldSettings: FieldSettings
-    let missingFeatures: Set<ServerFeature>
     let fetchedAt: Date
-
-    init(directory: Directory, journal: Journal, fieldSettings: FieldSettings,
-         missingFeatures: Set<ServerFeature> = [], fetchedAt: Date) {
-        self.directory = directory
-        self.journal = journal
-        self.fieldSettings = fieldSettings
-        self.missingFeatures = missingFeatures
-        self.fetchedAt = fetchedAt
-    }
 
     /// `fetchedAt` stays: it says when the server last sent everything.
     func replacing(directory: Directory? = nil, journal: Journal? = nil) -> Snapshot {
         Snapshot(directory: directory ?? self.directory, journal: journal ?? self.journal, fieldSettings: fieldSettings,
-                 missingFeatures: missingFeatures, fetchedAt: fetchedAt)
-    }
-}
-
-/// A feature that Moor Cat shows and some supported Meerkat releases lack (#25, ADR-0009). The
-/// refresh finds out from the replies it already gets; it sends no extra request.
-enum ServerFeature: String, CaseIterable, Hashable, Sendable {
-    /// Meerkat 1.8.0 added job history and the deceased fields in the same release.
-    case employmentHistory = "employment_history"
-    case deceased
-    /// Meerkat 1.8.0 fixed completing a repeating reminder that counts from its due date: 1.5.0 to
-    /// 1.7.x mark it completed and never move it.
-    case fixedDateCompletion = "fixed_date_completion"
-
-    var name: String {
-        switch self {
-        case .employmentHistory: "job history"
-        case .deceased: "deceased fields"
-        case .fixedDateCompletion: "completion of reminders that repeat on fixed dates"
-        }
-    }
-
-    /// Everything the refresh's one marker, a contact without `is_deceased`, stands for.
-    static let addedIn1_8 = Set(allCases)
-}
-
-extension Set<ServerFeature> {
-    /// One line for Settings, or nil when the server has every feature.
-    var notice: String? {
-        guard !isEmpty else { return nil }
-        let names = ServerFeature.allCases.filter(contains).map(\.name)
-        return "This server has no \(names.formatted(.list(type: .or))). They need Meerkat 1.8.0 or later."
+                 fetchedAt: fetchedAt)
     }
 }

@@ -148,11 +148,10 @@ final class AppModel {
         }
     }
 
-    /// The one gate for every Complete action: signed in, the value in the snapshot, and allowed
-    /// on this server.
+    /// The one gate for every Complete action: signed in and the value in the snapshot.
     func canComplete<R: CompletableResource>(_: R.Type, _ key: R.Key) -> Bool {
-        guard account != nil, let snapshot, let seen = R.seen(key, in: snapshot) else { return false }
-        return R.canComplete(seen, missing: snapshot.missingFeatures)
+        guard account != nil, let snapshot else { return false }
+        return R.seen(key, in: snapshot) != nil
     }
 
     /// Nil exactly when `canComplete` is false. Lands like an editor, so a completion that finishes
@@ -162,7 +161,7 @@ final class AppModel {
             return nil
         }
         let credentials = account.client.credentials
-        return RecordCompleter(seen: seen, missing: snapshot.missingFeatures, client: account.client) { [weak self] change in
+        return RecordCompleter(seen: seen, client: account.client) { [weak self] change in
             await self?.land(change, R.self, for: credentials)
         }
     }
@@ -290,9 +289,9 @@ final class AppModel {
         case .unreachable:
             "Can't reach the server. Check the address and your connection."
         case .unexpectedResponse(let context):
-            "The server's reply couldn't be read (\(context)). Moor Cat supports Meerkat 1.5.0 to 1.8.0."
+            "The server's reply couldn't be read (\(context)). Moor Cat supports Meerkat 1.8.0 and later."
         case .serverTooOld:
-            "Moor Cat needs Meerkat 1.5.0 or later. This server is older."
+            "Moor Cat needs Meerkat 1.8.0 or later. This server is older."
         }
     }
 

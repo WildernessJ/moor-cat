@@ -206,11 +206,13 @@ the JWT itself stays valid until `exp`. No auth required.
   `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`, HSTS when `COOKIE_SECURE`.
 - Probed 2026-12-02 against a 1.8.0 server: `/health` returned `"version":"0.1.0"`, and
   `/api/v1/auth/config` returned 404 (that route exists only after 1.8.0).
-- **No way to detect the Meerkat version from the API.** Moor Cat detects features instead
-  (ADR-0009): no `enabled_contact_fields` key on `/users/me` means older than 1.5.0; no
-  `is_deceased` key on a contact means older than 1.8.0 (no job history or deceased fields).
-  Before 1.8.0, `GET /contacts` drops `fields=` and `includes=` names it doesn't know. Checked on
-  live 1.7.0 and 1.4.1 servers, 2026-12-08.
+- **No way to detect the Meerkat version from the API.** Keys tell releases apart: no
+  `enabled_contact_fields` key on `/users/me` means older than 1.5.0; no `is_deceased` key on a
+  contact means older than 1.8.0. Before 1.8.0, `GET /contacts` drops `fields=` and `includes=`
+  names it doesn't know. Checked on live 1.7.0 and 1.4.1 servers, 2026-12-08.
+- Moor Cat supports 1.8.0 and later (ADR-0012). It refuses a server whose `/users/me` reply has
+  no `hide_empty_contact_fields` key (§6): 1.8.0 always sends it, and 1.7.0's backend does not
+  have it (read from the source; not probed on 1.7.0).
 
 ---
 
@@ -491,7 +493,8 @@ Returns the bytes with upstream content type. Error 503 `EXTERNAL_SERVICE_ERROR`
   (models/dtos.go:280-297): `id`, `username`, `email` (may be `""` for OIDC accounts),
   `language` (`en de it es fr zh`), `date_format` (`eu us iso`), `is_admin`, `created_at`,
   `updated_at`, `custom_field_names` ([]string or `null`), `enabled_contact_fields`
-  ([]string or `null`), `hide_empty_contact_fields` (bool). Good "test connection" call.
+  ([]string or `null`), `hide_empty_contact_fields` (bool, no `omitempty`; new in 1.8.0).
+  Good "test connection" call.
 - `GET /api/v1/users/custom-fields` — controllers/user_controller.go:471-497.
   `{"custom_field_names": [string]}` (never `null`: nil → `[]`).
 - `GET /api/v1/users/enabled-contact-fields` — user_controller.go:539-559.

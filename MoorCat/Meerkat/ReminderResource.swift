@@ -128,12 +128,6 @@ enum ReminderResource: CompletableResource {
         return nil
     }
 
-    /// Hidden only for the one combination 1.5.0 to 1.7.x get wrong.
-    static func canComplete(_ value: OwnedReminder, missing: Set<ServerFeature>) -> Bool {
-        let reminder = value.reminder
-        return !missing.contains(.fixedDateCompletion) || reminder.recurrence == .once || reminder.reoccursFromCompletion
-    }
-
     static func vanishesOnCompletion(_ seen: OwnedReminder) -> Bool { seen.reminder.recurrence == .once }
 
     static func isCompletion(of seen: OwnedReminder, _ latest: OwnedReminder) -> Bool {

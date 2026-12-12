@@ -7,25 +7,17 @@ import Synchronization
 /// a POST stores the body's fields (`reoccur_from_completion` true and `by_mail` false when left
 /// out); a PUT copies the fields the body has, a flag's false included; every write moves
 /// `UpdatedAt`. Complete deletes a `once` reminder and answers without one. A repeating one moves
-/// as `release` says, and the reply carries it (measured on 1.7.0, 2026-12-11). On `.v1_7` the
-/// contacts lack `is_deceased`, as before 1.8.0.
+/// past `today`, and the reply carries it.
 final class ReminderServer: Sendable {
-    enum Release: Sendable {
-        /// Moves every repeating reminder past `today`.
-        case v1_8
-        /// Moves one that counts from completion; one on fixed dates stays put with `completed`.
-        case v1_7
-    }
-
     typealias Middleware = @Sendable (URLRequest, _ meerkat: (URLRequest) throws -> StubServer.Reply) throws
         -> StubServer.Reply
 
     let stub: StubServer
     private let table: ReminderTable
 
-    init(reminders: [[String: Any]], contacts: [Int] = [], release: Release = .v1_8,
-         today: CalendarDay = CalendarDay(.now, in: .gmt), middleware: Middleware? = nil) {
-        let table = ReminderTable(reminders: reminders, contacts: contacts, release: release, today: today)
+    init(reminders: [[String: Any]], contacts: [Int] = [], today: CalendarDay = CalendarDay(.now, in: .gmt),
+         middleware: Middleware? = nil) {
+        let table = ReminderTable(reminders: reminders, contacts: contacts, today: today)
         self.table = table
         stub = StubServer { request in
             if let middleware { return try middleware(request, table.respond) }
@@ -60,14 +52,12 @@ private final class ReminderTable: Sendable {
 
     private let state: Mutex<State>
     private let contacts: [Int]
-    private let release: ReminderServer.Release
     private let today: CalendarDay
 
-    init(reminders: [[String: Any]], contacts: [Int], release: ReminderServer.Release, today: CalendarDay) {
+    init(reminders: [[String: Any]], contacts: [Int], today: CalendarDay) {
         let rows = reminders.map(jsonObject)
         state = Mutex(State(reminders: Dictionary(uniqueKeysWithValues: rows.map { (Self.id(of: $0), $0) })))
         self.contacts = contacts
-        self.release = release
         self.today = today
     }
 
@@ -92,14 +82,9 @@ private final class ReminderTable: Sendable {
         let all = Array(state.withLock { $0.reminders.values })
         if route == "GET contacts" {
             let page = contacts.map { id in
-                var contact = Fixture.contact(id, "C\(id)", details: [
+                Fixture.contact(id, "C\(id)", details: [
                     "reminders": all.filter { Self.owner(of: $0) == UInt(id) }.map(plain),
                 ])
-                if release == .v1_7 {
-                    contact["is_deceased"] = nil
-                    contact["deceased_date"] = nil
-                }
-                return contact
             }
             return .init(status: 200, body: Fixture.page(page, total: page.count))
         }
@@ -157,19 +142,15 @@ private final class ReminderTable: Sendable {
                 return .init(status: 200, body: Fixture.json(["message": "Reminder completed and deleted"]))
             }
             let fromCompletion = reminder["reoccur_from_completion"] != .bool(false)
-            if release == .v1_7 && !fromCompletion {
-                reminder["completed"] = .bool(true)
-            } else {
-                guard case .string(let raw)? = reminder["remind_at"], let due = WireTime.parse(raw) else {
-                    return .init(status: 500, body: Fixture.error("INTERNAL_ERROR"))
-                }
-                var next = fromCompletion ? today : CalendarDay(due, in: .gmt)
-                repeat { next = Self.advance(next, by: recurrence) } while next <= today
-                reminder["remind_at"] = .string(next.wireMidnight)
-                reminder["completed"] = .bool(false)
-                reminder["email_sent"] = .bool(false)
-                reminder["last_sent"] = .string("2026-12-11T10:00:00Z")
+            guard case .string(let raw)? = reminder["remind_at"], let due = WireTime.parse(raw) else {
+                return .init(status: 500, body: Fixture.error("INTERNAL_ERROR"))
             }
+            var next = fromCompletion ? today : CalendarDay(due, in: .gmt)
+            repeat { next = Self.advance(next, by: recurrence) } while next <= today
+            reminder["remind_at"] = .string(next.wireMidnight)
+            reminder["completed"] = .bool(false)
+            reminder["email_sent"] = .bool(false)
+            reminder["last_sent"] = .string("2026-12-11T10:00:00Z")
             state.touch(&reminder)
             state.reminders[id] = reminder
             return .init(status: 200, body: encode(["message": .string("Reminder completed successfully"),

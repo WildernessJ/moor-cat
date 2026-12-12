@@ -85,14 +85,8 @@ WildernessJ/moor-cat (private until release); MIT license (ADR-0001). Meant for 
   reminder's `email_sent` and `last_sent`). A write starts from a fresh GET, never from the
   snapshot (ADR-0004). Convention, not enforced: no check compares the models with Meerkat's.
 - API reference for Meerkat 1.8.0: `docs/meerkat-api-1.8.0.md`, read from Meerkat's source.
-  The app supports Meerkat 1.5.0 and later (ADR-0009). A new feature that an older supported
-  release lacks needs a marker key and a `ServerFeature` case, or the refresh fails there.
-  Convention, not enforced. To test an older release, run a throwaway container of it.
-  Images: `ghcr.io/meerkatcrm/meerkat-crm:<ver>` (1.6.0 and later) and
-  `ghcr.io/fbuchner/meerkat-crm-backend:<ver>` (API only, earlier). The 1.7.0 image needs
-  `JWT_SECRET_KEY`, not `JWT_SECRET`, or it crashes at start. There is no `1.7.1` tag. On 1.7.0,
-  `POST /login` sets a cookie and returns no token: make a token with `POST /api-tokens` and
-  that cookie.
+  The app supports Meerkat 1.8.0 and later (ADR-0012). It refuses an older server when the
+  `/users/me` reply has no `hide_empty_contact_fields` key.
 - Meerkat's `docs/openapi.json` documents only notes. For other endpoints, read Meerkat's source
   (MIT), mainly `backend/routes/routes.go` and its handlers. Code copied from Meerkat keeps its
   MIT notice. A fresh clone is on `main`, which has routes that no release has (such as

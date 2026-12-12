@@ -60,29 +60,6 @@ import Testing
         #expect(restored.directory.page(for: ada.id)?.person.details == Sample.fullDetails)
     }
 
-    @Test func roundTripKeepsWhatTheServerLacks() throws {
-        let key = SnapshotKey(Sample.credentials)
-        for missing in [Set<ServerFeature>(), ServerFeature.addedIn1_8] {
-            let snapshot = Snapshot(directory: Sample.family, journal: .empty, fieldSettings: .default,
-                                    missingFeatures: missing, fetchedAt: .now)
-            let restored = try SnapshotFile.open(try SnapshotFile.seal(snapshot, key: key), key: key)
-            #expect(restored.missingFeatures == missing)
-        }
-    }
-
-    /// A file saved before completion was gated lists only the first two 1.8.0 features. Each
-    /// feature still has the one marker; a feature with a marker of its own fails this.
-    @Test func aFileFromBeforeTheCompletionGateLacksFixedDateCompletionToo() throws {
-        let key = SnapshotKey(Sample.credentials)
-        let old = Snapshot(directory: Sample.family, journal: .empty, fieldSettings: .default,
-                           missingFeatures: [.employmentHistory, .deceased], fetchedAt: .now)
-
-        let restored = try SnapshotFile.open(try SnapshotFile.seal(old, key: key), key: key)
-
-        #expect(restored.missingFeatures.contains(.fixedDateCompletion))
-        #expect(restored.missingFeatures == ServerFeature.addedIn1_8)
-    }
-
     @Test func roundTripKeepsTheJournal() throws {
         let journal = Journal([
             Note(id: 70, date: Date(timeIntervalSince1970: 1_796_157_657.746), content: "Walked to the moor.\n\nRain."),

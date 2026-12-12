@@ -14,8 +14,8 @@ enum CompletionAlert: Equatable, Sendable {
     case outcomeUnknown(MeerkatError)
 }
 
-/// One completion, from the swipe to the landed change. Only `AppModel.completer(_:_:)` makes one,
-/// and only where `R.canComplete` allows it on this server. There is no sheet: the list shows the alert.
+/// One completion, from the swipe to the landed change. Only `AppModel.completer(_:_:)` makes one.
+/// There is no sheet: the list shows the alert.
 @MainActor
 @Observable
 final class RecordCompleter<R: CompletableResource>: Identifiable {
@@ -29,17 +29,14 @@ final class RecordCompleter<R: CompletableResource>: Identifiable {
     var isBusy: Bool { phase == .completing }
 
     private let seen: R.Value
-    private let missing: Set<ServerFeature>
     /// Set after `.outcomeUnknown`, so Try Again looks before it posts again.
     private var mayHaveLanded = false
     private let client: MeerkatClient
     private let land: @MainActor (RecordChange<R.Value>) async -> Void
 
-    init(seen: R.Value, missing: Set<ServerFeature>, client: MeerkatClient,
-         land: @escaping @MainActor (RecordChange<R.Value>) async -> Void) {
+    init(seen: R.Value, client: MeerkatClient, land: @escaping @MainActor (RecordChange<R.Value>) async -> Void) {
         key = R.key(of: seen)
         self.seen = seen
-        self.missing = missing
         self.client = client
         self.land = land
     }
@@ -51,7 +48,7 @@ final class RecordCompleter<R: CompletableResource>: Identifiable {
         alert = nil
         phase = .completing
         do throws(WriteFailure<R>) {
-            let change = try await client.complete(R.self, seen, missing: missing, mayHaveLanded: mayHaveLanded)
+            let change = try await client.complete(R.self, seen, mayHaveLanded: mayHaveLanded)
             await land(change)
             phase = .finished
         } catch {

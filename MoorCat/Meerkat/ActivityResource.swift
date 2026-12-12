@@ -11,7 +11,7 @@ struct ActivityDraft: Equatable, Sendable {
 }
 
 enum ActivityResource: EditableResource {
-    /// Meerkat's validator limits, counted in runes (Unicode scalars). The same from 1.5.0 to 1.8.0.
+    /// Meerkat's validator limits, counted in runes (Unicode scalars).
     static let titleLimit = 200
     static let locationLimit = 300
     static let descriptionLimit = 2000

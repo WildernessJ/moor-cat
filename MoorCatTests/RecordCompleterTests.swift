@@ -99,22 +99,7 @@ private func once() -> [String: Any] {
         #expect(server.posts.count == 1)
     }
 
-    @Test func meerkat17OffersCompleteOnlyWhereItWorks() async throws {
-        let server = ReminderServer(reminders: [weekly(), once(),
-                                                Fixture.reminder(9, owner: 3, message: "Water the plants",
-                                                                 remindAt: "2026-12-02T00:00:00Z", recurrence: "weekly",
-                                                                 reoccurFromCompletion: true)],
-                                    contacts: [3], release: .v1_7)
-        let model = await signedIn(server)
-        #expect(model.snapshot?.missingFeatures.contains(.fixedDateCompletion) == true)
-
-        #expect(!model.canComplete(ReminderResource.self, 7))
-        #expect(model.completer(ReminderResource.self, 7) == nil)
-        #expect(model.canComplete(ReminderResource.self, 8))
-        #expect(model.canComplete(ReminderResource.self, 9))
-    }
-
-    @Test func meerkat18OffersCompleteOnFixedDates() async throws {
+    @Test func completeIsOfferedForWhatTheSnapshotHolds() async throws {
         let model = await signedIn(ReminderServer(reminders: [weekly()], contacts: [3]))
         #expect(model.canComplete(ReminderResource.self, 7))
         #expect(!model.canComplete(ReminderResource.self, 99), "a reminder the snapshot doesn't hold")

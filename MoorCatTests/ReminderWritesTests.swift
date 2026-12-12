@@ -176,7 +176,7 @@ private func day(_ change: RecordChange<OwnedReminder>) -> CalendarDay? {
         let seen = try #require(ReminderResource.seen(8, in: snapshot))
         let start = server.requests.count
 
-        let change = try await server.client().complete(ReminderResource.self, seen, missing: [], mayHaveLanded: false)
+        let change = try await server.client().complete(ReminderResource.self, seen, mayHaveLanded: false)
 
         #expect(change == .deleted(seen))
         #expect(methods(server, after: start) == ["GET /api/v1/reminders/8", "POST /api/v1/reminders/8/complete"])
@@ -190,7 +190,7 @@ private func day(_ change: RecordChange<OwnedReminder>) -> CalendarDay? {
         let seen = try await seen(7, on: server)
         let start = server.requests.count
 
-        let change = try await server.client().complete(ReminderResource.self, seen, missing: [], mayHaveLanded: false)
+        let change = try await server.client().complete(ReminderResource.self, seen, mayHaveLanded: false)
 
         #expect(day(change) == CalendarDay(2026, 12, 15), "the next fixed date after today")
         #expect(methods(server, after: start) == ["GET /api/v1/reminders/7", "POST /api/v1/reminders/7/complete"])
@@ -204,7 +204,7 @@ private func day(_ change: RecordChange<OwnedReminder>) -> CalendarDay? {
             reminder["last_sent"] = .string("2026-12-11T08:00:00Z")
         }
 
-        let change = try await server.client().complete(ReminderResource.self, seen, missing: [], mayHaveLanded: false)
+        let change = try await server.client().complete(ReminderResource.self, seen, mayHaveLanded: false)
 
         #expect(day(change) == CalendarDay(2026, 12, 15))
         #expect(server.posts == ["/api/v1/reminders/7/complete"])
@@ -217,7 +217,7 @@ private func day(_ change: RecordChange<OwnedReminder>) -> CalendarDay? {
         server.edit(7) { $0["remind_at"] = .string("2026-12-15T00:00:00Z") }
         let latest = try await client.fetch(ReminderResource.self, 7)
 
-        await #expect(throws: Failure.changedOnServer(latest)) { try await client.complete(ReminderResource.self, seen, missing: [], mayHaveLanded: false) }
+        await #expect(throws: Failure.changedOnServer(latest)) { try await client.complete(ReminderResource.self, seen, mayHaveLanded: false) }
         #expect(server.posts.isEmpty)
     }
 
@@ -226,7 +226,7 @@ private func day(_ change: RecordChange<OwnedReminder>) -> CalendarDay? {
         let seen = try await seen(7, on: server)
         server.remove(7)
 
-        await #expect(throws: Failure.gone) { try await server.client().complete(ReminderResource.self, seen, missing: [], mayHaveLanded: false) }
+        await #expect(throws: Failure.gone) { try await server.client().complete(ReminderResource.self, seen, mayHaveLanded: false) }
         #expect(server.posts.isEmpty)
     }
 
@@ -241,9 +241,9 @@ private func day(_ change: RecordChange<OwnedReminder>) -> CalendarDay? {
         let seen = try await seen(id, on: server)
 
         await #expect(throws: Failure.outcomeUnknown(.unreachable(.timedOut))) {
-            try await client.complete(ReminderResource.self, seen, missing: [], mayHaveLanded: false)
+            try await client.complete(ReminderResource.self, seen, mayHaveLanded: false)
         }
-        let change = try await client.complete(ReminderResource.self, seen, missing: [], mayHaveLanded: true)
+        let change = try await client.complete(ReminderResource.self, seen, mayHaveLanded: true)
 
         if id == 8 {
             #expect(change == .deleted(seen))
@@ -263,10 +263,10 @@ private func day(_ change: RecordChange<OwnedReminder>) -> CalendarDay? {
         let seen = try await seen(7, on: server)
 
         await #expect(throws: Failure.outcomeUnknown(.unreachable(.timedOut))) {
-            try await client.complete(ReminderResource.self, seen, missing: [], mayHaveLanded: false)
+            try await client.complete(ReminderResource.self, seen, mayHaveLanded: false)
         }
         down.withLock { $0 = false }
-        let change = try await client.complete(ReminderResource.self, seen, missing: [], mayHaveLanded: true)
+        let change = try await client.complete(ReminderResource.self, seen, mayHaveLanded: true)
 
         #expect(day(change) == CalendarDay(2026, 12, 15))
         #expect(server.posts.count == 2)
@@ -281,62 +281,11 @@ private func day(_ change: RecordChange<OwnedReminder>) -> CalendarDay? {
         let seen = try await seen(7, on: server)
         let start = server.requests.count
 
-        let change = try await server.client().complete(ReminderResource.self, seen, missing: [], mayHaveLanded: false)
+        let change = try await server.client().complete(ReminderResource.self, seen, mayHaveLanded: false)
 
         #expect(day(change) == CalendarDay(2026, 12, 15))
         #expect(methods(server, after: start) == ["GET /api/v1/reminders/7", "POST /api/v1/reminders/7/complete",
                                                   "GET /api/v1/reminders/7"])
-    }
-
-    @Test func meerkat17MovesAReminderThatCountsFromCompletion() async throws {
-        let server = ReminderServer(reminders: [weekly(["reoccur_from_completion": true])], contacts: [3],
-                                    release: .v1_7, today: today)
-        let seen = try await seen(7, on: server)
-        let start = server.requests.count
-
-        let change = try await server.client().complete(ReminderResource.self, seen, missing: [], mayHaveLanded: false)
-
-        #expect(day(change) == CalendarDay(2026, 12, 18), "a week after the completion day")
-        #expect(methods(server, after: start).count == 2, "the reply carries the reminder")
-    }
-}
-
-/// Meerkat 1.5.0 to 1.7.x leave a repeating reminder on fixed dates stuck when it is completed.
-@Suite struct ReminderCompletionGateTests {
-    @Test func onlyAFixedDateRepeatIsRefusedBefore18() throws {
-        func value(_ recurrence: String, fromCompletion: Bool) throws -> OwnedReminder {
-            try #require(ReminderResource.parse(jsonObject(weekly(["recurrence": recurrence,
-                                                                   "reoccur_from_completion": fromCompletion]))))
-        }
-        let before18 = ServerFeature.addedIn1_8
-        #expect(!ReminderResource.canComplete(try value("weekly", fromCompletion: false), missing: before18))
-        #expect(!ReminderResource.canComplete(try value("yearly", fromCompletion: false), missing: before18))
-        #expect(ReminderResource.canComplete(try value("weekly", fromCompletion: true), missing: before18))
-        #expect(ReminderResource.canComplete(try value("once", fromCompletion: false), missing: before18))
-        #expect(ReminderResource.canComplete(try value("weekly", fromCompletion: false), missing: []))
-    }
-
-    @Test func theWriteLayerPostsNothingWhereTheServerWouldLeaveItStuck() async throws {
-        let server = ReminderServer(reminders: [weekly()], contacts: [3], release: .v1_7, today: today)
-        let seen = try await seen(7, on: server)
-
-        await #expect(throws: Failure.self) {
-            try await server.client().complete(ReminderResource.self, seen, missing: ServerFeature.addedIn1_8,
-                                               mayHaveLanded: false)
-        }
-        #expect(server.posts.isEmpty)
-        #expect(server.reminder(7)?["completed"] == .bool(false))
-    }
-
-    /// What the gate hides: the stub's 1.7 marks it completed and keeps its day.
-    @Test func meerkat17LeavesAFixedDateRepeatStuck() async throws {
-        let server = ReminderServer(reminders: [weekly()], contacts: [3], release: .v1_7, today: today)
-        let seen = try await seen(7, on: server)
-
-        let change = try await server.client().complete(ReminderResource.self, seen, missing: [], mayHaveLanded: false)
-
-        #expect(day(change) == CalendarDay(2026, 12, 1))
-        #expect(server.reminder(7)?["completed"] == .bool(true))
     }
 }
 
@@ -368,7 +317,7 @@ private func day(_ change: RecordChange<OwnedReminder>) -> CalendarDay? {
 
         func complete(_ id: UInt) async throws -> RecordChange<OwnedReminder> {
             let seen = try #require(ReminderResource.seen(id, in: snapshot))
-            return try await client.complete(ReminderResource.self, seen, missing: [], mayHaveLanded: false)
+            return try await client.complete(ReminderResource.self, seen, mayHaveLanded: false)
         }
         let completed = try await complete(7)
         try await check(completed, "complete a weekly reminder")

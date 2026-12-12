@@ -540,13 +540,13 @@ import Testing
         #expect(store.stored == nil)
     }
 
-    @Test func passwordSignInToAServerBefore15DeletesTheTokenItMade() async {
+    @Test func passwordSignInToAServerBefore18DeletesTheTokenItMade() async {
         let server = StubServer { request in
             let path = StubServer.path(request)
             if path.hasSuffix("/login") { return .loggedIn }
             if request.httpMethod == "POST" && path.hasSuffix("/api-tokens") { return .minted(for: request) }
             if request.httpMethod == "DELETE" { return .init(status: 200, body: Fixture.json(["message": "revoked"])) }
-            return .init(status: 200, body: Fixture.meBefore15)
+            return .init(status: 200, body: Fixture.meBefore18)
         }
         let store = InMemoryCredentialStore()
         let model = makeModel(store)
@@ -559,8 +559,8 @@ import Testing
         #expect(deletes(server) == ["/api/v1/api-tokens/\(StubServer.mintedID)"])
     }
 
-    @Test func pastedTokenOnAServerBefore15StoresNothing() async {
-        let server = StubServer { _ in .init(status: 200, body: Fixture.meBefore15) }
+    @Test func pastedTokenOnAServerBefore18StoresNothing() async {
+        let server = StubServer { _ in .init(status: 200, body: Fixture.meBefore18) }
         let store = InMemoryCredentialStore()
         let model = makeModel(store)
 

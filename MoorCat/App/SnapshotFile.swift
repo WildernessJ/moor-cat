@@ -53,7 +53,7 @@ struct SnapshotFile: Sendable {
     // The header is the authenticated data, so an edited header fails like any other damage.
     // Bump the version when a Stored type changes shape (convention, not enforced: a new optional
     // field would read old files without complaint).
-    private static let formatVersion: UInt16 = 11
+    private static let formatVersion: UInt16 = 12
     private static let header = Data("MCSNAP".utf8) + withUnsafeBytes(of: formatVersion.bigEndian) { Data($0) }
 
     static func seal(_ snapshot: Snapshot, key: SnapshotKey) throws -> Data {
@@ -84,7 +84,6 @@ private struct StoredSnapshot: Codable {
     let journal: [StoredNote]
     let enabledFields: [String]
     let customFieldNames: [String]
-    let missingFeatures: [String]
 
     init(_ snapshot: Snapshot) {
         fetchedAt = snapshot.fetchedAt
@@ -94,7 +93,6 @@ private struct StoredSnapshot: Codable {
         journal = snapshot.journal.notes.map(StoredNote.init)
         enabledFields = snapshot.fieldSettings.enabled.map(\.rawValue).sorted()
         customFieldNames = snapshot.fieldSettings.customFieldNames
-        missingFeatures = snapshot.missingFeatures.map(\.rawValue).sorted()
     }
 
     func snapshot() throws -> Snapshot {
@@ -104,14 +102,9 @@ private struct StoredSnapshot: Codable {
             guard let field = ContactField(rawValue: key) else { throw SnapshotFormatError() }
             return field
         }
-        let missing = try missingFeatures.map { key in
-            guard let feature = ServerFeature(rawValue: key) else { throw SnapshotFormatError() }
-            return feature
-        }
-        // A file from before a 1.8.0 feature was added lacks it: one marker stands for them all.
         return Snapshot(directory: directory, journal: Journal(journal.map { $0.note() }),
                         fieldSettings: FieldSettings(enabled: Set(enabled), customFieldNames: customFieldNames),
-                        missingFeatures: missing.isEmpty ? [] : ServerFeature.addedIn1_8, fetchedAt: fetchedAt)
+                        fetchedAt: fetchedAt)
     }
 }
 

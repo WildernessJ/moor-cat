@@ -87,27 +87,25 @@ enum Fixture {
 
     static let me = user()
 
-    /// `GET /users/me` before Meerkat 1.5.0: no `enabled_contact_fields` key.
+    /// `GET /users/me` from Meerkat 1.5.0 to 1.7.x: no `hide_empty_contact_fields` key.
+    static let meBefore18 = user(hideEmptyFields: nil)
+
+    /// `GET /users/me` before Meerkat 1.5.0: no `enabled_contact_fields` key either.
     static let meBefore15 = json([
         "id": 1, "username": "jason", "email": "", "language": "en", "date_format": "iso", "is_admin": false,
         "custom_field_names": NSNull(), "created_at": "2026-05-01T10:00:00Z", "updated_at": "2026-05-01T10:00:00Z",
     ])
 
-    /// A contact as Meerkat 1.5.0 to 1.7.x sends it: no deceased keys and no job history.
-    static func contactBefore18(_ id: Int, _ first: String) -> [String: Any] {
-        var contact = contact(id, first)
-        contact["is_deceased"] = nil
-        contact["deceased_date"] = nil
-        return contact
-    }
-
-    static func user(enabledFields: [String]? = nil, customFieldNames: [String]? = nil) -> Data {
-        json([
+    /// `hideEmptyFields: nil` leaves the key out, as before Meerkat 1.8.0.
+    static func user(enabledFields: [String]? = nil, customFieldNames: [String]? = nil,
+                     hideEmptyFields: Bool? = false) -> Data {
+        var body: [String: Any] = [
             "id": 1, "username": "jason", "email": "", "language": "en", "date_format": "iso",
             "is_admin": false, "custom_field_names": customFieldNames.map { $0 as Any } ?? NSNull(),
             "enabled_contact_fields": enabledFields.map { $0 as Any } ?? NSNull(),
-            "hide_empty_contact_fields": false,
-        ])
+        ]
+        if let hideEmptyFields { body["hide_empty_contact_fields"] = hideEmptyFields }
+        return json(body)
     }
 
     /// Starts like a JPEG; `tag` tells photos apart.

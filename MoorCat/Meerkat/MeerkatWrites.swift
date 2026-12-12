@@ -51,8 +51,6 @@ protocol CompletableResource: EditableResource {
     /// The snapshot's value for `key`: what the row the user acted on shows. Only compared with the
     /// server and used to place the result, never to build a body (complete has none).
     static func seen(_ key: Key, in snapshot: Snapshot) -> Value?
-    /// False where completing would damage the record on a server that lacks `missing`.
-    static func canComplete(_ value: Value, missing: Set<ServerFeature>) -> Bool
     /// True when completing `seen` makes the server delete it.
     static func vanishesOnCompletion(_ seen: Value) -> Bool
     /// True when `latest` is `seen` after one completion landed: every user field equal except the
@@ -264,9 +262,8 @@ extension MeerkatClient {
     ///
     /// `seen` is the snapshot's value, not a `ServerCopy`: complete sends no body, and the first GET
     /// here is the fresh read ADR-0004 asks for. `mayHaveLanded` is for Try Again after
-    /// `.outcomeUnknown`: a 404 or a moved day then means the earlier POST landed. `missing` is the
-    /// snapshot's: where `R.canComplete` refuses the server's copy, nothing is posted.
-    func complete<R: CompletableResource>(_: R.Type, _ seen: R.Value, missing: Set<ServerFeature>, mayHaveLanded: Bool)
+    /// `.outcomeUnknown`: a 404 or a moved day then means the earlier POST landed.
+    func complete<R: CompletableResource>(_: R.Type, _ seen: R.Value, mayHaveLanded: Bool)
         async throws(WriteFailure<R>) -> RecordChange<R.Value> {
         let key = R.key(of: seen)
         let latest: ServerCopy<R>
@@ -281,9 +278,6 @@ extension MeerkatClient {
         if R.draft(of: latest.value) != R.draft(of: seen) {
             if mayHaveLanded && R.isCompletion(of: seen, latest.value) { return .saved(latest.value) }
             throw .changedOnServer(latest)
-        }
-        guard R.canComplete(latest.value, missing: missing) else {
-            throw .rejected(message: "this Meerkat release can't complete it correctly; that needs Meerkat 1.8.0 or later")
         }
         let path = R.completePath(key)
         do throws(MeerkatError) {
