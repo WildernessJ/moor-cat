@@ -375,7 +375,7 @@ struct MeerkatClient: Sendable {
         request.setValue("Bearer \(credentials.token.secret)", forHTTPHeaderField: "Authorization")
         request.setValue(accept, forHTTPHeaderField: "Accept")
         if let body {
-            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            request.setValue(body.contentType, forHTTPHeaderField: "Content-Type")
             request.httpBody = body.data
         }
         do throws(Failure) {

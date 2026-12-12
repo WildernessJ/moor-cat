@@ -113,8 +113,8 @@ struct Person: Identifiable, Hashable, Sendable {
     let nickname: String
     let birthday: PartialDate?
     let isArchived: Bool
-    let thumbnailJPEG: Data?
-    let photo: PhotoRef?
+    var thumbnailJPEG: Data?
+    var photo: PhotoRef?
     var details: ContactDetails
     /// In Meerkat's order. Matched exactly, as Meerkat's `circle` filter does.
     var circles: [String] = []
@@ -332,8 +332,20 @@ struct Directory: Sendable {
 
     /// Nil when the contact isn't in the directory.
     func updatingDetails(of id: ContactID, _ change: (inout ContactDetails) -> Void) -> Directory? {
+        updating(id) { change(&$0.details) }
+    }
+
+    /// Nil when the contact isn't in the directory.
+    func updatingPhoto(of id: ContactID, to photo: PhotoRef, thumbnail: Data) -> Directory? {
+        updating(id) { person in
+            person.photo = photo
+            person.thumbnailJPEG = thumbnail
+        }
+    }
+
+    private func updating(_ id: ContactID, _ change: (inout Person) -> Void) -> Directory? {
         guard var person = peopleByID[id] else { return nil }
-        change(&person.details)
+        change(&person)
         return Directory(people: people.map { $0.id == id ? person : $0 }, rows: rows, activities: activities)
     }
 

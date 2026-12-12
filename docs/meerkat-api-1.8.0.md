@@ -463,7 +463,13 @@ Keys: gorm.Model keys, `contact_id`, `organization`, `department`, `job_title`, 
   (photo_controller.go:277-278, carddav/vcard_mapper.go:562), so `photo` changing ⇔ picture
   changed. `photo == ""` → no picture (skip the request).
 - Thumbnails also arrive inline as `photo_thumbnail` in list responses.
-- Write: `POST /contacts/:id/profile_picture` (multipart; disabled in demo mode).
+- Write: `POST /contacts/:id/profile_picture` (multipart; disabled in demo mode). File field
+  `photo`; JPEG, PNG or HEIC, at most 10 MB. Centre-crops, scales to ≤400×400, saves a new
+  `<uuid>_photo.jpg` and a 48×48 thumbnail, deletes the old file. 200: the bare contact, whose
+  `photo` is the new name; the thumbnail is `json:"-"`, not in the reply. A bad picture is 400
+  `VALIDATION_ERROR` ("Unsupported or damaged image…", "File too large…"); no `photo` part is
+  200 with the contact unchanged. EXIF orientation is ignored (Go's decoders), so Moor Cat
+  uploads upright pixels (#83). No delete endpoint before `main` (2026-12-09).
 
 ### 5.6 `GET /api/v1/proxy/image?url=…` — photo_controller.go:356-373, httputil/fetch.go:146-262
 

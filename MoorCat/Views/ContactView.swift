@@ -1,3 +1,4 @@
+import PhotosUI
 import SwiftUI
 
 struct ContactView: View {
@@ -12,6 +13,8 @@ struct ContactView: View {
     @State private var relationshipEditor: RecordEditor<RelationshipResource>?
     @State private var jobEditor: RecordEditor<JobResource>?
     @State private var completion: RecordCompleter<ReminderResource>?
+    @State private var pickedPhoto: PhotosPickerItem?
+    @State private var photoUpload: PhotoUploader?
     let id: ContactID
 
     var body: some View {
@@ -90,6 +93,14 @@ struct ContactView: View {
             .sheet(item: $relationshipEditor) { RelationshipEditorSheet(editor: $0, owner: id) }
             .sheet(item: $jobEditor) { JobEditorSheet(editor: $0) }
             .completionAlert($completion, noun: "reminder")
+            .photoAlert(photoUpload)
+            .onChange(of: pickedPhoto) { _, item in
+                guard let item else { return }
+                pickedPhoto = nil
+                guard photoUpload?.isBusy != true, let uploader = model.photoUploader(for: id) else { return }
+                photoUpload = uploader
+                Task { await uploader.upload { try await item.loadTransferable(type: Data.self) } }
+            }
         } else {
             ContentUnavailableView(
                 "Contact Not Found",
@@ -102,6 +113,7 @@ struct ContactView: View {
     private func header(_ person: Person, birthday: PartialDate?) -> some View {
         HStack(spacing: 16) {
             Avatar(person: person, size: 96, resolution: .full)
+                .overlay { if model.canEdit { photoPicker } }
             VStack(alignment: .leading, spacing: 4) {
                 Text(person.displayName)
                     .font(.title2.bold())
@@ -125,6 +137,34 @@ struct ContactView: View {
             }
         }
         .padding(.vertical, 4)
+    }
+
+    /// Over the avatar, so the photo keeps its own label for VoiceOver and the picker follows it.
+    /// The picker runs outside the app: no Photos permission.
+    private var photoPicker: some View {
+        let busy = photoUpload?.isBusy == true
+        return PhotosPicker(selection: $pickedPhoto, matching: .images) {
+            ZStack {
+                Circle().fill(busy ? AnyShapeStyle(.black.opacity(0.4)) : AnyShapeStyle(.clear))
+                if busy {
+                    ProgressView()
+                        .tint(.white)
+                } else {
+                    // Fixed like the avatar under it: at large text sizes a scaled badge covered the photo.
+                    Image(systemName: "pencil.circle.fill")
+                        .font(.system(size: 28))
+                        .symbolRenderingMode(.palette)
+                        .foregroundStyle(.white, .tint)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+                }
+            }
+            .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .disabled(busy)
+        .accessibilityLabel("Change Photo")
+        .accessibilityValue(busy ? "Uploading" : "")
+        .accessibilityIdentifier("contact-photo-change")
     }
 }
 

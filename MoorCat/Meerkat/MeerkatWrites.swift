@@ -130,12 +130,50 @@ struct ServerCopy<R: EditableResource>: Equatable, Sendable {
 /// The only body `send` accepts. Anyone can read it; only this file can make one.
 struct WriteBody: Sendable {
     let data: Data
+    let contentType: String
 
     fileprivate init(_ object: JSONObject) {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
         // JSONEncoder throws only for a non-finite number, and JSONValue encodes those as null.
         data = try! encoder.encode(object)
+        contentType = "application/json"
+    }
+
+    /// A `multipart/form-data` body with one JPEG file part, as a browser sends a file input.
+    fileprivate init(jpeg: PhotoJPEG, field: String) {
+        let boundary = "MoorCat-\(UUID().uuidString)"
+        var data = Data("--\(boundary)\r\n".utf8)
+        data += Data("Content-Disposition: form-data; name=\"\(field)\"; filename=\"\(field).jpg\"\r\n".utf8)
+        data += Data("Content-Type: image/jpeg\r\n\r\n".utf8)
+        data += jpeg.data
+        data += Data("\r\n--\(boundary)--\r\n".utf8)
+        self.data = data
+        contentType = "multipart/form-data; boundary=\(boundary)"
+    }
+}
+
+/// What a failed send means, whatever the write: the cases `WriteFailure` shares, and all a photo
+/// upload can end in, since it reads nothing first.
+enum SendFailure: Error, Equatable {
+    /// 404: the record, or the contact it belongs to, is gone. Nothing was written.
+    case gone
+    /// Meerkat refused the body. Trying again won't help.
+    case rejected(message: String)
+    /// Nothing was written. Trying again resends.
+    case notSaved(MeerkatError)
+    /// The write may have landed.
+    case outcomeUnknown(MeerkatError)
+
+    init(_ error: MeerkatError) {
+        switch error {
+        case .notFound: self = .gone
+        case .server(code: "VALIDATION_ERROR", let message), .server(code: "INVALID_INPUT", let message),
+             .server(code: "MISSING_FIELD", let message):
+            self = .rejected(message: message)
+        case let error where error.mayHaveReachedServer: self = .outcomeUnknown(error)
+        default: self = .notSaved(error)
+        }
     }
 }
 
@@ -178,6 +216,27 @@ extension MeerkatError {
 }
 
 extension MeerkatClient {
+    /// `POST /contacts/:id/profile_picture`, and the name Meerkat gave the new picture.
+    ///
+    /// Not an `EditableResource`, and no ADR-0011 check first: there is no draft and no JSON body,
+    /// so no field the upload could clear or an edit it could lose. Meerkat replaces the picture
+    /// whole, so sending the same upload again leaves the same picture: Try Again after any
+    /// failure, `.outcomeUnknown` too, is a plain resend.
+    func uploadPhoto(_ upload: PhotoUpload, of id: ContactID) async throws(SendFailure) -> PhotoRef {
+        let path = "contacts/\(id.rawValue)/profile_picture"
+        do throws(MeerkatError) {
+            let (data, _) = try await send(path, method: "POST", query: [], accept: "application/json",
+                                           body: WriteBody(jpeg: upload.photo, field: "photo"))
+            // The bare contact. Its `photo` is a new name on every upload.
+            guard let reply = try? JSONDecoder().decode(JSONObject.self, from: data),
+                  case .string(let name)? = reply["photo"], let ref = PhotoRef(meerkat: name)
+            else { throw .unexpectedResponse(context: "\(path).photo") }
+            return ref
+        } catch {
+            throw SendFailure(error)
+        }
+    }
+
     /// ADR-0011 step 1. 404 is `.notFound`.
     func fetch<R: EditableResource>(_: R.Type, _ key: R.Key) async throws(MeerkatError) -> ServerCopy<R> {
         switch R.locate(key) {
@@ -369,13 +428,11 @@ extension MeerkatClient {
     }
 
     private static func failure<R>(_ error: MeerkatError) -> WriteFailure<R> {
-        switch error {
-        case .notFound: .gone
-        case .server(code: "VALIDATION_ERROR", let message), .server(code: "INVALID_INPUT", let message),
-             .server(code: "MISSING_FIELD", let message):
-            .rejected(message: message)
-        case let error where error.mayHaveReachedServer: .outcomeUnknown(error)
-        default: .notSaved(error)
+        switch SendFailure(error) {
+        case .gone: .gone
+        case .rejected(let message): .rejected(message: message)
+        case .notSaved(let error): .notSaved(error)
+        case .outcomeUnknown(let error): .outcomeUnknown(error)
         }
     }
 }

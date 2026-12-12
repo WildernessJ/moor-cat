@@ -174,11 +174,35 @@ final class AppModel {
         return completer
     }
 
-    /// ADR-0011 step 4, from the server's reply: no refresh, which would spend a dozen requests of
-    /// the shared rate limit on every save.
+    /// Nil when the app can't edit or the snapshot doesn't hold the contact. Lands like an editor,
+    /// so an upload that finishes after a sign-out changes nothing.
+    func photoUploader(for id: ContactID) -> PhotoUploader? {
+        guard let account, snapshot?.directory.person(id) != nil else { return nil }
+        let credentials = account.client.credentials
+        return PhotoUploader(contact: id, client: account.client) { [weak self] ref, upload in
+            await self?.landPhoto(ref, upload, of: id, for: credentials)
+        }
+    }
+
+    /// The local thumbnail stands until the next refresh brings Meerkat's own. The uploaded photo
+    /// goes into the photo store under its new name first, so the page shows it without a download.
+    private func landPhoto(_ ref: PhotoRef, _ upload: PhotoUpload, of id: ContactID, for credentials: Credentials) async {
+        guard let account, account.client.credentials == credentials else { return }
+        account.photos.save(upload.photo, as: ref, of: id)
+        await land(for: credentials) { snapshot in
+            snapshot.directory.updatingPhoto(of: id, to: ref, thumbnail: upload.thumbnailJPEG)
+                .map { snapshot.replacing(directory: $0) }
+        }
+    }
+
     private func land<R: EditableResource>(_ change: RecordChange<R.Value>, _: R.Type, for credentials: Credentials) async {
+        await land(for: credentials) { R.patch($0, change) }
+    }
+
+    /// ADR-0011 step 4, from the server's reply: no refresh, which would spend a dozen requests of
+    /// the shared rate limit on every save. `patch` is nil when only a refresh can tell.
+    private func land(for credentials: Credentials, _ patch: @escaping (Snapshot) -> Snapshot?) async {
         guard let account, account.client.credentials == credentials, let snapshot else { return }
-        let patch: (Snapshot) -> Snapshot? = { R.patch($0, change) }
         if isRefreshing { landedPatches.append(patch) }
         guard let patched = patch(snapshot) else {
             Task { await refresh() }

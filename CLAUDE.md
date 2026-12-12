@@ -59,7 +59,8 @@ WildernessJ/moor-cat (private until release); MIT license (ADR-0001). Meant for 
   the contact's organization, department, job title and role are what the app's patch predicts,
   and deletes that contact, all through the app's write layer. Last it creates a test
   contact, runs the failed-POST check on it and edits it (last name, emptied emails, a custom
-  field, circles) through the write layer, then deletes it with a plain `DELETE /contacts/:id`
+  field, circles) through the write layer, uploads a photo to it twice (a new `photo` name each
+  time, a 400×400 photo and a 48×48 thumbnail served), then deletes it with a plain `DELETE /contacts/:id`
   (the app never deletes contacts, ADR-0011); `MEERKAT_WRITES_ONLY=1` stops after that. The same
   flag makes the live UI test add a reminder and complete it with a swipe, and add an activity and
   delete it. Writes are off by default because live-check is sometimes pointed at a server with

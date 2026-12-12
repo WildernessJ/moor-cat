@@ -85,14 +85,25 @@ final class PhotoStore: Sendable {
         }
     }
 
+    /// Keeps `photo` as the person's picture `ref`, as a download would: the page then shows an
+    /// uploaded photo without fetching it back.
+    func save(_ photo: PhotoJPEG, as ref: PhotoRef, of id: ContactID) {
+        _ = save(photo, as: fileName(id, ref))
+    }
+
     private func download(_ id: ContactID, as name: String) async -> PhotoJPEG? {
         guard let photo = try? await client.profilePicture(of: id), !Task.isCancelled else { return nil }
+        return save(photo, as: name) ? photo : nil
+    }
+
+    /// False when the store is closed.
+    private func save(_ photo: PhotoJPEG, as name: String) -> Bool {
         let sealed = try? seal(photo, name: name)
         // The write holds the lock `close()` takes, so it can't land after sign-out.
         return state.withLock { state in
-            guard !state.isClosed else { return nil }
+            guard !state.isClosed else { return false }
             if let sealed { try? write(sealed, as: name) }
-            return photo
+            return true
         }
     }
 

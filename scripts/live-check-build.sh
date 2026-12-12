@@ -13,6 +13,7 @@ swiftc -swift-version 6 -warnings-as-errors -parse-as-library -O \
   "$root/MoorCat/Domain/Employment.swift" \
   "$root/MoorCat/Domain/Timeline.swift" \
   "$root/MoorCat/Domain/Reminders.swift" \
+  "$root/MoorCat/Domain/PhotoUpload.swift" \
   "$root/MoorCat/Meerkat/MeerkatClient.swift" \
   "$root/MoorCat/Meerkat/JSONValue.swift" \
   "$root/MoorCat/Meerkat/MeerkatWrites.swift" \

@@ -6,6 +6,11 @@ extension View {
         modifier(EditorAlertModifier(editor: editor, noun: noun, dismiss: dismiss))
     }
 
+    /// The alert after a photo change that didn't land.
+    func photoAlert(_ uploader: PhotoUploader?) -> some View {
+        modifier(PhotoAlertModifier(uploader: uploader))
+    }
+
     /// The alert after a completion from a list. The row already shows the outcome it can.
     func completionAlert<R: CompletableResource>(_ completion: Binding<RecordCompleter<R>?>, noun: String) -> some View {
         modifier(CompletionAlertModifier(completion: completion, noun: noun))
@@ -129,6 +134,57 @@ private struct CompletionAlertModifier<R: CompletableResource>: ViewModifier {
             AppModel.message(for: error)
         case .outcomeUnknown(let error):
             "Moor Cat can't tell whether the server completed the \(noun). Try Again checks first. "
+                + AppModel.message(for: error)
+        }
+    }
+}
+
+private struct PhotoAlertModifier: ViewModifier {
+    let uploader: PhotoUploader?
+
+    func body(content: Content) -> some View {
+        let failure: (alert: PhotoAlert, retry: PhotoUpload?)? =
+            if case .failed(let alert, let retry)? = uploader?.phase { (alert, retry) } else { nil }
+        content.alert(failure?.alert.title ?? "", isPresented: shown, presenting: failure) { failure in
+            if let upload = failure.retry, let uploader {
+                Button("Try Again") { Task { await uploader.retry(upload) } }
+                Button("Cancel", role: .cancel) {}
+            } else {
+                Button("OK", role: .cancel) {}
+            }
+        } message: { failure in
+            Text(failure.alert.message)
+        }
+    }
+
+    private var shown: Binding<Bool> {
+        Binding(get: { if case .failed? = uploader?.phase { true } else { false } },
+                set: { if !$0 { uploader?.dismiss() } })
+    }
+}
+
+@MainActor extension PhotoAlert {
+    var title: String {
+        switch self {
+        case .unreadable: "Can't Use This Picture"
+        case .upload(.gone): "Not Found"
+        case .upload(.rejected), .upload(.notSaved): "Photo Not Changed"
+        case .upload(.outcomeUnknown): "Maybe Not Changed"
+        }
+    }
+
+    var message: String {
+        switch self {
+        case .unreadable:
+            "Moor Cat couldn't read this picture. Choose another one."
+        case .upload(.gone):
+            "This contact was deleted on the server."
+        case .upload(.rejected(let reason)):
+            "The server refused the photo: \(reason)"
+        case .upload(.notSaved(let error)):
+            AppModel.message(for: error)
+        case .upload(.outcomeUnknown(let error)):
+            "Moor Cat can't tell whether the server changed the photo. Try Again sends it again. "
                 + AppModel.message(for: error)
         }
     }

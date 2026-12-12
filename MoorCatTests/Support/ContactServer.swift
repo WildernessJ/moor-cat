@@ -14,6 +14,10 @@ import Synchronization
 ///   It moves `UpdatedAt` and replies with the bare contact (`relationships` null).
 /// - A POST does the same to a new contact and replies `{"message", "contact"}`.
 /// - Both refuse a blank `firstname` with `VALIDATION_ERROR`, before they store anything.
+/// - `POST /contacts/:id/profile_picture` with a multipart `photo` part that starts like a JPEG
+///   stores it under a new `<n>_photo.jpg` name, sets a thumbnail, and replies with the bare
+///   contact, which has no `photo_thumbnail`. Without that part it replies with the contact
+///   unchanged, as Meerkat does.
 final class ContactServer: Sendable {
     typealias Middleware = @Sendable (URLRequest, _ meerkat: (URLRequest) throws -> StubServer.Reply) throws
         -> StubServer.Reply
@@ -42,6 +46,9 @@ final class ContactServer: Sendable {
     func edit(_ id: Int, touch: Bool = true, _ change: (inout JSONObject) -> Void) { table.edit(id, touch: touch, change) }
     func remove(_ id: Int) { table.remove(id) }
 
+    /// The bytes of each stored upload, by the name it got.
+    var uploads: [String: Data] { table.uploads }
+
     var writes: [String] {
         requests.filter { $0.httpMethod != "GET" }.map { "\($0.httpMethod ?? "") \(StubServer.path($0))" }
     }
@@ -52,6 +59,7 @@ private final class ContactTable: Sendable {
         var contacts: [Int: JSONObject]
         var nextID: Int
         var clock = 0
+        var uploads: [String: Data] = [:]
 
         mutating func touch(_ id: Int) {
             clock += 1
@@ -100,6 +108,11 @@ private final class ContactTable: Sendable {
 
     func remove(_ id: Int) { state.withLock { _ = $0.contacts.removeValue(forKey: id) } }
 
+    var uploads: [String: Data] { state.withLock { $0.uploads } }
+
+    /// A thumbnail Meerkat would make: a data URL, as the list sends it.
+    static let thumbnail = "data:image/jpeg;base64," + Fixture.jpeg(48).base64EncodedString()
+
     func respond(_ request: URLRequest) throws -> StubServer.Reply {
         let method = request.httpMethod ?? "GET"
         let route = "\(method) " + StubServer.path(request).replacingOccurrences(of: "/api/v1/", with: "")
@@ -147,6 +160,23 @@ private final class ContactTable: Sendable {
             default:
                 break
             }
+            if let match = route.wholeMatch(of: /POST contacts\/(\d+)\/profile_picture/), let id = Int(match.1) {
+                guard var contact = state.contacts[id] else {
+                    return .init(status: 404, body: Fixture.error("NOT_FOUND", "Contact not found"))
+                }
+                if let jpeg = Self.photoPart(of: request) {
+                    let name = "\(state.uploads.count + 1)_photo.jpg"
+                    state.uploads[name] = jpeg
+                    contact["photo"] = .string(name)
+                    contact["photo_thumbnail"] = .string(Self.thumbnail)
+                    state.contacts[id] = contact
+                    state.touch(id)
+                }
+                var reply = (state.contacts[id] ?? [:]).filter { !Self.preloads.contains($0.key) }
+                reply["photo_thumbnail"] = nil
+                reply["relationships"] = .null
+                return .init(status: 200, body: encode(reply))
+            }
             guard let match = route.wholeMatch(of: /(GET|PUT) contacts\/(\d+)/), let id = Int(match.2),
                   var contact = state.contacts[id]
             else { return .init(status: 404, body: Fixture.error("NOT_FOUND", "Contact not found")) }
@@ -166,6 +196,22 @@ private final class ContactTable: Sendable {
             reply["relationships"] = .null
             return .init(status: 200, body: encode(reply))
         }
+    }
+
+    /// The bytes of the multipart part named `photo`, when they start like a JPEG.
+    static func photoPart(of request: URLRequest) -> Data? {
+        guard let type = request.value(forHTTPHeaderField: "Content-Type"),
+              let boundary = type.firstMatch(of: /^multipart\/form-data; boundary=(.+)$/)?.1,
+              let body = request.httpBody
+        else { return nil }
+        let delimiter = Data("\r\n--\(boundary)".utf8)
+        for part in (Data("\r\n".utf8) + body).split(separator: delimiter) {
+            guard let end = part.firstRange(of: Data("\r\n\r\n".utf8)) else { continue }
+            let headers = String(decoding: part[part.startIndex..<end.lowerBound], as: UTF8.self)
+            let content = Data(part[end.upperBound...])
+            if headers.contains("name=\"photo\""), content.starts(with: [0xFF, 0xD8, 0xFF]) { return content }
+        }
+        return nil
     }
 
     private static func refusal(_ body: JSONObject) -> StubServer.Reply? {

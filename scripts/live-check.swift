@@ -1,4 +1,7 @@
+import CoreGraphics
 import Foundation
+import ImageIO
+import UniformTypeIdentifiers
 
 @main
 struct LiveCheck {
@@ -832,15 +835,17 @@ struct LiveCheck {
 
     /// Creates a test contact through the app's write layer and runs the failed-POST check on it,
     /// then edits a name, empties its emails, changes a custom field and moves it between circles,
-    /// checking each step with a GET. Deletes it with a plain `DELETE /contacts/:id`, also when a
+    /// checking each step with a GET. Then it uploads a photo twice (#83), checking the name, the
+    /// 400×400 photo and the 48×48 thumbnail each time. Deletes it with a plain `DELETE /contacts/:id`, also when a
     /// step fails: the app itself never deletes a contact (ADR-0011).
     static func checkContactWrites(_ client: MeerkatClient, _ snapshot: Snapshot) async {
         var made: [ContactID] = []
         do {
             try await contactRoundTrip(client, snapshot) { made.append($0) }
             print("contact writes: created (found again by the failed-POST check), edited the last name, emptied "
-                + "the emails (legacy email cleared), changed a custom field, changed circles, deleted, each "
-                + "checked with a GET: ok")
+                + "the emails (legacy email cleared), changed a custom field, changed circles, uploaded a photo "
+                + "twice (a new name each time, 400x400 photo, 48x48 thumbnail), deleted, each checked with a "
+                + "GET: ok")
         } catch {
             print("MISMATCH contact writes: \(error)")
             for id in made {
@@ -923,6 +928,12 @@ struct LiveCheck {
         draft.circles = snapshot.directory.circles.first.map { [$0] } ?? []
         try await edit(id, draft, "leaving the test circle for \(draft.circles.first ?? "none")")
 
+        let first = try await uploadPhoto(client, id, "the first upload")
+        let second = try await uploadPhoto(client, id, "the second upload")
+        guard second != first else {
+            throw WriteCheckFailed(description: "the second upload kept the name \(first.serverName)")
+        }
+
         try? await Task.sleep(for: pause)
         try await deleteContact(client, id)
         try? await Task.sleep(for: pause)
@@ -934,6 +945,63 @@ struct LiveCheck {
             gone = true
         }
         if !gone { throw WriteCheckFailed(description: "GET contacts/\(id.rawValue) still answers after the delete") }
+    }
+
+    /// Uploads a made-up wide picture through the app's write layer, then checks that
+    /// `GET /contacts/:id` names it and that the photo and thumbnail endpoints serve square JPEGs.
+    private static func uploadPhoto(_ client: MeerkatClient, _ id: ContactID, _ step: String) async throws -> PhotoRef {
+        guard let upload = PhotoUpload(imageData: widePicture()) else {
+            throw WriteCheckFailed(description: "\(step): the made-up picture didn't prepare")
+        }
+        try? await Task.sleep(for: pause)
+        let ref = try await client.uploadPhoto(upload, of: id)
+        try? await Task.sleep(for: pause)
+        let record = try await client.get("contacts/\(id.rawValue)", query: [], as: JSONObject.self)
+        guard record["photo"] == .string(ref.serverName) else {
+            throw WriteCheckFailed(description: "after \(step), GET contacts/\(id.rawValue) has photo "
+                + "\(record["photo"] ?? .null), the upload replied \(ref.serverName)")
+        }
+        try? await Task.sleep(for: pause)
+        let photo = try await client.profilePicture(of: id)
+        try? await Task.sleep(for: pause)
+        let (thumbnail, _) = try await client.send("contacts/\(id.rawValue)/profile_picture",
+                                                   query: [URLQueryItem(name: "thumbnail", value: "true")],
+                                                   accept: "image/jpeg")
+        for (name, data, side) in [("photo", photo.data, PhotoUpload.maxSide),
+                                   ("thumbnail", thumbnail, PhotoUpload.thumbnailSide)] {
+            let size = jpegSize(data)
+            guard size?.width == side, size?.height == side else {
+                throw WriteCheckFailed(description: "after \(step), the \(name) is \(size.map { "\($0)" } ?? "not a JPEG"), "
+                    + "expected a \(side)x\(side) JPEG")
+            }
+        }
+        return ref
+    }
+
+    /// 900×600 PNG, three vertical stripes.
+    private static func widePicture() -> Data {
+        let data = NSMutableData()
+        guard let context = CGContext(data: nil, width: 900, height: 600, bitsPerComponent: 8, bytesPerRow: 0,
+                                      space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                      bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue),
+              let destination = CGImageDestinationCreateWithData(data, UTType.png.identifier as CFString, 1, nil)
+        else { return Data() }
+        for (index, (r, g, b)) in [(0.9, 0.3, 0.2), (0.2, 0.7, 0.3), (0.2, 0.4, 0.9)].enumerated() {
+            context.setFillColor(red: r, green: g, blue: b, alpha: 1)
+            context.fill(CGRect(x: index * 300, y: 0, width: 300, height: 600))
+        }
+        guard let image = context.makeImage() else { return Data() }
+        CGImageDestinationAddImage(destination, image, nil)
+        return CGImageDestinationFinalize(destination) ? data as Data : Data()
+    }
+
+    /// Nil unless `data` is a JPEG.
+    private static func jpegSize(_ data: Data) -> (width: Int, height: Int)? {
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil),
+              CGImageSourceGetType(source) as String? == UTType.jpeg.identifier,
+              let image = CGImageSourceCreateImageAtIndex(source, 0, nil)
+        else { return nil }
+        return (image.width, image.height)
     }
 
     private static func noteRoundTrip(_ client: MeerkatClient, home: NoteHome, content: String, known: Set<UInt>,
