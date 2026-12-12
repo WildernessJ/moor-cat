@@ -157,6 +157,25 @@ private func methods(_ server: NoteServer) -> [String] {
 
         await #expect(throws: Failure.rejected(message: "content is too long")) { try await client.update(base, to: draft) }
     }
+
+    /// #107: Meerkat's validator names each failing field in `details`; those reasons replace
+    /// its generic "Request validation failed", in a stable order.
+    @Test func aValidationErrorShowsEachReasonMeerkatGave() async throws {
+        let server = NoteServer(notes: [storedNote()]) { request, meerkat in
+            guard request.httpMethod == "PUT" else { return try meerkat(request) }
+            return .init(status: 400, body: Fixture.error("VALIDATION_ERROR", "Request validation failed", details: [
+                "Date": "Date is required", "Content": "Content must be at most 5000 characters",
+            ]))
+        }
+        let client = server.client()
+        let base = try await client.fetch(NoteResource.self, 7)
+        var draft = NoteResource.draft(of: base.value)
+        draft.content = "New"
+
+        await #expect(throws: Failure.rejected(message: "Content must be at most 5000 characters. Date is required.")) {
+            try await client.update(base, to: draft)
+        }
+    }
 }
 
 @Suite struct NoteCreateTests {

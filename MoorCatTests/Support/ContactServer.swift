@@ -170,7 +170,8 @@ private final class ContactTable: Sendable {
 
     private static func refusal(_ body: JSONObject) -> StubServer.Reply? {
         guard case .string(let first)? = body["firstname"], !first.isEmpty else {
-            return .init(status: 400, body: Fixture.error("VALIDATION_ERROR", "Request validation failed"))
+            return .init(status: 400, body: Fixture.error("VALIDATION_ERROR", "Request validation failed",
+                                                            details: ["Firstname": "Firstname is required"]))
         }
         return nil
     }

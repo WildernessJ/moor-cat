@@ -113,8 +113,10 @@ enum Fixture {
         Data([0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10, tag, 0xFF, 0xD9])
     }
 
-    static func error(_ code: String, _ message: String = "message") -> Data {
-        json(["error": ["code": code, "message": message], "timestamp": "2026-12-03T12:00:00Z"])
+    static func error(_ code: String, _ message: String = "message", details: [String: Any]? = nil) -> Data {
+        var body: [String: Any] = ["code": code, "message": message]
+        if let details { body["details"] = details }
+        return json(["error": body, "timestamp": "2026-12-03T12:00:00Z"])
     }
 
     static func json(_ object: Any) -> Data {

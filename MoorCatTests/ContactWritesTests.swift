@@ -350,7 +350,7 @@ private func adaDraft() throws -> ContactDraft {
         var draft = fresh
         draft.firstName = ""
 
-        await #expect(throws: Failure.rejected(message: "Request validation failed")) {
+        await #expect(throws: Failure.rejected(message: "Firstname is required.")) {
             try await client.update(base, to: draft)
         }
         #expect(server.contact(3)?["firstname"] == .string("Ada"))

@@ -351,8 +351,12 @@ struct MeerkatClient: Sendable {
         case (429, "RATE_LIMIT_EXCEEDED"):
             // Without details it is the per-address request limit, not a locked account.
             let details = envelope.error.details
-            if let until = details?.retry_after_at.flatMap(WireTime.parse) { return .lockedOut(until: until) }
-            if let seconds = details?.retry_after { return .lockedOut(until: .now.addingTimeInterval(TimeInterval(seconds))) }
+            if case .string(let at)? = details?["retry_after_at"], let until = WireTime.parse(at) {
+                return .lockedOut(until: until)
+            }
+            if case .integer(let seconds)? = details?["retry_after"] {
+                return .lockedOut(until: .now.addingTimeInterval(TimeInterval(seconds)))
+            }
             return .meerkat(.rateLimited)
         default:
             return .meerkat(meerkatError(failure))
@@ -417,7 +421,7 @@ struct MeerkatClient: Sendable {
             case "UNAUTHORIZED", "TOKEN_INVALID", "TOKEN_EXPIRED": return .tokenRejected
             case "NOT_FOUND": return .notFound
             case "RATE_LIMIT_EXCEEDED": return .rateLimited
-            default: return .server(code: envelope.error.code, message: envelope.error.message)
+            default: return .server(code: envelope.error.code, message: envelope.message)
             }
         }
     }
@@ -593,13 +597,20 @@ private struct WireErrorEnvelope: Decodable {
     struct Body: Decodable {
         let code: String
         let message: String
-        let details: Details?
-    }
-    struct Details: Decodable {
-        let retry_after: Int?
-        let retry_after_at: String?
+        let details: JSONObject?
     }
     let error: Body
+
+    /// What to tell the user. A `VALIDATION_ERROR` names each failing field in `details`, with a
+    /// readable reason ("Value must be a valid email address"); those replace Meerkat's generic
+    /// "Request validation failed" (#107). Sorted by field, so the text is stable.
+    var message: String {
+        guard error.code == "VALIDATION_ERROR", let details = error.details else { return error.message }
+        let reasons = details.sorted { $0.key < $1.key }.compactMap { _, value -> String? in
+            if case .string(let reason) = value, !reason.isEmpty { reason + "." } else { nil }
+        }
+        return reasons.isEmpty ? error.message : reasons.joined(separator: " ")
+    }
 }
 
 private struct WireLogin: Encodable {
