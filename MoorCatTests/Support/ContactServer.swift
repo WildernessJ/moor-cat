@@ -1,0 +1,201 @@
+import Foundation
+import Synchronization
+@testable import MoorCat
+
+/// Meerkat 1.8.0's contact endpoints over an in-memory table, plus `users/me` and an empty
+/// journal, so a refresh works too. As Meerkat's handlers do:
+/// - `GET /contacts/:id` adds the preloads (`relationships` always, the others when not empty) and
+///   no `photo_thumbnail`; the list adds `photo_thumbnail`, the preloads only on `includes=`, and
+///   leaves archived contacts out unless `include_archived=true`. It sorts by id (`order`, default
+///   desc) and pages with `page` and `limit` (default 25).
+/// - A PUT sets every `ContactInput` key from the body, a missing one to its zero value, except
+///   that a blank organization, department, job title or role keeps the stored one. Then, as
+///   `BeforeSave` does, `email`, `phone` and `address` take the first entry of a non-empty list.
+///   It moves `UpdatedAt` and replies with the bare contact (`relationships` null).
+/// - A POST does the same to a new contact and replies `{"message", "contact"}`.
+/// - Both refuse a blank `firstname` with `VALIDATION_ERROR`, before they store anything.
+final class ContactServer: Sendable {
+    typealias Middleware = @Sendable (URLRequest, _ meerkat: (URLRequest) throws -> StubServer.Reply) throws
+        -> StubServer.Reply
+
+    let stub: StubServer
+    private let table: ContactTable
+
+    /// Each contact is a `Fixture.contact`; its `notes`, `reminders` and `employment_histories`
+    /// are its preloads.
+    init(contacts: [[String: Any]], customFieldNames: [String]? = nil, middleware: Middleware? = nil) {
+        let table = ContactTable(contacts: contacts, me: Fixture.user(customFieldNames: customFieldNames))
+        self.table = table
+        stub = StubServer { request in
+            if let middleware { return try middleware(request, table.respond) }
+            return try table.respond(request)
+        }
+    }
+
+    var requests: [URLRequest] { stub.requests }
+    func client() -> MeerkatClient { stub.client() }
+    var credentials: Credentials { stub.credentials }
+    /// The stored contact without its preloads.
+    func contact(_ id: Int) -> JSONObject? { table.contact(id) }
+    /// Changes a stored contact the way another client's write would; `touch: false` leaves
+    /// `UpdatedAt`, as adding a note does.
+    func edit(_ id: Int, touch: Bool = true, _ change: (inout JSONObject) -> Void) { table.edit(id, touch: touch, change) }
+    func remove(_ id: Int) { table.remove(id) }
+
+    var writes: [String] {
+        requests.filter { $0.httpMethod != "GET" }.map { "\($0.httpMethod ?? "") \(StubServer.path($0))" }
+    }
+}
+
+private final class ContactTable: Sendable {
+    private struct State {
+        var contacts: [Int: JSONObject]
+        var nextID: Int
+        var clock = 0
+
+        mutating func touch(_ id: Int) {
+            clock += 1
+            contacts[id]?["UpdatedAt"] = .string("2026-12-12T10:00:\(String(format: "%02d", clock))Z")
+        }
+    }
+
+    static let preloads = ["notes", "activities", "reminders", "employment_histories"]
+    /// `ContactInput`'s keys, with their zero values.
+    static let inputKeys: JSONObject = [
+        "firstname": .string(""), "lastname": .string(""), "nickname": .string(""), "gender": .string(""),
+        "email": .string(""), "phone": .string(""), "birthday": .string(""), "address": .string(""),
+        "how_we_met": .string(""), "food_preference": .string(""), "work_information": .string(""),
+        "contact_information": .string(""), "circles": .null, "custom_fields": .null, "emails": .null,
+        "phones": .null, "addresses": .null, "urls": .null, "impps": .null, "prefix": .string(""),
+        "middle_name": .string(""), "suffix": .string(""), "anniversary": .string(""), "is_deceased": .bool(false),
+        "deceased_date": .string(""),
+    ]
+    static let jobKeys = ["organization", "department", "job_title", "role"]
+
+    private let state: Mutex<State>
+    private let me: Data
+
+    init(contacts: [[String: Any]], me: Data) {
+        let rows = contacts.map(jsonObject)
+        let byID = Dictionary(uniqueKeysWithValues: rows.map { row -> (Int, JSONObject) in
+            guard case .integer(let id)? = row["ID"] else { fatalError("a contact needs an ID") }
+            return (Int(id), row)
+        })
+        state = Mutex(State(contacts: byID, nextID: (byID.keys.max() ?? 0) + 1))
+        self.me = me
+    }
+
+    func contact(_ id: Int) -> JSONObject? {
+        state.withLock { state in state.contacts[id].map { $0.filter { !Self.preloads.contains($0.key) } } }
+    }
+
+    func edit(_ id: Int, touch: Bool, _ change: (inout JSONObject) -> Void) {
+        state.withLock { state in
+            guard var contact = state.contacts[id] else { return }
+            change(&contact)
+            state.contacts[id] = contact
+            if touch { state.touch(id) }
+        }
+    }
+
+    func remove(_ id: Int) { state.withLock { _ = $0.contacts.removeValue(forKey: id) } }
+
+    func respond(_ request: URLRequest) throws -> StubServer.Reply {
+        let method = request.httpMethod ?? "GET"
+        let route = "\(method) " + StubServer.path(request).replacingOccurrences(of: "/api/v1/", with: "")
+        if route == "GET users/me" { return .init(status: 200, body: me) }
+        if route == "GET notes" { return .init(status: 200, body: Fixture.journal([])) }
+        let query = Dictionary(
+            (URLComponents(url: request.url!, resolvingAgainstBaseURL: false)?.queryItems ?? []).map { ($0.name, $0.value ?? "") },
+            uniquingKeysWith: { _, last in last })
+        return state.withLock { state in
+            switch route {
+            case "GET contacts":
+                let includes = Set((query["includes"] ?? "").split(separator: ",").map(String.init))
+                let archived = query["include_archived"] == "true"
+                var ids = state.contacts.keys.sorted()
+                if query["order"] ?? "desc" == "desc" { ids.reverse() }
+                let listed = ids.compactMap { state.contacts[$0] }.filter { archived || $0["archived"] != .bool(true) }
+                let limit = Int(query["limit"] ?? "") ?? 25
+                let page = Int(query["page"] ?? "") ?? 1
+                let items = listed.dropFirst((page - 1) * limit).prefix(limit).map { contact -> JSONValue in
+                    var item = contact.filter { key, _ in
+                        !Self.preloads.contains(key) || includes.contains(key == "employment_histories" ? "employment_history" : key)
+                    }
+                    item["relationships"] = includes.contains("relationships") ? .array([]) : .null
+                    item["photo_thumbnail"] = contact["photo_thumbnail"] ?? .string("")
+                    return .object(item)
+                }
+                return .init(status: 200, body: encode([
+                    "contacts": .array(items), "total": .integer(Int64(listed.count)),
+                    "page": .integer(Int64(page)), "limit": .integer(Int64(limit)),
+                ]))
+            case "POST contacts":
+                let body = ContactServer.body(request)
+                if let refused = Self.refusal(body) { return refused }
+                let id = state.nextID
+                state.nextID += 1
+                var contact = jsonObject(Fixture.contact(id, "", last: ""))
+                contact["photo_thumbnail"] = nil
+                contact["relationships"] = .null
+                Self.apply(body, to: &contact, creating: true)
+                state.contacts[id] = contact
+                state.touch(id)
+                let stored = state.contacts[id] ?? [:]
+                return .init(status: 201, body: encode(["message": .string("Contact created successfully"),
+                                                        "contact": .object(stored)]))
+            default:
+                break
+            }
+            guard let match = route.wholeMatch(of: /(GET|PUT) contacts\/(\d+)/), let id = Int(match.2),
+                  var contact = state.contacts[id]
+            else { return .init(status: 404, body: Fixture.error("NOT_FOUND", "Contact not found")) }
+            if method == "GET" {
+                contact["photo_thumbnail"] = nil
+                contact["relationships"] = .array([])
+                for key in Self.preloads where contact[key] == .array([]) { contact[key] = nil }
+                return .init(status: 200, body: encode(contact))
+            }
+            let body = ContactServer.body(request)
+            if let refused = Self.refusal(body) { return refused }
+            Self.apply(body, to: &contact, creating: false)
+            state.contacts[id] = contact
+            state.touch(id)
+            var reply = (state.contacts[id] ?? [:]).filter { !Self.preloads.contains($0.key) }
+            reply["photo_thumbnail"] = nil
+            reply["relationships"] = .null
+            return .init(status: 200, body: encode(reply))
+        }
+    }
+
+    private static func refusal(_ body: JSONObject) -> StubServer.Reply? {
+        guard case .string(let first)? = body["firstname"], !first.isEmpty else {
+            return .init(status: 400, body: Fixture.error("VALIDATION_ERROR", "Request validation failed"))
+        }
+        return nil
+    }
+
+    private static func apply(_ body: JSONObject, to contact: inout JSONObject, creating: Bool) {
+        for (key, zero) in inputKeys { contact[key] = body[key] ?? zero }
+        for key in jobKeys {
+            let sent = body[key] ?? .string("")
+            if creating || sent != .string("") { contact[key] = sent }
+        }
+        for (list, legacy, first) in [("emails", "email", "value"), ("phones", "phone", "value")] {
+            if case .array(let items)? = contact[list], case .object(let entry)? = items.first {
+                contact[legacy] = entry[first] ?? .string("")
+            }
+        }
+        if case .array(let items)? = contact["addresses"], case .object(let entry)? = items.first {
+            let parts = ["street", "city", "region", "postal", "country"].compactMap { key -> String? in
+                guard case .string(let part)? = entry[key], !part.isEmpty else { return nil }
+                return part
+            }
+            contact["address"] = .string(parts.joined(separator: ", "))
+        }
+    }
+}
+
+extension ContactServer {
+    static func body(_ request: URLRequest) -> JSONObject { NoteServer.body(request) }
+}

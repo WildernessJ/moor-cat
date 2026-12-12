@@ -40,6 +40,9 @@ protocol EditableResource: Sendable {
     static func newRecord(_ draft: Draft, in parent: Parent) -> JSONObject
     /// Why Save is not allowed; empty means it is.
     static func problems(_ draft: Draft) -> [String]
+    /// The draft as the server will store it. `update` and `create` send and compare this, so a
+    /// row the form holds but the server never keeps (a blank email) can't fail a check.
+    static func normalized(_ draft: Draft) -> Draft
     /// The snapshot after a landed write, or nil when only a refresh can tell. Applying it twice
     /// must give what applying it once does: a refresh replays it on data that may hold it already.
     static func patch(_ snapshot: Snapshot, _ change: RecordChange<Value>) -> Snapshot?
@@ -60,6 +63,7 @@ protocol CompletableResource: EditableResource {
 
 extension EditableResource {
     static func newDraft(in _: Parent, today: Date) -> Draft { newDraft(today: today) }
+    static func normalized(_ draft: Draft) -> Draft { draft }
 }
 
 extension CalendarDay {
@@ -75,6 +79,7 @@ enum Locator: Sendable {
         let path: String
         let itemsKey: String
         let paged: Bool
+        var query: [URLQueryItem] = []
     }
 }
 
@@ -182,6 +187,7 @@ extension MeerkatClient {
     /// ADR-0011 steps 2 and 3, and safe to call again after any failure.
     func update<R: EditableResource>(_ base: ServerCopy<R>, to draft: R.Draft)
         async throws(WriteFailure<R>) -> ServerCopy<R> {
+        let draft = R.normalized(draft)
         let edits = R.edits(draft, from: R.draft(of: base.value))
         if edits.isEmpty { return base }
         let latest = try await latestCopy(of: base)
@@ -208,6 +214,7 @@ extension MeerkatClient {
     /// `checkFirst` is for a retry after `.outcomeUnknown`: look before posting again.
     func create<R: EditableResource>(_: R.Type, _ draft: R.Draft, in parent: R.Parent, knownKeys: Set<R.Key>,
                                      checkFirst: Bool) async throws(WriteFailure<R>) -> ServerCopy<R> {
+        let draft = R.normalized(draft)
         if checkFirst {
             do throws(MeerkatError) {
                 if let found = try await created(R.self, draft, in: parent, knownKeys: knownKeys) { return found }
@@ -315,9 +322,9 @@ extension MeerkatClient {
         var page = 1
         var seen = 0
         while true {
-            let query = list.paged
+            let query = list.query + (list.paged
                 ? [URLQueryItem(name: "page", value: String(page)), URLQueryItem(name: "limit", value: "100")]
-                : []
+                : [])
             let reply = try await get(list.path, query: query, as: JSONObject.self)
             let items: [JSONValue]
             switch reply[list.itemsKey] ?? .null {

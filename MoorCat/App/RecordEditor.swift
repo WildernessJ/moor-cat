@@ -42,6 +42,8 @@ final class RecordEditor<R: EditableResource>: Identifiable {
     var draft: R.Draft
     private(set) var phase: EditorPhase
     var alert: EditorAlert?
+    /// The saved record's key once a save lands, so a new record's screen can open it.
+    private(set) var savedKey: R.Key?
 
     private var subject: Subject
     /// The draft the user started from; Save needs a change from it.
@@ -122,6 +124,7 @@ final class RecordEditor<R: EditableResource>: Identifiable {
                 return
             }
             await land(.saved(copy.value))
+            savedKey = copy.key
             phase = .finished
         } catch {
             phase = .editing

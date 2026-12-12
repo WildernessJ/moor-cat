@@ -36,9 +36,10 @@ struct LiveCheck {
             await checkNoteWrites(client, snapshot)
             await checkReminderWrites(client, snapshot)
             await checkActivityWrites(client, snapshot)
+            await checkContactWrites(client, snapshot)
         } else {
-            print("note, reminder and activity writes: skipped; MEERKAT_ALLOW_WRITES=1 creates, edits, completes and "
-                + "deletes test notes, reminders and activities on this server")
+            print("note, reminder, activity and contact writes: skipped; MEERKAT_ALLOW_WRITES=1 creates, edits, "
+                + "completes and deletes test notes, reminders, activities and a contact on this server")
         }
         if writesOnly { Foundation.exit(0) }
         let directory = snapshot.directory
@@ -607,6 +608,114 @@ struct LiveCheck {
         if !gone { throw WriteCheckFailed(description: "GET activities/\(created.key) still answers after the delete") }
         print("activity writes: created with two people, edited the title (people kept), removed a person, "
             + "added one, cleared the location, deleted, each checked with a GET: ok")
+    }
+
+    /// Creates a test contact through the app's write layer and runs the failed-POST check on it,
+    /// then edits a name, empties its emails, changes a custom field and moves it between circles,
+    /// checking each step with a GET. Deletes it with a plain `DELETE /contacts/:id`, also when a
+    /// step fails: the app itself never deletes a contact (ADR-0011).
+    static func checkContactWrites(_ client: MeerkatClient, _ snapshot: Snapshot) async {
+        var made: [ContactID] = []
+        do {
+            try await contactRoundTrip(client, snapshot) { made.append($0) }
+            print("contact writes: created (found again by the failed-POST check), edited the last name, emptied "
+                + "the emails (legacy email cleared), changed a custom field, changed circles, deleted, each "
+                + "checked with a GET: ok")
+        } catch {
+            print("MISMATCH contact writes: \(error)")
+            for id in made {
+                try? await Task.sleep(for: pause)
+                do throws(MeerkatError) {
+                    try await deleteContact(client, id)
+                } catch {
+                    print("live-check: delete the test contact \(id.rawValue) by hand: \(error)")
+                }
+            }
+            Foundation.exit(1)
+        }
+    }
+
+    private static func deleteContact(_ client: MeerkatClient, _ id: ContactID) async throws(MeerkatError) {
+        _ = try await client.send("contacts/\(id.rawValue)", method: "DELETE", query: [], accept: "application/json")
+    }
+
+    private static func contactRoundTrip(_ client: MeerkatClient, _ snapshot: Snapshot,
+                                         made: (ContactID) -> Void) async throws {
+        func read(_ id: ContactID) async throws -> ServerCopy<ContactResource> {
+            try? await Task.sleep(for: pause)
+            return try await client.fetch(ContactResource.self, id)
+        }
+        func check(_ id: ContactID, _ draft: ContactDraft, _ step: String) async throws {
+            let held = ContactResource.draft(of: try await read(id).value)
+            guard held == draft else {
+                throw WriteCheckFailed(description: "after \(step), GET contacts/\(id.rawValue) holds \(held), expected \(draft)")
+            }
+        }
+        func edit(_ id: ContactID, _ draft: ContactDraft, _ step: String) async throws {
+            let opened = try await read(id)
+            try? await Task.sleep(for: pause)
+            let saved = try await client.update(opened, to: draft)
+            guard ContactResource.draft(of: saved.value) == draft else {
+                throw WriteCheckFailed(description: "\(step): the PUT reply holds \(saved.value), expected \(draft)")
+            }
+            try await check(id, draft, step)
+        }
+        let known = ContactResource.knownKeys(in: NoParent(), of: snapshot)
+        // Fixed names, so runs don't add circles or custom fields: `GET /contacts/circles` still
+        // names a deleted contact's circles.
+        let label = "Moor Cat live-check"
+        var draft = ContactDraft()
+        draft.firstName = label
+        draft.lastName = Date.now.formatted(.iso8601)
+        draft.birthday = PartialDate(meerkat: "--02-29")
+        draft.emails = [LabeledValue(label: "home", value: "live-check@example.org")]
+        draft.customFields = [label: "one"]
+        draft.circles = [label]
+        try? await Task.sleep(for: pause)
+        let created = try await client.create(ContactResource.self, draft, in: NoParent(), knownKeys: known,
+                                              checkFirst: false)
+        made(created.key)
+        let id = created.key
+        guard ContactResource.draft(of: created.value) == draft else {
+            throw WriteCheckFailed(description: "the POST reply holds \(created.value), expected \(draft)")
+        }
+        try await check(id, draft, "create")
+
+        // As after a POST whose outcome was unknown: the list check must find it, not post again.
+        try? await Task.sleep(for: pause)
+        let found = try await client.create(ContactResource.self, draft, in: NoParent(), knownKeys: known,
+                                            checkFirst: true)
+        guard found.key == id else {
+            made(found.key)
+            throw WriteCheckFailed(description: "the failed-POST check returned contacts/\(found.key.rawValue), "
+                + "not the new contacts/\(id.rawValue)")
+        }
+
+        draft.lastName += " (edited)"
+        try await edit(id, draft, "a last-name edit")
+        draft.emails = []
+        try await edit(id, draft, "emptying the emails")
+        try? await Task.sleep(for: pause)
+        let record = try await client.get("contacts/\(id.rawValue)", query: [], as: JSONObject.self)
+        guard record["email"] == .string("") else {
+            throw WriteCheckFailed(description: "with no emails, the legacy email still holds \(record["email"] ?? .null)")
+        }
+        draft.customFields[label] = "two"
+        try await edit(id, draft, "changing a custom field")
+        draft.circles = snapshot.directory.circles.first.map { [$0] } ?? []
+        try await edit(id, draft, "leaving the test circle for \(draft.circles.first ?? "none")")
+
+        try? await Task.sleep(for: pause)
+        try await deleteContact(client, id)
+        try? await Task.sleep(for: pause)
+        let gone: Bool
+        do throws(MeerkatError) {
+            _ = try await client.fetch(ContactResource.self, id)
+            gone = false
+        } catch .notFound {
+            gone = true
+        }
+        if !gone { throw WriteCheckFailed(description: "GET contacts/\(id.rawValue) still answers after the delete") }
     }
 
     private static func noteRoundTrip(_ client: MeerkatClient, home: NoteHome, content: String, known: Set<UInt>,

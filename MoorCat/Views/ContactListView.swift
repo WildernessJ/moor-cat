@@ -4,6 +4,10 @@ struct ContactListView: View {
     @Environment(AppModel.self) private var model
     @State private var query = ""
     @State private var chosenCircle: String?
+    @State private var newContact: RecordEditor<ContactResource>?
+    /// A contact the sheet saved; its page opens once the sheet is gone.
+    @State private var created: ContactID?
+    @State private var openedContact: ContactID?
 
     var body: some View {
         let circles = model.directory.circles
@@ -38,7 +42,16 @@ struct ContactListView: View {
                 .accessibilityIdentifier("circle-filter")
             }
             SettingsButton()
+            if model.canEdit {
+                Button("New Contact", systemImage: "plus") { newContact = model.editor(.new(in: NoParent())) }
+                    .accessibilityIdentifier("contact-add")
+            }
         }
+        .sheet(item: $newContact, onDismiss: {
+            openedContact = created
+            created = nil
+        }) { ContactEditorSheet(editor: $0) { created = $0 } }
+        .navigationDestination(item: $openedContact) { ContactView(id: $0) }
     }
 
     @ViewBuilder private func emptyState(noMatches: Bool, circle: String?) -> some View {

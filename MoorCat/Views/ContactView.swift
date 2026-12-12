@@ -8,6 +8,7 @@ struct ContactView: View {
     @State private var noteEditor: RecordEditor<NoteResource>?
     @State private var reminderEditor: RecordEditor<ReminderResource>?
     @State private var activityEditor: RecordEditor<ActivityResource>?
+    @State private var contactEditor: RecordEditor<ContactResource>?
     @State private var completion: RecordCompleter<ReminderResource>?
     let id: ContactID
 
@@ -55,6 +56,13 @@ struct ContactView: View {
             }
             .navigationTitle(page.person.displayName)
             .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                if model.canEdit {
+                    Button("Edit") { contactEditor = model.editor(.existing(id)) }
+                        .accessibilityIdentifier("contact-edit")
+                }
+            }
+            .sheet(item: $contactEditor) { ContactEditorSheet(editor: $0) }
             .sheet(item: $noteEditor) { NoteEditorSheet(editor: $0) }
             .sheet(item: $reminderEditor) { ReminderEditorSheet(editor: $0) }
             .sheet(item: $activityEditor) { ActivityEditorSheet(editor: $0) }

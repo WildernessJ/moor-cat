@@ -61,17 +61,17 @@ struct FieldSettings: Hashable, Sendable {
 /// One value of a typed multi-value field. `label` is Meerkat's `type` (`home`, `cell`, a service
 /// name for IMPP), and may be empty.
 struct LabeledValue: Hashable, Sendable {
-    let label: String
-    let value: String
+    var label: String
+    var value: String
 }
 
 struct PostalAddress: Hashable, Sendable {
-    let label: String
-    let street: String
-    let city: String
-    let region: String
-    let postal: String
-    let country: String
+    var label: String
+    var street: String
+    var city: String
+    var region: String
+    var postal: String
+    var country: String
 }
 
 /// Everything on a contact beyond the names, birthday and picture that `Person` holds itself.

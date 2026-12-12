@@ -619,6 +619,17 @@ private struct WireCreatedToken: Decodable {
     let token: String
 }
 
+extension Person {
+    /// One contact as `GET /contacts/:id`, a list page or a contact write's reply sends it, read
+    /// the way the refresh reads it. Nil when it isn't a Meerkat 1.8.0 contact.
+    init?(record: JSONObject) {
+        guard let data = try? JSONEncoder().encode(record),
+              let wire = try? JSONDecoder().decode(WireContact.self, from: data)
+        else { return nil }
+        self.init(wire: wire)
+    }
+}
+
 private extension Person {
     init(wire: WireContact) {
         self.init(

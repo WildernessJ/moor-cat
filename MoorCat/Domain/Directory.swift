@@ -37,6 +37,13 @@ struct PartialDate: Hashable, Sendable {
         self.day = day
     }
 
+    /// A picked day, with or without its year.
+    init(_ day: CalendarDay, yearKnown: Bool) {
+        year = yearKnown ? day.year : nil
+        month = day.month
+        self.day = day.day
+    }
+
     /// The inverse of `init?(meerkat:)`.
     var meerkatString: String {
         let monthDay = String(format: "%02d-%02d", month, day)
@@ -328,6 +335,11 @@ struct Directory: Sendable {
         guard var person = peopleByID[id] else { return nil }
         change(&person.details)
         return Directory(people: people.map { $0.id == id ? person : $0 }, rows: rows, activities: activities)
+    }
+
+    /// Replaces the person with their id, or adds them. The rows and activities stay as they are.
+    func upserting(_ person: Person) -> Directory {
+        Directory(people: people + [person], rows: rows, activities: activities)
     }
 
     /// Replaces the activity with its id, or adds it. `init` keeps the last copy and re-indexes
