@@ -139,6 +139,51 @@ import Testing
     }
 }
 
+/// Cases from Meerkat 1.8.0's MostRecentOpenEntry and the open-entry query that feeds it.
+@Suite struct MostRecentOpenJobTests {
+    @Test func theLatestStartAmongCurrentJobsWins() {
+        let history = EmploymentHistory([
+            job(1, start: "2018", end: ""),
+            job(2, start: "2021-06", end: ""),
+            job(3, start: "2025", end: "2025-06"),
+        ])
+        #expect(history.mostRecentOpen?.id == 2, "an ended job never counts, however late it started")
+    }
+
+    @Test func startsCompareByTheFirstDayAndATieGoesToTheLowestID() {
+        let history = EmploymentHistory([
+            job(9, start: "2020", end: ""),
+            job(4, start: "2020-01-01", end: ""),
+            job(6, start: "2019-12", end: ""),
+        ])
+        #expect(history.mostRecentOpen?.id == 4)
+    }
+
+    @Test func aJobWithNoReadableStartLosesToAnyJobWithOne() {
+        let history = EmploymentHistory([
+            job(1, start: "", end: ""),
+            job(2, start: "2019-13", end: ""),
+            job(3, start: "1990", end: ""),
+        ])
+        #expect(history.mostRecentOpen?.id == 3)
+    }
+
+    @Test func withNoReadableStartTheLowestIDWins() {
+        let history = EmploymentHistory([
+            job(7, start: "", end: ""),
+            job(3, start: "someday", end: ""),
+            job(1, start: "2001", end: "2002"),
+        ])
+        #expect(history.mostRecentOpen?.id == 3)
+    }
+
+    @Test func noCurrentJobIsNone() {
+        #expect(EmploymentHistory.empty.mostRecentOpen == nil)
+        #expect(EmploymentHistory([job(1, start: "2001", end: "2002"), job(2, start: "", end: "x")]).mostRecentOpen
+            == nil)
+    }
+}
+
 private func job(_ id: UInt, start: String, end: String) -> Job {
     Job(id: id, organization: "Org \(id)", department: "", jobTitle: "", role: "",
         start: JobDate(meerkat: start), end: JobEnd(meerkat: end), notes: "")

@@ -397,13 +397,14 @@ struct PartialDateRows: View {
 }
 
 /// A day of the year with no year: Meerkat's `--MM-DD`.
-private struct MonthDayPicker: View {
+struct MonthDayPicker: View {
     let title: String
     let date: PartialDate
     let set: (PartialDate) -> Void
     @Environment(\.dynamicTypeSize) private var typeSize
 
-    private static let months: [String] = {
+    /// This phone's names for the Gregorian months, January first.
+    static let months: [String] = {
         var calendar = Calendar(identifier: .gregorian)
         calendar.locale = .current
         return calendar.monthSymbols

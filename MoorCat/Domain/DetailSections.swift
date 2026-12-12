@@ -96,8 +96,10 @@ enum DetailAction: Hashable, Sendable {
 
 /// What the contact page shows below its header, in order. The only place that decides which
 /// fields show: a field shows when the account enables it and it holds more than whitespace.
-/// `maps` has no default, so a caller can't ignore the chosen app by leaving it out.
-func detailSections(for person: Person, settings: FieldSettings, maps: MapsApp) -> [DetailSection] {
+/// `maps` has no default, so a caller can't ignore the chosen app by leaving it out. A group in
+/// `editable` shows even when it is empty, so the page has a place for its Add button.
+func detailSections(for person: Person, settings: FieldSettings, maps: MapsApp,
+                    editable: Set<DetailGroup> = []) -> [DetailSection] {
     let groups: [(DetailGroup, String)] = [
         (.communication, "Communication"), (.name, "Name"), (.work, "Work"),
         (.employment, "Employment History"), (.personal, "Personal"), (.about, "About"),
@@ -117,7 +119,7 @@ func detailSections(for person: Person, settings: FieldSettings, maps: MapsApp) 
         textRow(name, person.details.customFields[name] ?? "")
     }
     sections.append(DetailSection(group: .custom, title: "Custom Fields", rows: custom))
-    return sections.filter { !$0.rows.isEmpty }
+    return sections.filter { !$0.rows.isEmpty || editable.contains($0.group) }
 }
 
 /// A note as both contact page layouts show it, with the note, so a tap can open it.
@@ -207,7 +209,7 @@ private func fullNameRow(_ person: Person, settings: FieldSettings) -> [DetailRo
     return textRow("Full Name", fullName)
 }
 
-private func jobRow(_ job: Job) -> DetailRow {
+func jobRow(_ job: Job) -> DetailRow {
     var details = [job.jobTitle, job.department, job.role].map(trimmed).filter { !$0.isEmpty }
     let organization = trimmed(job.organization)
     let title = organization.isEmpty ? (details.isEmpty ? "Job" : details.removeFirst()) : organization

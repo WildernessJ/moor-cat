@@ -89,9 +89,30 @@ struct EmploymentHistory: Hashable, Sendable {
         case .ended(let date): date?.lastDay
         }
     }
+
+    // Port of MostRecentOpenEntry from Meerkat's backend/models/contact.go, fed as
+    // RecomputeContactEmploymentScalars in backend/services/employment_history_service.go feeds it:
+    // the open entries, ordered by id (v1.8.0).
+    // MIT License, Copyright (c) 2024 Frederic Buchner.
+    /// The job whose organization, department, title and role Meerkat copies onto the contact after
+    /// every job write; nil, which clears those four, when no job is current. The latest start wins
+    /// and the lowest id breaks a tie. A job with no readable start loses to any job with one, and
+    /// when none has one the lowest id wins.
+    var mostRecentOpen: Job? {
+        let open = jobs.filter(\.isCurrent).sorted { $0.id < $1.id }
+        var best: (job: Job, start: CalendarDay)?
+        for job in open {
+            guard let start = job.start?.firstDay else { continue }
+            if let held = best, start <= held.start { continue }
+            best = (job, start)
+        }
+        return best?.job ?? open.first
+    }
 }
 
-private extension JobDate {
+/// The bounds Meerkat compares a job's dates with: a start counts from the first day of its period,
+/// an end to the last.
+extension JobDate {
     var firstDay: CalendarDay {
         switch self {
         case .year(let year): CalendarDay(year, 1, 1)

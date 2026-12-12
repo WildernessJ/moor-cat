@@ -228,6 +228,15 @@ import Testing
             == [Pair("Nickname", "Addie")], "the title already shows first and last name")
     }
 
+    @Test func anEditableGroupShowsEmptyInItsPlace() {
+        let details = ContactDetails(jobTitle: "Engineer", gender: "female")
+        #expect(detailSections(for: person(details), settings: .default, maps: .apple).map(\.group) == [.work, .personal])
+        let editable = detailSections(for: person(details), settings: .default, maps: .apple, editable: [.employment])
+        #expect(editable.map(\.group) == [.work, .employment, .personal])
+        #expect(editable[1].rows.isEmpty)
+        #expect(editable[1].title == "Employment History")
+    }
+
     @Test func birthdayHasNoRow() {
         let ada = Person(id: ContactID(rawValue: 1), firstName: "Ada", lastName: "Lovelace", nickname: "",
                          birthday: PartialDate(meerkat: "1815-12-10"), isArchived: false, thumbnailJPEG: nil,

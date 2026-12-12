@@ -10,6 +10,7 @@ struct ContactView: View {
     @State private var activityEditor: RecordEditor<ActivityResource>?
     @State private var contactEditor: RecordEditor<ContactResource>?
     @State private var relationshipEditor: RecordEditor<RelationshipResource>?
+    @State private var jobEditor: RecordEditor<JobResource>?
     @State private var completion: RecordCompleter<ReminderResource>?
     let id: ContactID
 
@@ -17,7 +18,8 @@ struct ContactView: View {
         if let page = model.directory.page(for: id) {
             let settings = model.snapshot?.fieldSettings ?? .default
             let sections = detailSections(for: page.person, settings: settings,
-                                          maps: installedMaps.effective(mapsChoice))
+                                          maps: installedMaps.effective(mapsChoice),
+                                          editable: model.canEdit ? [.employment] : [])
             let openNote: ((EditTarget<NoteResource>) -> Void)? = model.canEdit ? { noteEditor = model.editor($0) } : nil
             let openReminder: ((EditTarget<ReminderResource>) -> Void)? =
                 model.canEdit ? { reminderEditor = model.editor($0) } : nil
@@ -25,6 +27,7 @@ struct ContactView: View {
                 model.canEdit ? { activityEditor = model.editor($0) } : nil
             let openRelationship: ((EditTarget<RelationshipResource>) -> Void)? =
                 model.canEdit ? { relationshipEditor = model.editor($0) } : nil
+            let openJob: ((EditTarget<JobResource>) -> Void)? = model.canEdit ? { jobEditor = model.editor($0) } : nil
             List {
                 Section {
                     header(page.person, birthday: settings.shownBirthday(page.person.birthday))
@@ -48,7 +51,14 @@ struct ContactView: View {
                             .accessibilityIdentifier("relationship-add")
                     }
                 }
-                ForEach(sections.filter { $0.group != .communication }, id: \.group, content: DetailSectionView.init)
+                ForEach(sections.filter { $0.group != .communication }, id: \.group) { section in
+                    if section.group == .employment, let openJob {
+                        JobSection(title: section.title, jobs: page.person.details.employment.jobs, contact: id,
+                                   open: openJob)
+                    } else {
+                        DetailSectionView(section: section)
+                    }
+                }
                 ReminderSection(rows: reminderRows(for: page.person, today: CalendarDay(.now, in: .current)),
                                 contact: id, open: openReminder, completion: $completion)
                 switch historyLayout {
@@ -78,6 +88,7 @@ struct ContactView: View {
             .sheet(item: $reminderEditor) { ReminderEditorSheet(editor: $0) }
             .sheet(item: $activityEditor) { ActivityEditorSheet(editor: $0) }
             .sheet(item: $relationshipEditor) { RelationshipEditorSheet(editor: $0, owner: id) }
+            .sheet(item: $jobEditor) { JobEditorSheet(editor: $0) }
             .completionAlert($completion, noun: "reminder")
         } else {
             ContentUnavailableView(
@@ -194,6 +205,25 @@ private struct DetailRowView: View {
         case .map: "detail-map"
         case .open: "detail-website"
         case nil: "detail-text"
+        }
+    }
+}
+
+/// The jobs as `detailSections` words them, each opening its editor, then Add Job. Only when the
+/// app can edit; otherwise the page shows the read-only section.
+private struct JobSection: View {
+    let title: String
+    let jobs: [Job]
+    let contact: ContactID
+    let open: (EditTarget<JobResource>) -> Void
+
+    var body: some View {
+        Section(title) {
+            ForEach(jobs) { job in
+                DetailRowView(row: jobRow(job)) { open(.existing(JobKey(contact: contact, id: job.id))) }
+            }
+            Button("Add Job", systemImage: "plus") { open(.new(in: contact)) }
+                .accessibilityIdentifier("job-add")
         }
     }
 }

@@ -37,11 +37,12 @@ struct LiveCheck {
             await checkReminderWrites(client, snapshot)
             await checkActivityWrites(client, snapshot)
             await checkRelationshipWrites(client, snapshot)
+            await checkJobWrites(client)
             await checkContactWrites(client, snapshot)
         } else {
-            print("note, reminder, activity, relationship and contact writes: skipped; MEERKAT_ALLOW_WRITES=1 "
-                + "creates, edits, completes and deletes test notes, reminders, activities, a relationship and a "
-                + "contact on this server")
+            print("note, reminder, activity, relationship, job and contact writes: skipped; MEERKAT_ALLOW_WRITES=1 "
+                + "creates, edits, completes and deletes test notes, reminders, activities, a relationship, jobs "
+                + "and contacts on this server")
         }
         if writesOnly { Foundation.exit(0) }
         let directory = snapshot.directory
@@ -701,6 +702,132 @@ struct LiveCheck {
         if !gone { throw WriteCheckFailed(description: "relationship \(created.key.id) is still in \(path) after the delete") }
         print("relationship writes: created unlinked (found again by the failed-POST check), edited the type and "
             + "birthday, linked a contact, unlinked it, deleted, each checked with a GET of the owner's list: ok")
+    }
+
+    /// Creates a test contact, then two current jobs on it, edits the later one, ends it and deletes
+    /// both through the app's write layer, checking each job with a GET of the contact's list. After
+    /// each step the contact's organization, department, job title and role from `GET /contacts/:id`
+    /// must be what the app's patch predicts. A contact of its own, because every job write resets
+    /// those four fields. Deletes the contact with a plain `DELETE /contacts/:id`, also when a step fails.
+    static func checkJobWrites(_ client: MeerkatClient) async {
+        var made: ContactID?
+        var failed = false
+        do {
+            try await jobRoundTrip(client) { made = $0 }
+            print("job writes: created two current jobs on a test contact (found again by the failed-POST "
+                + "check), edited one, ended it, deleted both, each checked with a GET of the contact's list, "
+                + "and the contact's work fields matched the app's prediction after each: ok")
+        } catch {
+            print("MISMATCH job writes: \(error)")
+            failed = true
+        }
+        if let id = made {
+            try? await Task.sleep(for: pause)
+            do throws(MeerkatError) {
+                try await deleteContact(client, id)
+            } catch {
+                print("live-check: delete the test contact \(id.rawValue) by hand: \(error)")
+                failed = true
+            }
+        }
+        if failed { Foundation.exit(1) }
+    }
+
+    private static func jobRoundTrip(_ client: MeerkatClient, made: (ContactID) -> Void) async throws {
+        var contact = ContactDraft()
+        contact.firstName = "Moor Cat live-check jobs"
+        contact.lastName = Date.now.formatted(.iso8601)
+        try? await Task.sleep(for: pause)
+        let person = try await client.create(ContactResource.self, contact, in: NoParent(), knownKeys: []).value
+        made(person.id)
+        let path = "contacts/\(person.id.rawValue)/employment-history"
+        // The app's snapshot of this contact, patched after each write as the app patches its own.
+        var predicted = Snapshot(directory: Directory(people: [person], rows: []), journal: Journal([]),
+                                 fieldSettings: .default, fetchedAt: .now)
+        func land(_ change: RecordChange<ContactJob>, _ step: String) async throws {
+            guard let patched = JobResource.patch(predicted, change) else {
+                throw WriteCheckFailed(description: "\(step): the patch placed nothing")
+            }
+            predicted = patched
+            let details = patched.directory.person(person.id)?.details ?? ContactDetails()
+            let expected = [details.organization, details.department, details.jobTitle, details.role]
+            try? await Task.sleep(for: pause)
+            let record = try await client.get("contacts/\(person.id.rawValue)", query: [], as: JSONObject.self)
+            let held = ["organization", "department", "job_title", "role"].map { key in
+                if case .string(let value)? = record[key] { value } else { "?" }
+            }
+            guard held == expected else {
+                throw WriteCheckFailed(description: "after \(step), GET contacts/\(person.id.rawValue) holds work "
+                    + "fields \(held), the app predicts \(expected)")
+            }
+        }
+        func check(_ key: JobKey, _ draft: JobDraft, _ step: String) async throws {
+            try? await Task.sleep(for: pause)
+            let read = try await client.fetch(JobResource.self, key)
+            guard JobResource.draft(of: read.value) == draft else {
+                throw WriteCheckFailed(description: "after \(step), GET \(path) holds \(read.value), expected \(draft)")
+            }
+        }
+        func create(_ draft: JobDraft, known: Set<JobKey>, _ step: String) async throws -> JobKey {
+            try? await Task.sleep(for: pause)
+            let created = try await client.create(JobResource.self, draft, in: person.id, knownKeys: known)
+            guard JobResource.draft(of: created.value) == draft else {
+                throw WriteCheckFailed(description: "\(step): the POST reply holds \(created.value), expected \(draft)")
+            }
+            try await check(created.key, draft, step)
+            try await land(.saved(created.value), step)
+            return created.key
+        }
+        func edit(_ key: JobKey, _ draft: JobDraft, _ step: String) async throws {
+            try? await Task.sleep(for: pause)
+            let opened = try await client.fetch(JobResource.self, key)
+            try? await Task.sleep(for: pause)
+            let saved = try await client.update(opened, to: draft)
+            guard JobResource.draft(of: saved.value) == draft else {
+                throw WriteCheckFailed(description: "\(step): the PUT reply holds \(saved.value), expected \(draft)")
+            }
+            try await check(key, draft, step)
+            try await land(.saved(saved.value), step)
+        }
+        func delete(_ key: JobKey, _ step: String) async throws {
+            try? await Task.sleep(for: pause)
+            let opened = try await client.fetch(JobResource.self, key)
+            try? await Task.sleep(for: pause)
+            try await client.delete(opened)
+            try? await Task.sleep(for: pause)
+            let gone: Bool
+            do throws(MeerkatError) {
+                _ = try await client.fetch(JobResource.self, key)
+                gone = false
+            } catch .notFound {
+                gone = true
+            }
+            if !gone { throw WriteCheckFailed(description: "job \(key.id) is still in \(path) after \(step)") }
+            try await land(.deleted(opened.value), step)
+        }
+
+        let older = JobDraft(organization: "Moor Cat Older", department: "", jobTitle: "Tester", role: "",
+                             start: .year(2015), end: .current, notes: "")
+        let olderKey = try await create(older, known: [], "creating a current job")
+        var newer = JobDraft(organization: "Moor Cat Newer", department: "QA", jobTitle: "", role: "Checker",
+                             start: .month(year: 2021, month: 6), end: .current, notes: "live-check")
+        let newerKey = try await create(newer, known: [olderKey], "creating a later current job")
+
+        // As after a POST whose outcome was unknown: the list check must find it, not post again.
+        try? await Task.sleep(for: pause)
+        let found = try await client.findCreated(JobResource.self, newer, in: person.id, knownKeys: [olderKey])
+        guard found?.key == newerKey else {
+            throw WriteCheckFailed(description: "the failed-POST check returned \(found.map { "\($0.key)" } ?? "nothing"), "
+                + "not the new job \(newerKey.id)")
+        }
+
+        newer.jobTitle = "Lead"
+        newer.start = .day(year: 2021, month: 6, day: 14)
+        try await edit(newerKey, newer, "a title and start edit")
+        newer.setCurrent(false, today: CalendarDay(.now, in: .current))
+        try await edit(newerKey, newer, "ending the later job")
+        try await delete(olderKey, "deleting the only current job")
+        try await delete(newerKey, "deleting the ended job")
     }
 
     /// Creates a test contact through the app's write layer and runs the failed-POST check on it,
