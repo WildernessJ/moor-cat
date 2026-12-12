@@ -16,7 +16,7 @@ _Last updated: 2026-12-12_
 - Jobs are editable (#82, PR #111): create, edit, end (Current Job off, through PUT, not
   `POST …/end`) and delete. A save patches the contact's four job fields with a port of
   Meerkat's `MostRecentOpenEntry`; live-check matched it with the server after each write on the
-  dev server (2026-12-12). Not yet checked on the phone.
+  dev server; Jason checked it on his phone in Moor Cat Dev (2026-12-12).
 - Everything else is read-only apart from sign-in and sign-out. Tabs: Contacts, Birthdays,
   Reminders and Journal, plus Settings, an offline snapshot and password or token sign-in.
 - Supported Meerkat: 1.8.0 and later (ADR-0012, PR #105). Sign-in and refresh refuse a server
@@ -57,10 +57,8 @@ The App Store release waits until the app edits every resource it shows (ADR-001
   dropped it, and `scrollTo` only swipes up. Likely fix: `swipeDown()` before
   `scrollTo(address, app)`. Not filed. Its photo step misses about 1.4% of the time; it has no
   search step (#4).
-- Job editing on the phone (PR #111): the section shows with no jobs, a tap opens the editor,
-  Year / Month / Day converts the date, the end picker stops at today, Current Job off fills in
-  today, and the Work section updates after a save or delete. A long organization is cut off in
-  its field at accessibility sizes.
+- At accessibility sizes a long organization is cut off in the job editor's single-line field
+  (PR #111). Not filed.
 - Linking a contact deleted elsewhere since the last refresh: Meerkat's 404 "Related contact"
   maps to `.gone`, so the editor reports the relationship gone and hides it until the next
   refresh. Same mapping as activities. Not filed.
