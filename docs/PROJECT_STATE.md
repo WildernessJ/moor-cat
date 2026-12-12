@@ -12,7 +12,7 @@ _Last updated: 2026-12-12_
   (2026-12-12).
 - Relationships are editable (#81, PR #110): create, edit, link or unlink a contact, delete.
   Outgoing ties only; an incoming tie is edited from its owner's page. live-check writes passed
-  on the dev server (2026-12-12). Not yet checked on the phone.
+  on the dev server; Jason checked it on his phone in Moor Cat Dev (2026-12-12).
 - Everything else is read-only apart from sign-in and sign-out. Tabs: Contacts, Birthdays,
   Reminders and Journal, plus Settings, an offline snapshot and password or token sign-in.
 - Supported Meerkat: 1.8.0 and later (ADR-0012, PR #105). Sign-in and refresh refuse a server
@@ -53,9 +53,6 @@ The App Store release waits until the app edits every resource it shows (ADR-001
   dropped it, and `scrollTo` only swipes up. Likely fix: `swipeDown()` before
   `scrollTo(address, app)`. Not filed. Its photo step misses about 1.4% of the time; it has no
   search step (#4).
-- Relationship editing on the phone (PR #110): the single-choice picker links and returns to
-  the editor; a linked tie shows Edit on swipe and long press and still opens the contact on tap;
-  a tap on an unlinked tie opens the editor; the type preset menu fills the field.
 - Linking a contact deleted elsewhere since the last refresh: Meerkat's 404 "Related contact"
   maps to `.gone`, so the editor reports the relationship gone and hides it until the next
   refresh. Same mapping as activities. Not filed.
