@@ -382,8 +382,7 @@ private func adaDraft() throws -> ContactDraft {
     @Test func postsTheDraftWithoutBlankRowsAndReadsTheWrappedReply() async throws {
         let server = ContactServer(contacts: [ada()])
 
-        let created = try await server.client().create(ContactResource.self, draft, in: NoParent(), knownKeys: [adaID],
-                                                       checkFirst: false)
+        let created = try await server.client().create(ContactResource.self, draft, in: NoParent(), knownKeys: [adaID])
 
         #expect(methods(server) == ["POST /api/v1/contacts"])
         let sent = ContactResource.normalized(draft)
@@ -401,8 +400,7 @@ private func adaDraft() throws -> ContactDraft {
             return reply
         }
 
-        let found = try await server.client().create(ContactResource.self, draft, in: NoParent(), knownKeys: [adaID],
-                                                     checkFirst: false)
+        let found = try await server.client().create(ContactResource.self, draft, in: NoParent(), knownKeys: [adaID])
 
         #expect(found.key == ContactID(rawValue: 4))
         #expect(methods(server) == ["POST /api/v1/contacts", "GET /api/v1/contacts"])
@@ -423,7 +421,7 @@ private func adaDraft() throws -> ContactDraft {
 
         await #expect(throws: Failure.notSaved(.unreachable(.timedOut))) {
             try await server.client().create(ContactResource.self, draft, in: NoParent(),
-                                             knownKeys: [adaID, ContactID(rawValue: 5)], checkFirst: false)
+                                             knownKeys: [adaID, ContactID(rawValue: 5)])
         }
         #expect(methods(server) == ["POST /api/v1/contacts", "GET /api/v1/contacts"])
     }

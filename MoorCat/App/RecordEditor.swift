@@ -50,8 +50,9 @@ final class RecordEditor<R: EditableResource>: Identifiable {
     private var opened: R.Draft
     /// The server's copy from the last conflict, for Reload.
     private var conflicting: ServerCopy<R>?
-    /// Set after a create's outcome was unknown, so the next Save looks before it posts.
-    private var createMayHaveLanded = false
+    /// The draft a create sent when its outcome was unknown. The next Save looks for the record it
+    /// may have made before it posts, even when the form changed since (#103).
+    private var unsettled: R.Draft?
     private let client: MeerkatClient
     private let knownKeys: Set<R.Key>
     private let land: @MainActor (RecordChange<R.Value>) async -> Void
@@ -115,8 +116,7 @@ final class RecordEditor<R: EditableResource>: Identifiable {
             let copy: ServerCopy<R>
             switch subject {
             case .new(let parent):
-                copy = try await client.create(R.self, sent, in: parent, knownKeys: knownKeys,
-                                               checkFirst: createMayHaveLanded)
+                copy = try await create(sent, in: parent)
             case .opened(let base):
                 copy = try await client.update(base, to: sent)
             case .unopened:
@@ -161,6 +161,27 @@ final class RecordEditor<R: EditableResource>: Identifiable {
         }
     }
 
+    /// A record the earlier POST made becomes this screen's record, and the form's changes since
+    /// go to it as an update; a later failure then retries the update, never another POST.
+    private func create(_ sent: R.Draft, in parent: R.Parent) async throws(WriteFailure<R>) -> ServerCopy<R> {
+        if let earlier = unsettled {
+            if let found = try await client.findCreated(R.self, earlier, in: parent, knownKeys: knownKeys) {
+                unsettled = nil
+                subject = .opened(found)
+                opened = R.draft(of: found.value)
+                await land(.saved(found.value))
+                return try await client.update(found, to: sent)
+            }
+            unsettled = nil
+        }
+        do throws(WriteFailure<R>) {
+            return try await client.create(R.self, sent, in: parent, knownKeys: knownKeys)
+        } catch {
+            if case .outcomeUnknown = error { unsettled = sent }
+            throw error
+        }
+    }
+
     private func adopt(_ copy: ServerCopy<R>) {
         subject = .opened(copy)
         opened = R.draft(of: copy.value)
@@ -181,7 +202,6 @@ final class RecordEditor<R: EditableResource>: Identifiable {
         case .notSaved(let error):
             alert = .failed(error, action)
         case .outcomeUnknown(let error):
-            if case .new = subject { createMayHaveLanded = true }
             alert = .outcomeUnknown(error, action)
         }
     }

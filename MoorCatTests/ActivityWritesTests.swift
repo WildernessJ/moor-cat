@@ -214,8 +214,7 @@ private func opened(_ server: ActivityServer) async throws -> (MeerkatClient, Se
     @Test func postsEveryFieldAndTheParticipantsAndReadsTheWrappedReply() async throws {
         let server = ActivityServer(activities: [], contacts: people)
 
-        let created = try await server.client().create(ActivityResource.self, draft, in: alice, knownKeys: [],
-                                                       checkFirst: false)
+        let created = try await server.client().create(ActivityResource.self, draft, in: alice, knownKeys: [])
 
         #expect(methods(server) == ["POST /api/v1/activities"])
         #expect(ActivityServer.body(server.requests[0]) == [
@@ -234,8 +233,7 @@ private func opened(_ server: ActivityServer) async throws -> (MeerkatClient, Se
         var draft = draft
         draft.participants = [carol, bob]
 
-        let found = try await server.client().create(ActivityResource.self, draft, in: alice, knownKeys: [7],
-                                                     checkFirst: false)
+        let found = try await server.client().create(ActivityResource.self, draft, in: alice, knownKeys: [7])
 
         #expect(found.key == 101)
         #expect(methods(server) == ["POST /api/v1/activities", "GET /api/v1/contacts/4/activities"],
@@ -249,7 +247,7 @@ private func opened(_ server: ActivityServer) async throws -> (MeerkatClient, Se
         }
 
         await #expect(throws: Failure.notSaved(.unreachable(.timedOut))) {
-            try await server.client().create(ActivityResource.self, draft, in: alice, knownKeys: [7], checkFirst: false)
+            try await server.client().create(ActivityResource.self, draft, in: alice, knownKeys: [7])
         }
         #expect(methods(server) == ["POST /api/v1/activities", "GET /api/v1/contacts/3/activities"])
     }
@@ -260,7 +258,7 @@ private func opened(_ server: ActivityServer) async throws -> (MeerkatClient, Se
         draft.participants = [alice, ContactID(rawValue: 99)]
 
         await #expect(throws: Failure.gone) {
-            try await server.client().create(ActivityResource.self, draft, in: alice, knownKeys: [], checkFirst: false)
+            try await server.client().create(ActivityResource.self, draft, in: alice, knownKeys: [])
         }
         #expect(server.activity(101) == nil)
     }

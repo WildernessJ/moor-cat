@@ -106,6 +106,62 @@ private func contactNote(_ content: String = "Old") -> [String: Any] {
         #expect(notes(of: alice, in: model) == ["Typed on the train"])
     }
 
+    /// #103: the draft changes between "Maybe Not Saved" and Try Again. The retry must find the
+    /// record the first POST made, not post a second one.
+    @Test func tryAgainAfterAnUnknownCreateWithAnEditedDraftMakesNoDuplicate() async throws {
+        let unsure = Mutex(false)
+        let server = NoteServer(notes: [], contacts: [3]) { request, meerkat in
+            guard unsure.withLock({ $0 }) else { return try meerkat(request) }
+            if request.httpMethod == "POST" {
+                _ = try meerkat(request)
+                throw URLError(.networkConnectionLost)
+            }
+            if request.url?.path == "/api/v1/notes" { throw URLError(.notConnectedToInternet) }
+            return try meerkat(request)
+        }
+        let model = await signedIn(server)
+        let composer = try #require(model.editor(EditTarget<NoteResource>.new(in: .journal)))
+        composer.draft.content = "Hello"
+        unsure.withLock { $0 = true }
+        await composer.save()
+        #expect(composer.alert == .outcomeUnknown(.unreachable(.networkConnectionLost), .save))
+
+        unsure.withLock { $0 = false }
+        composer.draft.content = "Hello again"
+        await composer.retry(.save)
+
+        #expect(composer.phase == .finished)
+        #expect(server.requests.filter { $0.httpMethod == "POST" }.count == 1)
+        #expect(server.note(101)?["content"] == .string("Hello again"))
+        #expect(server.note(102) == nil)
+        #expect(model.snapshot?.journal.notes.map(\.content) == ["Hello again"])
+    }
+
+    @Test func tryAgainAfterAnUnknownCreateThatNeverLandedPostsTheEditedDraftOnce() async throws {
+        let unsure = Mutex(false)
+        let server = NoteServer(notes: [], contacts: [3]) { request, meerkat in
+            guard unsure.withLock({ $0 }) else { return try meerkat(request) }
+            if request.httpMethod == "POST" { throw URLError(.networkConnectionLost) }
+            if request.url?.path == "/api/v1/notes" { throw URLError(.notConnectedToInternet) }
+            return try meerkat(request)
+        }
+        let model = await signedIn(server)
+        let composer = try #require(model.editor(EditTarget<NoteResource>.new(in: .journal)))
+        composer.draft.content = "Hello"
+        unsure.withLock { $0 = true }
+        await composer.save()
+        #expect(composer.alert == .outcomeUnknown(.unreachable(.networkConnectionLost), .save))
+
+        unsure.withLock { $0 = false }
+        composer.draft.content = "Hello again"
+        await composer.retry(.save)
+
+        #expect(composer.phase == .finished)
+        #expect(server.note(101)?["content"] == .string("Hello again"))
+        #expect(server.note(102) == nil)
+        #expect(model.snapshot?.journal.notes.map(\.content) == ["Hello again"])
+    }
+
     @Test func aConflictReloadsTheServersVersionWithoutAnotherRequest() async throws {
         let server = NoteServer(notes: [contactNote()], contacts: [3])
         let model = await signedIn(server)
@@ -238,7 +294,7 @@ private func contactNote(_ content: String = "Old") -> [String: Any] {
         try await check(.saved(try await client.update(note, to: draft).value), "edit a contact note")
 
         let created = try await client.create(NoteResource.self, NoteDraft(content: "New", day: CalendarDay(2026, 12, 1)),
-                                              in: .contact(ContactID(rawValue: 4)), knownKeys: [], checkFirst: false)
+                                              in: .contact(ContactID(rawValue: 4)), knownKeys: [])
         try await check(.saved(created.value), "create a contact note")
 
         let journal = try await client.fetch(NoteResource.self, 9)
@@ -246,7 +302,7 @@ private func contactNote(_ content: String = "Old") -> [String: Any] {
         try await check(.deleted(journal.value), "delete a journal note")
 
         let written = try await client.create(NoteResource.self, NoteDraft(content: "Diary", day: CalendarDay(2026, 12, 9)),
-                                              in: .journal, knownKeys: [], checkFirst: false)
+                                              in: .journal, knownKeys: [])
         try await check(.saved(written.value), "create a journal note")
         try await check(.saved(written.value), "the same patch again")
     }

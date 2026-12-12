@@ -166,8 +166,8 @@ private func methods(_ server: NoteServer) -> [String] {
         let server = NoteServer(notes: [])
         let client = server.client()
 
-        let onContact = try await client.create(NoteResource.self, draft, in: .contact(ContactID(rawValue: 3)), knownKeys: [], checkFirst: false)
-        let inJournal = try await client.create(NoteResource.self, draft, in: .journal, knownKeys: [], checkFirst: false)
+        let onContact = try await client.create(NoteResource.self, draft, in: .contact(ContactID(rawValue: 3)), knownKeys: [])
+        let inJournal = try await client.create(NoteResource.self, draft, in: .journal, knownKeys: [])
 
         #expect(methods(server) == ["POST /api/v1/contacts/3/notes", "POST /api/v1/notes"])
         let bodies = server.requests.map(NoteServer.body)
@@ -186,7 +186,7 @@ private func methods(_ server: NoteServer) -> [String] {
             return request.httpMethod == "POST" ? .init(status: 502, body: Data("Bad Gateway".utf8)) : reply
         }
 
-        let found = try await server.client().create(NoteResource.self, draft, in: .journal, knownKeys: [500], checkFirst: false)
+        let found = try await server.client().create(NoteResource.self, draft, in: .journal, knownKeys: [500])
 
         #expect(found.key == 101, "the known note 500, listed first with the same text, is not taken for the new one")
         #expect(methods(server) == ["POST /api/v1/notes", "GET /api/v1/notes"])
@@ -198,7 +198,7 @@ private func methods(_ server: NoteServer) -> [String] {
         }
 
         await #expect(throws: Failure.notSaved(.notMeerkat(httpStatus: 502))) {
-            try await server.client().create(NoteResource.self, draft, in: .contact(ContactID(rawValue: 3)), knownKeys: [], checkFirst: false)
+            try await server.client().create(NoteResource.self, draft, in: .contact(ContactID(rawValue: 3)), knownKeys: [])
         }
         #expect(methods(server) == ["POST /api/v1/contacts/3/notes", "GET /api/v1/contacts/3/notes"])
     }
@@ -216,12 +216,12 @@ private func methods(_ server: NoteServer) -> [String] {
         let client = server.client()
 
         await #expect(throws: Failure.outcomeUnknown(.unreachable(.networkConnectionLost))) {
-            try await client.create(NoteResource.self, draft, in: .journal, knownKeys: [], checkFirst: false)
+            try await client.create(NoteResource.self, draft, in: .journal, knownKeys: [])
         }
         listFails.withLock { $0 = false }
-        let found = try await client.create(NoteResource.self, draft, in: .journal, knownKeys: [], checkFirst: true)
+        let found = try await client.findCreated(NoteResource.self, draft, in: .journal, knownKeys: [])
 
-        #expect(found.key == 101)
+        #expect(found?.key == 101)
         #expect(methods(server) == ["POST /api/v1/notes", "GET /api/v1/notes", "GET /api/v1/notes"])
     }
 
@@ -232,7 +232,7 @@ private func methods(_ server: NoteServer) -> [String] {
     func aPostMeerkatRefusedSendsNoListRequest(_ refusal: StubServer.Reply) async throws {
         let server = NoteServer(notes: []) { _, _ in refusal }
         await #expect(throws: Failure.self) {
-            try await server.client().create(NoteResource.self, draft, in: .journal, knownKeys: [], checkFirst: false)
+            try await server.client().create(NoteResource.self, draft, in: .journal, knownKeys: [])
         }
         #expect(methods(server) == ["POST /api/v1/notes"])
     }
@@ -240,7 +240,7 @@ private func methods(_ server: NoteServer) -> [String] {
     @Test func anOfflinePostSendsNoListRequest() async throws {
         let server = NoteServer(notes: []) { _, _ in throw URLError(.notConnectedToInternet) }
         await #expect(throws: Failure.notSaved(.unreachable(.notConnectedToInternet))) {
-            try await server.client().create(NoteResource.self, draft, in: .journal, knownKeys: [], checkFirst: false)
+            try await server.client().create(NoteResource.self, draft, in: .journal, knownKeys: [])
         }
         #expect(server.requests.count == 1)
     }
@@ -252,7 +252,7 @@ private func methods(_ server: NoteServer) -> [String] {
             request.httpMethod == "POST" ? .init(status: 504, body: Data()) : try meerkat(request)
         }
 
-        let found = try await server.client().create(NoteResource.self, draft, in: .journal, knownKeys: Set(1000...1150), checkFirst: false)
+        let found = try await server.client().create(NoteResource.self, draft, in: .journal, knownKeys: Set(1000...1150))
 
         #expect(found.key == 50, "the match is on the second page")
         #expect(server.requests.filter { $0.httpMethod == "GET" }.count == 2)

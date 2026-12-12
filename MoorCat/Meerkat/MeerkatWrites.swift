@@ -211,17 +211,9 @@ extension MeerkatClient {
 
     /// POST, then after an ambiguous failure the list check (ADR-0011, "after a failed POST").
     /// `knownKeys` are the parent's records the app already knew; a match outside them is ours.
-    /// `checkFirst` is for a retry after `.outcomeUnknown`: look before posting again.
-    func create<R: EditableResource>(_: R.Type, _ draft: R.Draft, in parent: R.Parent, knownKeys: Set<R.Key>,
-                                     checkFirst: Bool) async throws(WriteFailure<R>) -> ServerCopy<R> {
+    func create<R: EditableResource>(_: R.Type, _ draft: R.Draft, in parent: R.Parent, knownKeys: Set<R.Key>)
+        async throws(WriteFailure<R>) -> ServerCopy<R> {
         let draft = R.normalized(draft)
-        if checkFirst {
-            do throws(MeerkatError) {
-                if let found = try await created(R.self, draft, in: parent, knownKeys: knownKeys) { return found }
-            } catch {
-                throw .outcomeUnknown(error)
-            }
-        }
         let path = R.createPath(in: parent)
         let failure: MeerkatError
         do throws(MeerkatError) {
@@ -316,6 +308,17 @@ extension MeerkatClient {
     }
 
     /// The first record in `parent`'s list that the app didn't know and that holds `draft`.
+    /// For Try Again after a create's `.outcomeUnknown`: the record an earlier POST of `draft`
+    /// made, or nil when the list holds none. Nil is certain; a failed list read is `.outcomeUnknown`.
+    func findCreated<R: EditableResource>(_: R.Type, _ draft: R.Draft, in parent: R.Parent, knownKeys: Set<R.Key>)
+        async throws(WriteFailure<R>) -> ServerCopy<R>? {
+        do throws(MeerkatError) {
+            return try await created(R.self, R.normalized(draft), in: parent, knownKeys: knownKeys)
+        } catch {
+            throw .outcomeUnknown(error)
+        }
+    }
+
     private func created<R: EditableResource>(_: R.Type, _ draft: R.Draft, in parent: R.Parent, knownKeys: Set<R.Key>)
         async throws(MeerkatError) -> ServerCopy<R>? {
         let list = R.list(for: draft, in: parent)

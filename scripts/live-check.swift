@@ -475,8 +475,7 @@ struct LiveCheck {
         var draft = ReminderDraft(message: "Moor Cat live-check \(stamp), weekly", day: ahead, recurrence: .weekly,
                                   byMail: true, countsFromCompletion: true)
         try? await Task.sleep(for: pause)
-        let weekly = try await client.create(ReminderResource.self, draft, in: contact, knownKeys: known,
-                                             checkFirst: false).key
+        let weekly = try await client.create(ReminderResource.self, draft, in: contact, knownKeys: known).key
         made(weekly)
         try await check(weekly, draft, "create")
 
@@ -507,8 +506,7 @@ struct LiveCheck {
         let onceDraft = ReminderDraft(message: "Moor Cat live-check \(stamp), once", day: ahead, recurrence: .once,
                                       byMail: false, countsFromCompletion: true)
         try? await Task.sleep(for: pause)
-        let once = try await client.create(ReminderResource.self, onceDraft, in: contact, knownKeys: known.union([weekly]),
-                                           checkFirst: false).key
+        let once = try await client.create(ReminderResource.self, onceDraft, in: contact, knownKeys: known.union([weekly])).key
         made(once)
         try await check(once, onceDraft, "creating a once reminder")
         let seenOnce = try await read(once)
@@ -579,7 +577,7 @@ struct LiveCheck {
                                   day: CalendarDay(.now, in: .current), location: "Live-check place",
                                   description: "Made by live-check", participants: [a, b])
         try? await Task.sleep(for: pause)
-        let created = try await client.create(ActivityResource.self, draft, in: a, knownKeys: known, checkFirst: false)
+        let created = try await client.create(ActivityResource.self, draft, in: a, knownKeys: known)
         made(created.key)
         guard ActivityResource.draft(of: created.value) == draft else {
             throw WriteCheckFailed(description: "the POST reply holds \(created.value), expected \(draft)")
@@ -672,8 +670,7 @@ struct LiveCheck {
         draft.customFields = [label: "one"]
         draft.circles = [label]
         try? await Task.sleep(for: pause)
-        let created = try await client.create(ContactResource.self, draft, in: NoParent(), knownKeys: known,
-                                              checkFirst: false)
+        let created = try await client.create(ContactResource.self, draft, in: NoParent(), knownKeys: known)
         made(created.key)
         let id = created.key
         guard ContactResource.draft(of: created.value) == draft else {
@@ -683,12 +680,11 @@ struct LiveCheck {
 
         // As after a POST whose outcome was unknown: the list check must find it, not post again.
         try? await Task.sleep(for: pause)
-        let found = try await client.create(ContactResource.self, draft, in: NoParent(), knownKeys: known,
-                                            checkFirst: true)
-        guard found.key == id else {
-            made(found.key)
-            throw WriteCheckFailed(description: "the failed-POST check returned contacts/\(found.key.rawValue), "
-                + "not the new contacts/\(id.rawValue)")
+        let found = try await client.findCreated(ContactResource.self, draft, in: NoParent(), knownKeys: known)
+        guard found?.key == id else {
+            if let other = found { made(other.key) }
+            throw WriteCheckFailed(description: "the failed-POST check returned "
+                + "\(found.map { "contacts/\($0.key.rawValue)" } ?? "nothing"), not the new contacts/\(id.rawValue)")
         }
 
         draft.lastName += " (edited)"
@@ -730,7 +726,7 @@ struct LiveCheck {
         let today = CalendarDay(.now, in: .current)
         var draft = NoteDraft(content: content, day: today)
         try? await Task.sleep(for: pause)
-        let created = try await client.create(NoteResource.self, draft, in: home, knownKeys: known, checkFirst: false)
+        let created = try await client.create(NoteResource.self, draft, in: home, knownKeys: known)
         made(created.key)
         try await check(created.key, draft, "create")
 

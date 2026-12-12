@@ -141,8 +141,7 @@ private func day(_ change: RecordChange<OwnedReminder>) -> CalendarDay? {
     @Test func postsEveryUserFieldAndTheContact() async throws {
         let server = ReminderServer(reminders: [])
 
-        let created = try await server.client().create(ReminderResource.self, draft, in: alice, knownKeys: [],
-                                                       checkFirst: false)
+        let created = try await server.client().create(ReminderResource.self, draft, in: alice, knownKeys: [])
 
         #expect(methods(server) == ["POST /api/v1/contacts/3/reminders"])
         #expect(ReminderServer.body(server.requests[0]) == [
@@ -161,8 +160,7 @@ private func day(_ change: RecordChange<OwnedReminder>) -> CalendarDay? {
             return reply
         }
 
-        let found = try await server.client().create(ReminderResource.self, draft, in: alice, knownKeys: [7],
-                                                     checkFirst: false)
+        let found = try await server.client().create(ReminderResource.self, draft, in: alice, knownKeys: [7])
 
         #expect(found.key == 101)
         #expect(methods(server) == ["POST /api/v1/contacts/3/reminders", "GET /api/v1/contacts/3/reminders"])
@@ -312,7 +310,7 @@ private func day(_ change: RecordChange<OwnedReminder>) -> CalendarDay? {
             ReminderResource.self,
             ReminderDraft(message: "New", day: CalendarDay(2026, 12, 24), recurrence: .yearly, byMail: true,
                           countsFromCompletion: false),
-            in: ContactID(rawValue: 4), knownKeys: [], checkFirst: false)
+            in: ContactID(rawValue: 4), knownKeys: [])
         try await check(.saved(created.value), "create")
 
         func complete(_ id: UInt) async throws -> RecordChange<OwnedReminder> {
