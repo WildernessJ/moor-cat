@@ -31,7 +31,7 @@ enum NoteResource: EditableResource {
         }
     }
 
-    static func list(in home: NoteHome) -> Locator.List {
+    static func list(for _: NoteDraft, in home: NoteHome) -> Locator.List {
         switch home {
         case .contact(let id): Locator.List(path: "contacts/\(id.rawValue)/notes", itemsKey: "notes", paged: false)
         case .journal: Locator.List(path: "notes", itemsKey: "notes", paged: true)

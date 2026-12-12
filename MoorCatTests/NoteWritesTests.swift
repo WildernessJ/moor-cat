@@ -115,6 +115,25 @@ private func methods(_ server: NoteServer) -> [String] {
         #expect(server.requests.filter { $0.httpMethod == "PUT" }.count == 1)
     }
 
+    @Test func aBareReplyIsReadAsTheRecordWithNoExtraRequest() async throws {
+        let server = NoteServer(notes: [storedNote()]) { request, meerkat in
+            let reply = try meerkat(request)
+            guard request.httpMethod == "PUT",
+                  case .object(let note)? = try JSONDecoder().decode(JSONObject.self, from: reply.body)["note"]
+            else { return reply }
+            return .init(status: 200, body: encode(note))
+        }
+        let client = server.client()
+        let base = try await client.fetch(NoteResource.self, 7)
+        var draft = NoteResource.draft(of: base.value)
+        draft.content = "New"
+
+        let saved = try await client.update(base, to: draft)
+
+        #expect(saved.value.note.content == "New")
+        #expect(methods(server) == ["GET /api/v1/notes/7", "GET /api/v1/notes/7", "PUT /api/v1/notes/7"])
+    }
+
     @Test func aDeletedNoteIsGone() async throws {
         let server = NoteServer(notes: [storedNote()])
         let client = server.client()

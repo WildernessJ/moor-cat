@@ -1,0 +1,173 @@
+import SwiftUI
+
+/// Creates, edits or deletes one activity and chooses who took part. Like `NoteEditorSheet`, the
+/// editor owns every request, and Save and Delete run in their own `Task`.
+struct ActivityEditorSheet: View {
+    @Bindable var editor: RecordEditor<ActivityResource>
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    @State private var confirmingDelete = false
+
+    var body: some View {
+        NavigationStack {
+            Group {
+                if editor.phase == .opening {
+                    ProgressView()
+                } else {
+                    form
+                }
+            }
+            .navigationTitle(editor.isNew ? "New Activity" : "Edit Activity")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    if editor.phase == .saving {
+                        ProgressView()
+                    } else {
+                        Button("Save") { Task { await editor.save() } }
+                            .disabled(!editor.canSave)
+                    }
+                }
+            }
+            .editorAlert(editor, noun: "activity", dismiss: dismiss)
+            .confirmationDialog("Delete this activity?", isPresented: $confirmingDelete, titleVisibility: .visible) {
+                Button("Delete Activity", role: .destructive) { Task { await editor.delete() } }
+                    .accessibilityIdentifier("activity-editor-confirm-delete")
+            } message: {
+                Text("It is deleted for everyone who took part.")
+            }
+        }
+        .interactiveDismissDisabled(editor.hasChanges || editor.phase == .saving || editor.phase == .deleting)
+        .task { await editor.open() }
+        .onChange(of: editor.phase) { _, phase in
+            if phase == .finished { dismiss() }
+        }
+    }
+
+    private var form: some View {
+        let choices = ParticipantChoices(directory: model.directory, pinned: editor.draft.participants, query: "")
+        return Form {
+            // Vertical, so a long value wraps instead of truncating at large text sizes.
+            Section {
+                TextField("Title", text: $editor.draft.title, axis: .vertical)
+                    .accessibilityIdentifier("activity-editor-title")
+            } footer: {
+                // The people problem shows under People.
+                let fieldProblems = editor.problems.count - (editor.draft.participants.isEmpty ? 1 : 0)
+                if editor.hasChanges, fieldProblems > 0, let problem = editor.problems.first { Text(problem) }
+            }
+            Section {
+                DatePicker("Date", selection: $editor.draft.pickedDate, displayedComponents: .date)
+                TextField("Location", text: $editor.draft.location, axis: .vertical)
+                TextField("Description", text: $editor.draft.description, axis: .vertical)
+                    .lineLimit(3...8)
+            }
+            Section {
+                ForEach(choices.pinned) { person in
+                    Label(person.displayName, systemImage: "person")
+                }
+                .onDelete { editor.draft.participants.subtract($0.map { choices.pinned[$0].id }) }
+                ForEach(choices.unknown, id: \.self) { _ in
+                    Label("A contact not on this phone yet", systemImage: "person.badge.clock")
+                        .foregroundStyle(.secondary)
+                }
+                .onDelete { editor.draft.participants.subtract($0.map { choices.unknown[$0] }) }
+                NavigationLink("Choose People") {
+                    ParticipantPicker(chosen: $editor.draft.participants)
+                }
+                .accessibilityIdentifier("activity-editor-people")
+            } header: {
+                Text("People")
+            } footer: {
+                if editor.draft.participants.isEmpty, let problem = editor.problems.last { Text(problem) }
+            }
+            if !editor.isNew {
+                Section {
+                    Button("Delete Activity", role: .destructive) { confirmingDelete = true }
+                }
+            }
+        }
+        .disabled(!editor.isEditable)
+    }
+}
+
+/// A searchable multi-select over the directory, pushed inside the editor's navigation stack.
+struct ParticipantPicker: View {
+    @Environment(AppModel.self) private var model
+    @Binding var chosen: Set<ContactID>
+    @State private var query = ""
+    /// The people chosen when the picker opened. Fixed, so ticking a row doesn't move it.
+    @State private var pinned: Set<ContactID>?
+
+    var body: some View {
+        let choices = ParticipantChoices(directory: model.directory, pinned: pinned ?? chosen, query: query)
+        List {
+            if !choices.pinned.isEmpty || !choices.unknown.isEmpty {
+                Section {
+                    ForEach(choices.pinned) { row($0) }
+                    ForEach(choices.unknown, id: \.self) { id in
+                        toggle(id) {
+                            Text("A contact not on this phone yet").foregroundStyle(Color.secondary)
+                        }
+                    }
+                }
+            }
+            Section {
+                ForEach(choices.others) { row($0) }
+            }
+        }
+        .overlay {
+            if !query.isEmpty && choices.pinned.isEmpty && choices.others.isEmpty {
+                ContentUnavailableView.search(text: query)
+            }
+        }
+        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Name, email or phone")
+        .navigationTitle("People")
+        .navigationBarTitleDisplayMode(.inline)
+        .onAppear { pinned = pinned ?? chosen }
+    }
+
+    private func row(_ person: Person) -> some View {
+        toggle(person.id) {
+            HStack(spacing: 12) {
+                Avatar(person: person, size: 36)
+                Text(person.displayName)
+                if person.isArchived {
+                    Text("Archived")
+                        .font(.caption)
+                        .foregroundStyle(Color.secondary)
+                }
+            }
+        }
+    }
+
+    private func toggle<Content: View>(_ id: ContactID, @ViewBuilder label: () -> Content) -> some View {
+        let isChosen = chosen.contains(id)
+        return Button {
+            if isChosen { chosen.remove(id) } else { chosen.insert(id) }
+        } label: {
+            HStack {
+                label().foregroundStyle(Color.primary)
+                Spacer()
+                if isChosen {
+                    Image(systemName: "checkmark")
+                        .foregroundStyle(.tint)
+                        .accessibilityHidden(true)
+                }
+            }
+            .contentShape(Rectangle())
+        }
+        .accessibilityAddTraits(isChosen ? .isSelected : [])
+        .accessibilityIdentifier("participant-choice")
+    }
+}
+
+extension ActivityDraft {
+    var pickedDate: Date {
+        get { day.pickerDate }
+        set { day = CalendarDay(newValue, in: .current) }
+    }
+}

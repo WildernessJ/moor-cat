@@ -37,13 +37,13 @@ test: ## Run the tests on a simulator (needs an iOS Simulator runtime)
 live-check-build: ## Compile live-check only (no credentials, no network)
 	scripts/live-check-build.sh
 
-live-check: ## Compare derived relationships, job order, notes, activities and reminders with a real server (MEERKAT_URL, MEERKAT_TOKEN; MEERKAT_USERNAME and MEERKAT_PASSWORD add a password sign-in check; MEERKAT_ALLOW_WRITES=1 adds note and reminder write round trips, MEERKAT_WRITES_ONLY=1 runs only those)
+live-check: ## Compare derived relationships, job order, notes, activities and reminders with a real server (MEERKAT_URL, MEERKAT_TOKEN; MEERKAT_USERNAME and MEERKAT_PASSWORD add a password sign-in check; MEERKAT_ALLOW_WRITES=1 adds note, reminder and activity write round trips, MEERKAT_WRITES_ONLY=1 runs only those)
 	scripts/live-check.sh
 
 seed-dev: ## Fill an empty account with made-up test data (MEERKAT_URL, MEERKAT_TOKEN, SEED_CONTACTS)
 	scripts/seed-dev.sh
 
-live-ui-test: ## Drive the app against a real server (MEERKAT_URL, MEERKAT_TOKEN; MEERKAT_USERNAME and MEERKAT_PASSWORD add a password sign-in; MEERKAT_ALLOW_WRITES=1 adds and completes a test reminder)
+live-ui-test: ## Drive the app against a real server (MEERKAT_URL, MEERKAT_TOKEN; MEERKAT_USERNAME and MEERKAT_PASSWORD add a password sign-in; MEERKAT_ALLOW_WRITES=1 adds and completes a test reminder and adds and deletes a test activity)
 	@test -n "$$MEERKAT_URL" && test -n "$$MEERKAT_TOKEN" || \
 	  { echo "live-ui-test: set MEERKAT_URL and MEERKAT_TOKEN in the environment" >&2; exit 2; }
 	scripts/check-typetext.sh

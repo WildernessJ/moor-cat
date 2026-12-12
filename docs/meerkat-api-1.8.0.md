@@ -397,7 +397,16 @@ Archived participants are included.
   `date DESC, id DESC`. `{"activities", "total", "page", "limit"}`.
 - `GET /api/v1/activities/:id` — activity_controller.go:75-97. Bare Activity with `contacts`.
 - Writes: `POST /activities` (`ActivityInput`: `title`, `description`, `location`, `date`,
-  `contact_ids`), `PUT /activities/:id`, `DELETE /activities/:id`.
+  `contact_ids`), `PUT /activities/:id`, `DELETE /activities/:id`. The same from 1.5.0 to 1.8.0
+  (measured with live-check on 1.5.0, 1.7.0 and 1.8.0, 2026-12-11):
+  - POST answers 404 "One or more contacts" for an unknown `contact_ids` entry, before it stores
+    anything. Its reply is wrapped, `{"message", "activity"}`, with `contacts`. 1.8.0 inserts the
+    activity and its participants in one transaction; 1.5.0 to 1.7.x do not.
+  - PUT sets all four text and date fields from the body, so a blank `location` clears it. Without
+    `contact_ids` (absent or null) the participants are kept; with it, even `[]`, they are
+    replaced. Its reply is the **bare** Activity with `contacts`, not wrapped. 1.5.0 to 1.7.x
+    save the associations too; a participant's `UpdatedAt` did not move across a title PUT.
+  - DELETE answers `{"message": "Activity deleted"}`, then GET answers 404.
 
 ### 5.3 Reminders (models/reminder.go:9-31)
 

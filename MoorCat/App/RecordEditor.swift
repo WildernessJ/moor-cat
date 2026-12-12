@@ -56,18 +56,20 @@ final class RecordEditor<R: EditableResource>: Identifiable {
 
     init(target: EditTarget<R>, client: MeerkatClient, knownKeys: Set<R.Key>, today: Date = .now,
          land: @escaping @MainActor (RecordChange<R.Value>) async -> Void) {
-        // An existing record shows no form until `open()` replaces this with the server's values.
-        let blank = R.newDraft(today: today)
-        draft = blank
-        opened = blank
+        let first: R.Draft
         switch target {
         case .new(let parent):
+            first = R.newDraft(in: parent, today: today)
             subject = .new(parent)
             phase = .editing
         case .existing(let key):
+            // No form shows until `open()` replaces this with the server's values.
+            first = R.newDraft(today: today)
             subject = .unopened(key)
             phase = .opening
         }
+        draft = first
+        opened = first
         self.client = client
         self.knownKeys = knownKeys
         self.land = land

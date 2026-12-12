@@ -330,6 +330,18 @@ struct Directory: Sendable {
         return Directory(people: people.map { $0.id == id ? person : $0 }, rows: rows, activities: activities)
     }
 
+    /// Replaces the activity with its id, or adds it. `init` keeps the last copy and re-indexes
+    /// the participants.
+    func upserting(_ activity: Activity) -> Directory {
+        Directory(people: people, rows: rows, activities: activities + [activity])
+    }
+
+    func removingActivity(_ id: UInt) -> Directory {
+        Directory(people: people, rows: rows, activities: activities.filter { $0.id != id })
+    }
+
+    func person(_ id: ContactID) -> Person? { peopleByID[id] }
+
     private func resolve(_ id: ContactID?, _ row: RelationshipRow) -> RelatedPerson {
         if let id, let person = peopleByID[id] { return .contact(person) }
         return .unlinked(name: row.name, birthday: row.birthday, gender: row.gender)

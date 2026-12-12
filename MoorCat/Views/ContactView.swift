@@ -7,6 +7,7 @@ struct ContactView: View {
     @AppStorage() private var historyLayout: ContactHistoryLayout
     @State private var noteEditor: RecordEditor<NoteResource>?
     @State private var reminderEditor: RecordEditor<ReminderResource>?
+    @State private var activityEditor: RecordEditor<ActivityResource>?
     @State private var completion: RecordCompleter<ReminderResource>?
     let id: ContactID
 
@@ -18,6 +19,8 @@ struct ContactView: View {
             let openNote: ((EditTarget<NoteResource>) -> Void)? = model.canEdit ? { noteEditor = model.editor($0) } : nil
             let openReminder: ((EditTarget<ReminderResource>) -> Void)? =
                 model.canEdit ? { reminderEditor = model.editor($0) } : nil
+            let openActivity: ((EditTarget<ActivityResource>) -> Void)? =
+                model.canEdit ? { activityEditor = model.editor($0) } : nil
             List {
                 Section {
                     header(page.person, birthday: settings.shownBirthday(page.person.birthday))
@@ -38,17 +41,23 @@ struct ContactView: View {
                                 contact: id, open: openReminder, completion: $completion)
                 switch historyLayout {
                 case .separate:
-                    ActivitySections(activities: page.activities)
+                    ActivitySections(activities: page.activities, contact: id, open: openActivity)
                     NotesSection(rows: noteRows(page.person.details.notes), contact: id, open: openNote)
                 case .timeline:
-                    TimelineSections(items: page.timeline, openNote: openNote)
-                    NotesSection(rows: [], contact: id, open: openNote)
+                    TimelineSections(items: page.timeline, openNote: openNote, openActivity: openActivity)
+                    if let openNote, let openActivity {
+                        Section {
+                            Button("Add Note", systemImage: "plus") { openNote(.new(in: .contact(id))) }
+                            Button("Add Activity", systemImage: "plus") { openActivity(.new(in: id)) }
+                        }
+                    }
                 }
             }
             .navigationTitle(page.person.displayName)
             .navigationBarTitleDisplayMode(.inline)
             .sheet(item: $noteEditor) { NoteEditorSheet(editor: $0) }
             .sheet(item: $reminderEditor) { ReminderEditorSheet(editor: $0) }
+            .sheet(item: $activityEditor) { ActivityEditorSheet(editor: $0) }
             .completionAlert($completion, noun: "reminder")
         } else {
             ContentUnavailableView(
@@ -206,13 +215,22 @@ private struct ReminderSection: View {
 }
 
 /// One section per activity, so its participants stay with it; only the first carries the
-/// header. No activities, no sections.
+/// header. Add Activity follows when the app can edit. No activities and no editing, no sections.
 private struct ActivitySections: View {
     let activities: [ContactActivity]
+    let contact: ContactID
+    let open: ((EditTarget<ActivityResource>) -> Void)?
 
     var body: some View {
         ForEach(Array(activities.enumerated()), id: \.element.id) { index, item in
-            ActivitySection(item: item, header: index == 0 ? "Activities" : nil)
+            ActivitySection(item: item, header: index == 0 ? "Activities" : nil, open: open)
+        }
+        if let open {
+            Section {
+                Button("Add Activity", systemImage: "plus") { open(.new(in: contact)) }
+            } header: {
+                if activities.isEmpty { Text("Activities") }
+            }
         }
     }
 }
@@ -222,6 +240,7 @@ private struct ActivitySections: View {
 private struct TimelineSections: View {
     let items: [TimelineItem]
     let openNote: ((EditTarget<NoteResource>) -> Void)?
+    let openActivity: ((EditTarget<ActivityResource>) -> Void)?
 
     var body: some View {
         ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
@@ -234,7 +253,7 @@ private struct TimelineSections: View {
                     if let header { Text(header) }
                 }
             case .activity(let activity):
-                ActivitySection(item: activity, header: header)
+                ActivitySection(item: activity, header: header, open: openActivity)
             }
         }
     }
@@ -243,10 +262,19 @@ private struct TimelineSections: View {
 private struct ActivitySection: View {
     let item: ContactActivity
     let header: String?
+    let open: ((EditTarget<ActivityResource>) -> Void)?
 
     var body: some View {
         Section {
-            ActivityRow(activity: item.activity)
+            Group {
+                if let open {
+                    Button { open(.existing(item.id)) } label: { ActivityRow(activity: item.activity) }
+                        .accessibilityHint("Opens the editor")
+                } else {
+                    ActivityRow(activity: item.activity)
+                }
+            }
+            .accessibilityIdentifier("activity-row")
             ForEach(item.others) { person in
                 NavigationLink(value: person.id) {
                     Label(person.displayName, systemImage: "person")
@@ -262,6 +290,7 @@ private struct ActivitySection: View {
 private struct ActivityRow: View {
     let activity: Activity
 
+    // Color.primary and Color.secondary, not .primary: inside a Button, the styles resolve to the tint.
     var body: some View {
         let location = activity.location.trimmingCharacters(in: .whitespacesAndNewlines)
         let description = activity.description.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -270,19 +299,19 @@ private struct ActivityRow: View {
                 .font(.headline)
             Text(activity.date.formattedMeerkatDay)
                 .font(.subheadline)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.secondary)
             if !location.isEmpty {
                 Label(location, systemImage: "mappin.and.ellipse")
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.secondary)
             }
             if !description.isEmpty {
                 Text(description)
                     .padding(.top, 2)
             }
         }
+        .foregroundStyle(Color.primary)
         .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("activity-row")
     }
 }
 

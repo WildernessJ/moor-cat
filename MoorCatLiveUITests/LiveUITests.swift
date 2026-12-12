@@ -157,7 +157,7 @@ final class LiveUITests: XCTestCase {
         XCTAssertTrue(mixed, "a contact with both notes and activities")
         if mixed {
             XCTAssertFalse(app.staticTexts["Activities"].exists, "no Activities header in the timeline")
-            // With editing on, a Notes section holds only Add Note, below the timeline (#77).
+            // With editing on, Add Note and Add Activity end the timeline with no header (#77, #79).
             let notesHeader = app.staticTexts["Notes"]
             XCTAssertTrue(!notesHeader.exists || timelineNote.frame.maxY < notesHeader.frame.minY,
                           "no note under a Notes header in the timeline")
@@ -378,6 +378,67 @@ final class LiveUITests: XCTestCase {
         XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: gone, object: agenda)], timeout: 15),
                        .completed, "completing a once reminder removes its row; delete \"\(message)\" by hand if not")
         attach("r4 completed")
+    }
+
+    /// #79: Add Activity on a contact, then delete it from its editor, so a passing run leaves
+    /// nothing behind.
+    @MainActor
+    func testActivityAddAndDelete() throws {
+        let env = ProcessInfo.processInfo.environment.filter { !$0.value.isEmpty }
+        let url = try XCTUnwrap(env["MEERKAT_URL"], "Run with make live-ui-test and MEERKAT_URL set.")
+        let token = try XCTUnwrap(env["MEERKAT_TOKEN"], "Run with make live-ui-test and MEERKAT_TOKEN set.")
+        guard env["MEERKAT_ALLOW_WRITES"] == "1" else {
+            throw XCTSkip("Set MEERKAT_ALLOW_WRITES=1 to add and delete a test activity on this server.")
+        }
+
+        let app = XCUIApplication()
+        app.launch()
+        let serverField = app.textFields["server-field"]
+        if !serverField.waitForExistence(timeout: 5) {
+            signOut(app)
+            XCTAssertTrue(serverField.waitForExistence(timeout: 5), "sign-in form after sign-out")
+        }
+        replaceText(in: serverField, with: url)
+        app.buttons["sign-in-method-button"].tap()
+        paste(token, into: app.secureTextFields["token-field"], app)
+        app.buttons["sign-in-button"].tap()
+        let rows = app.descendants(matching: .any).matching(identifier: "contact-row")
+        XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 60), "contact list loaded")
+        guard rows.firstMatch.exists else { return }
+
+        rows.firstMatch.tap()
+        let add = app.buttons["Add Activity"]
+        for _ in 0..<15 where !(add.exists && add.isHittable) {
+            app.collectionViews.firstMatch.swipeUp()
+        }
+        XCTAssertTrue(add.isHittable, "Add Activity on the contact page")
+        add.tap()
+        let title = "Moor Cat UI test \(Date.now.formatted(.iso8601))"
+        let field = detail("activity-editor-title", app)
+        XCTAssertTrue(field.waitForExistence(timeout: 3), "the activity editor opened")
+        replaceText(in: field, with: title)
+        attach("a1 new activity")
+        app.buttons["Save"].tap()
+
+        let mine = app.descendants(matching: .any).matching(identifier: "activity-row")
+            .matching(NSPredicate(format: "label CONTAINS %@", title)).firstMatch
+        XCTAssertTrue(mine.waitForExistence(timeout: 15), "the saved activity shows on the contact page")
+        guard mine.exists else { return }
+        for _ in 0..<15 where !mine.isHittable { app.collectionViews.firstMatch.swipeUp() }
+        attach("a2 saved activity")
+        mine.tap()
+        let delete = app.buttons["Delete Activity"]
+        XCTAssertTrue(delete.waitForExistence(timeout: 10), "the editor opened the saved activity")
+        for _ in 0..<5 where !delete.isHittable { app.swipeUp() }
+        delete.tap()
+        let confirm = detail("activity-editor-confirm-delete", app)
+        XCTAssertTrue(confirm.waitForExistence(timeout: 3), "Delete asks first; delete \"\(title)\" by hand if not")
+        attach("a3 confirm delete")
+        confirm.tap()
+        let gone = NSPredicate(format: "exists == false")
+        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: gone, object: mine)], timeout: 15),
+                       .completed, "deleting removes the row; delete \"\(title)\" by hand if not")
+        attach("a4 deleted")
     }
 
     /// Never run with a wrong password: Meerkat locks the account from the 5th failure.

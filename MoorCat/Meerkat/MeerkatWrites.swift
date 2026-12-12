@@ -14,20 +14,26 @@ protocol EditableResource: Sendable {
     static func locate(_ key: Key) -> Locator
     static func key(of value: Value) -> Key
     static func createPath(in parent: Parent) -> String
-    /// The list the failed-POST check reads.
-    static func list(in parent: Parent) -> Locator.List
+    /// The list the failed-POST check reads. It must hold the record a POST of `draft` makes.
+    static func list(for draft: Draft, in parent: Parent) -> Locator.List
     /// The keys of `parent`'s records that the snapshot holds. Only to tell a new record from
     /// known ones after a failed POST, never to build a body.
     static func knownKeys(in parent: Parent, of snapshot: Snapshot) -> Set<Key>
-    /// The reply's wrapper key on PUT and POST (`{"message", "note": {...}}`).
+    /// The reply's wrapper key (`{"message", "note": {...}}`). A reply without it is read as the
+    /// bare record: Meerkat's activity PUT replies bare, its POST wrapped.
     static var replyKey: String { get }
     /// Keys that hold records of another resource (a note's `contact`). They are left out of the
     /// conflict check, because editing the contact is not editing the note, and out of the body.
+    /// What they say about this record (an activity's participants) reaches the check through
+    /// `draft(of:)`.
     static var expansionKeys: Set<String> { get }
 
     static func parse(_ record: JSONObject) -> Value?
     static func draft(of value: Value) -> Draft
+    /// The form of an existing record before its GET fills it.
     static func newDraft(today: Date) -> Draft
+    /// A new record's form. Save needs a change from it, so it must be what the sheet shows first.
+    static func newDraft(in parent: Parent, today: Date) -> Draft
     /// Only the keys whose draft value differs from `base`, in wire form.
     static func edits(_ draft: Draft, from base: Draft) -> JSONObject
     /// A create has no server JSON to start from, so its body is the draft (ADR-0011 governs updates).
@@ -52,6 +58,10 @@ protocol CompletableResource: EditableResource {
     /// True when `latest` is `seen` after one completion landed: every user field equal except the
     /// day, which differs. Not "later": a reminder that counts from completion can move earlier.
     static func isCompletion(of seen: Value, _ latest: Value) -> Bool
+}
+
+extension EditableResource {
+    static func newDraft(in _: Parent, today: Date) -> Draft { newDraft(today: today) }
 }
 
 extension CalendarDay {
@@ -95,12 +105,19 @@ struct ServerCopy<R: EditableResource>: Equatable, Sendable {
     /// conflict, even one to a field the app doesn't show.
     fileprivate var comparable: JSONObject { record.filter { !R.expansionKeys.contains($0.key) } }
 
-    /// True when this copy is `base` with exactly `edits` applied, ignoring `UpdatedAt`: an
-    /// earlier attempt landed, or someone made the identical change.
-    fileprivate func holds(_ edits: JSONObject, over base: ServerCopy) -> Bool {
-        let ignored = R.expansionKeys.union(["UpdatedAt"]).union(edits.keys)
+    /// The conflict check. The draft half catches what only an expansion shows, such as an
+    /// activity's participants, and it ignores the rest of the expansion, such as their names.
+    fileprivate func differs(from base: ServerCopy) -> Bool {
+        comparable != base.comparable || R.draft(of: value) != R.draft(of: base.value)
+    }
+
+    /// True when this copy is `base` with `sent` applied, ignoring `UpdatedAt`: an earlier attempt
+    /// landed, or someone made the identical change. Judged on drafts, because a write key need
+    /// not be a record key (an activity's `contact_ids` comes back as `contacts`).
+    fileprivate func holds(_ sent: R.Draft, writing keys: some Sequence<String>, over base: ServerCopy) -> Bool {
+        let ignored = R.expansionKeys.union(["UpdatedAt"]).union(keys)
         let others = Set(record.keys).union(base.record.keys).subtracting(ignored)
-        return edits.allSatisfy { record[$0.key] == $0.value } && others.allSatisfy { record[$0] == base.record[$0] }
+        return R.draft(of: value) == sent && others.allSatisfy { record[$0] == base.record[$0] }
     }
 }
 
@@ -170,8 +187,8 @@ extension MeerkatClient {
         let edits = R.edits(draft, from: R.draft(of: base.value))
         if edits.isEmpty { return base }
         let latest = try await latestCopy(of: base)
-        if latest.comparable != base.comparable {
-            if latest.holds(edits, over: base) { return latest }
+        if latest.differs(from: base) {
+            if latest.holds(draft, writing: edits.keys, over: base) { return latest }
             throw .changedOnServer(latest)
         }
         let path = Self.path(of: R.locate(base.key))
@@ -227,7 +244,7 @@ extension MeerkatClient {
         } catch .gone {
             return
         }
-        if latest.comparable != base.comparable { throw .changedOnServer(latest) }
+        if latest.differs(from: base) { throw .changedOnServer(latest) }
         do throws(MeerkatError) {
             _ = try await send(Self.path(of: R.locate(base.key)), method: "DELETE", query: [],
                                accept: "application/json")
@@ -300,7 +317,7 @@ extension MeerkatClient {
     /// The first record in `parent`'s list that the app didn't know and that holds `draft`.
     private func created<R: EditableResource>(_: R.Type, _ draft: R.Draft, in parent: R.Parent, knownKeys: Set<R.Key>)
         async throws(MeerkatError) -> ServerCopy<R>? {
-        let list = R.list(in: parent)
+        let list = R.list(for: draft, in: parent)
         var page = 1
         var seen = 0
         while true {
@@ -346,11 +363,14 @@ extension MeerkatClient {
 }
 
 private extension ServerCopy {
-    /// From a PUT or POST reply, `{"message", "<replyKey>": {...}}`.
+    /// From a PUT or POST reply, `{"message", "<replyKey>": {...}}` or the bare record. An envelope
+    /// has no top-level `ID`, so it never parses as a record.
     init?(reply data: Data) {
-        guard let reply = try? JSONDecoder().decode(JSONObject.self, from: data),
-              case .object(let record)? = reply[R.replyKey]
-        else { return nil }
-        self.init(record)
+        guard let reply = try? JSONDecoder().decode(JSONObject.self, from: data) else { return nil }
+        if case .object(let record)? = reply[R.replyKey] {
+            self.init(record)
+        } else {
+            self.init(reply)
+        }
     }
 }

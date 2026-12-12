@@ -50,9 +50,11 @@ WildernessJ/moor-cat (private until release); MIT license (ADR-0001). Meant for 
   signs in with the password and signs out. Never run either with a wrong password: Meerkat locks
   the account from the 5th failed sign-in. With `MEERKAT_ALLOW_WRITES=1`, live-check first
   creates, edits and deletes a test note on a contact and one in the journal, then creates, edits,
-  completes and deletes test reminders on a contact, all through the app's write layer;
+  completes and deletes test reminders on a contact, then creates a test activity with two of the
+  first three unarchived contacts, edits it (title only, then each change of participants and a
+  cleared location) and deletes it, all through the app's write layer;
   `MEERKAT_WRITES_ONLY=1` stops after that. The same flag makes the live UI test add a reminder
-  and complete it with a swipe. Writes are off by default because
+  and complete it with a swipe, and add an activity and delete it. Writes are off by default because
   live-check is sometimes pointed at a server with real data.
 - **Test data:** `make seed-dev` fills an empty Meerkat account with made-up contacts, links,
   notes, activities, reminders, jobs and pictures (`SEED_CONTACTS`, default 1000). It refuses an

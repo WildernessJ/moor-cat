@@ -30,7 +30,7 @@ enum ReminderResource: CompletableResource {
 
     static func createPath(in contact: ContactID) -> String { "contacts/\(contact.rawValue)/reminders" }
 
-    static func list(in contact: ContactID) -> Locator.List {
+    static func list(for _: ReminderDraft, in contact: ContactID) -> Locator.List {
         Locator.List(path: "contacts/\(contact.rawValue)/reminders", itemsKey: "reminders", paged: false)
     }
 

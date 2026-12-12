@@ -36,6 +36,8 @@ private struct EditorAlertModifier<R: EditableResource>: ViewModifier {
             Button("Keep Editing", role: .cancel) {}
         case .gone:
             Button("Close") { dismiss() }
+            // A new record's form holds what the user typed, and an activity can drop the participant.
+            if editor.isNew { Button("Keep Editing", role: .cancel) {} }
         case .rejected:
             Button("OK", role: .cancel) {}
         case .failed(_, .open):
@@ -67,7 +69,7 @@ private struct EditorAlertModifier<R: EditableResource>: ViewModifier {
         case .changed:
             "This \(noun) changed on the server. Reload shows the server's version and discards your changes."
         case .gone:
-            isNew ? "Its contact is no longer on the server." : "This \(noun) was deleted on the server."
+            isNew ? "A contact for this \(noun) is no longer on the server." : "This \(noun) was deleted on the server."
         case .rejected(let reason):
             "The server refused the \(noun): \(reason)"
         case .failed(let error, _):

@@ -35,9 +35,10 @@ struct LiveCheck {
         if allowWrites {
             await checkNoteWrites(client, snapshot)
             await checkReminderWrites(client, snapshot)
+            await checkActivityWrites(client, snapshot)
         } else {
-            print("note and reminder writes: skipped; MEERKAT_ALLOW_WRITES=1 creates, edits, completes and deletes "
-                + "test notes and reminders on this server")
+            print("note, reminder and activity writes: skipped; MEERKAT_ALLOW_WRITES=1 creates, edits, completes and "
+                + "deletes test notes, reminders and activities on this server")
         }
         if writesOnly { Foundation.exit(0) }
         let directory = snapshot.directory
@@ -552,6 +553,87 @@ struct LiveCheck {
 
     private struct WriteCheckFailed: Error, CustomStringConvertible {
         let description: String
+    }
+
+    /// Creates, edits and deletes one activity with three contacts through the app's write layer,
+    /// checking each step with a GET. Deletes what it made if a step fails.
+    static func checkActivityWrites(_ client: MeerkatClient, _ snapshot: Snapshot) async {
+        let people = snapshot.directory.people.filter { !$0.isArchived }.prefix(3).map(\.id)
+        guard people.count == 3 else { exit("activity writes: the account needs three unarchived contacts.", 2) }
+        var made: UInt?
+        do {
+            try await activityRoundTrip(client, people: people, known: ActivityResource.knownKeys(in: people[0], of: snapshot)) {
+                made = $0
+            }
+        } catch {
+            print("MISMATCH activity writes (contacts \(people.map(\.rawValue))): \(error)")
+            if let id = made {
+                try? await Task.sleep(for: pause)
+                if let copy = try? await client.fetch(ActivityResource.self, id) {
+                    do throws(WriteFailure<ActivityResource>) {
+                        try await client.delete(copy)
+                    } catch {
+                        print("live-check: delete the test activity \(id) by hand: \(error)")
+                    }
+                }
+            }
+            Foundation.exit(1)
+        }
+    }
+
+    private static func activityRoundTrip(_ client: MeerkatClient, people: [ContactID], known: Set<UInt>,
+                                          made: (UInt) -> Void) async throws {
+        func check(_ id: UInt, _ draft: ActivityDraft, _ step: String) async throws {
+            try? await Task.sleep(for: pause)
+            let read = try await client.fetch(ActivityResource.self, id)
+            guard ActivityResource.draft(of: read.value) == draft else {
+                throw WriteCheckFailed(description: "after \(step), GET activities/\(id) holds \(read.value), expected \(draft)")
+            }
+        }
+        func edit(_ id: UInt, _ draft: ActivityDraft, _ step: String) async throws {
+            try? await Task.sleep(for: pause)
+            let opened = try await client.fetch(ActivityResource.self, id)
+            try? await Task.sleep(for: pause)
+            let saved = try await client.update(opened, to: draft)
+            guard ActivityResource.draft(of: saved.value) == draft else {
+                throw WriteCheckFailed(description: "\(step): the PUT reply holds \(saved.value), expected \(draft)")
+            }
+            try await check(id, draft, step)
+        }
+        let (a, b, c) = (people[0], people[1], people[2])
+        var draft = ActivityDraft(title: "Moor Cat live-check \(Date.now.formatted(.iso8601))",
+                                  day: CalendarDay(.now, in: .current), location: "Live-check place",
+                                  description: "Made by live-check", participants: [a, b])
+        try? await Task.sleep(for: pause)
+        let created = try await client.create(ActivityResource.self, draft, in: a, knownKeys: known, checkFirst: false)
+        made(created.key)
+        guard ActivityResource.draft(of: created.value) == draft else {
+            throw WriteCheckFailed(description: "the POST reply holds \(created.value), expected \(draft)")
+        }
+        try await check(created.key, draft, "create with two people")
+
+        draft.title += " (edited)"
+        try await edit(created.key, draft, "a title-only edit, which sends no contact_ids")
+        draft.participants = [a]
+        try await edit(created.key, draft, "removing a person")
+        draft.participants = [a, c]
+        try await edit(created.key, draft, "adding a person")
+        draft.location = ""
+        try await edit(created.key, draft, "clearing the location")
+
+        try? await Task.sleep(for: pause)
+        try await client.delete(try await client.fetch(ActivityResource.self, created.key))
+        try? await Task.sleep(for: pause)
+        let gone: Bool
+        do throws(MeerkatError) {
+            _ = try await client.fetch(ActivityResource.self, created.key)
+            gone = false
+        } catch .notFound {
+            gone = true
+        }
+        if !gone { throw WriteCheckFailed(description: "GET activities/\(created.key) still answers after the delete") }
+        print("activity writes: created with two people, edited the title (people kept), removed a person, "
+            + "added one, cleared the location, deleted, each checked with a GET: ok")
     }
 
     private static func noteRoundTrip(_ client: MeerkatClient, home: NoteHome, content: String, known: Set<UInt>,
