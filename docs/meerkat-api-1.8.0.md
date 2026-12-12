@@ -537,8 +537,10 @@ Token bucket per client IP (`c.ClientIP()`), in memory:
 - 429 `RATE_LIMIT_EXCEEDED`, **no `Retry-After` header**, no rate-limit headers.
 - Limiter runs before auth, so it is per IP, not per user. `TRUSTED_PROXIES` defaults empty
   → gin trusts no proxy → `ClientIP()` is the TCP peer. In the all-in-one image that peer is
-  nginx on 127.0.0.1, so **all clients may share one bucket** unless `TRUSTED_PROXIES` is set
-  **(inferred from gin semantics + docker/nginx.conf)**.
+  nginx on 127.0.0.1, so **all clients share one bucket** unless `TRUSTED_PROXIES` is set
+  (main.go calls `SetTrustedProxies(nil)` when it is empty; checked in the source 2026-12-12). With
+  only 127.0.0.1 trusted, gin keys on the next hop in `X-Forwarded-For`, such as a reverse proxy in
+  front. Whether Jason's servers set `TRUSTED_PROXIES` is not known.
 - Budget for a full sync: 500 burst ≈ 500 requests at once, then ~1.7/s.
 
 ### Sync / caching support
@@ -600,9 +602,10 @@ A probe result is true for that server only. Other servers can differ.
    - `GET /contacts/:id/notes` and `GET /contacts/:id/reminders` with none: `[]`.
    - `GET /reminders/upcoming` with none: `{"reminders": []}`.
    - `GET /contacts/circles` with no circles: `null` (probed 2026-12-09 on the dev server).
-3. **Server timezone.** Probably UTC, not proven. Every stored time (`CreatedAt`, note `date`)
-   serializes with `Z`, and GORM writes `time.Now()` in the local zone. The date in UTC and in
-   US time zones was the same at the time of the probe, so the birthday window gave no proof.
+3. **Server timezone.** Settled 2026-12-12: the dev server's process runs in UTC. The SQLite
+   driver (glebarez/go-sqlite 1.23.0) writes each time with its local offset and reads the offset
+   back, so a stored `CreatedAt` that ends in `Z` was written in UTC. Separately, 1.8.0 takes
+   "today" for reminders from `REMINDER_TIMEZONE` (default `UTC`).
 4. **Birthday strings.** Settled for this server: all 43 non-empty contact birthdays,
    anniversaries and relationship birthdays are `YYYY-MM-DD` (40) or `--MM-DD` (3).
    278 values are `""`.
