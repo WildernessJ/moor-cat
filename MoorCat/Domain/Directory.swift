@@ -352,6 +352,16 @@ struct Directory: Sendable {
         Directory(people: people, rows: rows, activities: activities.filter { $0.id != id })
     }
 
+    /// Replaces the row with its id in place, so a tie keeps its spot on the page, or adds it last.
+    func upserting(_ row: RelationshipRow) -> Directory {
+        let rows = rows.contains { $0.id == row.id } ? rows.map { $0.id == row.id ? row : $0 } : rows + [row]
+        return Directory(people: people, rows: rows, activities: activities)
+    }
+
+    func removingRow(_ id: UInt) -> Directory {
+        Directory(people: people, rows: rows.filter { $0.id != id }, activities: activities)
+    }
+
     func person(_ id: ContactID) -> Person? { peopleByID[id] }
 
     private func resolve(_ id: ContactID?, _ row: RelationshipRow) -> RelatedPerson {

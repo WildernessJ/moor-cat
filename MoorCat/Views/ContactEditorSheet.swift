@@ -331,7 +331,7 @@ private struct AddressFields: View {
     }
 }
 
-private struct GenderPicker: View {
+struct GenderPicker: View {
     @Binding var gender: String
 
     /// Meerkat's values in its web UI's order; a value it doesn't know stays a choice.
@@ -351,7 +351,7 @@ private struct GenderPicker: View {
 
 /// A date that Meerkat can store without its year: a picker, Year Unknown where the field allows
 /// it, and Remove; or Add when there is none.
-private struct PartialDateRows: View {
+struct PartialDateRows: View {
     let title: String
     @Binding var date: PartialDate?
     let id: String

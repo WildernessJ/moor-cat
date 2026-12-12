@@ -94,16 +94,23 @@ struct ActivityEditorSheet: View {
     }
 }
 
-/// A searchable multi-select over the directory, pushed inside the editor's navigation stack.
+/// A searchable multi-select over the directory, pushed inside the editor's navigation stack. With
+/// `single`, a tap makes that person the only choice and closes the picker.
 struct ParticipantPicker: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
     @Binding var chosen: Set<ContactID>
+    var title = "People"
+    var single = false
+    /// Never offered, such as the contact a relationship belongs to.
+    var excluded: Set<ContactID> = []
     @State private var query = ""
     /// The people chosen when the picker opened. Fixed, so ticking a row doesn't move it.
     @State private var pinned: Set<ContactID>?
 
     var body: some View {
         let choices = ParticipantChoices(directory: model.directory, pinned: pinned ?? chosen, query: query)
+        let others = choices.others.filter { !excluded.contains($0.id) }
         List {
             if !choices.pinned.isEmpty || !choices.unknown.isEmpty {
                 Section {
@@ -116,16 +123,16 @@ struct ParticipantPicker: View {
                 }
             }
             Section {
-                ForEach(choices.others) { row($0) }
+                ForEach(others) { row($0) }
             }
         }
         .overlay {
-            if !query.isEmpty && choices.pinned.isEmpty && choices.others.isEmpty {
+            if !query.isEmpty && choices.pinned.isEmpty && others.isEmpty {
                 ContentUnavailableView.search(text: query)
             }
         }
         .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Name, email or phone")
-        .navigationTitle("People")
+        .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
         .onAppear { pinned = pinned ?? chosen }
     }
@@ -147,7 +154,14 @@ struct ParticipantPicker: View {
     private func toggle<Content: View>(_ id: ContactID, @ViewBuilder label: () -> Content) -> some View {
         let isChosen = chosen.contains(id)
         return Button {
-            if isChosen { chosen.remove(id) } else { chosen.insert(id) }
+            if single {
+                chosen = [id]
+                dismiss()
+            } else if isChosen {
+                chosen.remove(id)
+            } else {
+                chosen.insert(id)
+            }
         } label: {
             HStack {
                 label().foregroundStyle(Color.primary)

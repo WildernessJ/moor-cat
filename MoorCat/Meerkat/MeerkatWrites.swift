@@ -74,6 +74,9 @@ extension CalendarDay {
 enum Locator: Sendable {
     /// The record's own endpoint, such as `notes/7`.
     case record(String)
+    /// A record with no GET of its own, such as a relationship: PUT and DELETE go to the path, and
+    /// a fetch reads the list and takes the row with the record's key. No row there is a 404.
+    case listed(String, in: List)
 
     struct List: Sendable {
         let path: String
@@ -177,11 +180,16 @@ extension MeerkatError {
 extension MeerkatClient {
     /// ADR-0011 step 1. 404 is `.notFound`.
     func fetch<R: EditableResource>(_: R.Type, _ key: R.Key) async throws(MeerkatError) -> ServerCopy<R> {
-        let path = Self.path(of: R.locate(key))
-        guard let copy = ServerCopy<R>(try await get(path, query: [], as: JSONObject.self)) else {
-            throw .unexpectedResponse(context: path)
+        switch R.locate(key) {
+        case .record(let path):
+            guard let copy = ServerCopy<R>(try await get(path, query: [], as: JSONObject.self)) else {
+                throw .unexpectedResponse(context: path)
+            }
+            return copy
+        case .listed(_, let list):
+            guard let copy = try await first(R.self, in: list, where: { $0.key == key }) else { throw .notFound }
+            return copy
         }
-        return copy
     }
 
     /// ADR-0011 steps 2 and 3, and safe to call again after any failure.
@@ -321,7 +329,15 @@ extension MeerkatClient {
 
     private func created<R: EditableResource>(_: R.Type, _ draft: R.Draft, in parent: R.Parent, knownKeys: Set<R.Key>)
         async throws(MeerkatError) -> ServerCopy<R>? {
-        let list = R.list(for: draft, in: parent)
+        try await first(R.self, in: R.list(for: draft, in: parent)) { copy in
+            !knownKeys.contains(copy.key) && R.draft(of: copy.value) == draft
+        }
+    }
+
+    /// The first record of `list`, page by page, that `match` accepts. A record that doesn't parse
+    /// is skipped.
+    private func first<R: EditableResource>(_: R.Type, in list: Locator.List, where match: (ServerCopy<R>) -> Bool)
+        async throws(MeerkatError) -> ServerCopy<R>? {
         var page = 1
         var seen = 0
         while true {
@@ -336,9 +352,7 @@ extension MeerkatClient {
             default: throw .unexpectedResponse(context: "\(list.path).\(list.itemsKey)")
             }
             for case .object(let record) in items {
-                if let copy = ServerCopy<R>(record), !knownKeys.contains(copy.key), R.draft(of: copy.value) == draft {
-                    return copy
-                }
+                if let copy = ServerCopy<R>(record), match(copy) { return copy }
             }
             seen += items.count
             guard list.paged, !items.isEmpty, case .integer(let total)? = reply["total"], seen < total else {
@@ -350,7 +364,7 @@ extension MeerkatClient {
 
     private static func path(of locator: Locator) -> String {
         switch locator {
-        case .record(let path): path
+        case .record(let path), .listed(let path, _): path
         }
     }
 

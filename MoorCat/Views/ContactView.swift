@@ -9,6 +9,7 @@ struct ContactView: View {
     @State private var reminderEditor: RecordEditor<ReminderResource>?
     @State private var activityEditor: RecordEditor<ActivityResource>?
     @State private var contactEditor: RecordEditor<ContactResource>?
+    @State private var relationshipEditor: RecordEditor<RelationshipResource>?
     @State private var completion: RecordCompleter<ReminderResource>?
     let id: ContactID
 
@@ -22,19 +23,29 @@ struct ContactView: View {
                 model.canEdit ? { reminderEditor = model.editor($0) } : nil
             let openActivity: ((EditTarget<ActivityResource>) -> Void)? =
                 model.canEdit ? { activityEditor = model.editor($0) } : nil
+            let openRelationship: ((EditTarget<RelationshipResource>) -> Void)? =
+                model.canEdit ? { relationshipEditor = model.editor($0) } : nil
             List {
                 Section {
                     header(page.person, birthday: settings.shownBirthday(page.person.birthday))
                 }
                 ForEach(sections.filter { $0.group == .communication }, id: \.group, content: DetailSectionView.init)
                 Section("Relationships") {
-                    if page.outgoing.isEmpty && page.incoming.isEmpty {
+                    if page.outgoing.isEmpty && page.incoming.isEmpty && openRelationship == nil {
                         Text("None")
                             .foregroundStyle(.secondary)
                     }
                     ForEach(page.outgoing + page.incoming) { tie in
+                        // An incoming tie is the other contact's row: it is edited from their page.
+                        let edit = openRelationship.flatMap { open in
+                            tie.direction == .outgoing ? { open(.existing(RelationshipKey(owner: id, id: tie.rowID))) } : nil
+                        }
                         TieRow(tie: tie, gender: settings.shownGender(tie.other.gender),
-                               birthday: settings.shownBirthday(tie.other.birthday))
+                               birthday: settings.shownBirthday(tie.other.birthday), edit: edit)
+                    }
+                    if let openRelationship {
+                        Button("Add Relationship", systemImage: "plus") { openRelationship(.new(in: id)) }
+                            .accessibilityIdentifier("relationship-add")
                     }
                 }
                 ForEach(sections.filter { $0.group != .communication }, id: \.group, content: DetailSectionView.init)
@@ -66,6 +77,7 @@ struct ContactView: View {
             .sheet(item: $noteEditor) { NoteEditorSheet(editor: $0) }
             .sheet(item: $reminderEditor) { ReminderEditorSheet(editor: $0) }
             .sheet(item: $activityEditor) { ActivityEditorSheet(editor: $0) }
+            .sheet(item: $relationshipEditor) { RelationshipEditorSheet(editor: $0, owner: id) }
             .completionAlert($completion, noun: "reminder")
         } else {
             ContentUnavailableView(
@@ -327,30 +339,46 @@ private struct TieRow: View {
     let tie: Tie
     let gender: String?
     let birthday: PartialDate?
+    /// Opens the editor. A tap on a linked tie opens the contact, so its editor is a swipe away.
+    let edit: (() -> Void)?
 
     var body: some View {
         switch tie.other {
         case .contact(let person):
             NavigationLink(value: person.id) { label }
+                .swipeActions(edge: .trailing) {
+                    if let edit { Button("Edit", systemImage: "pencil", action: edit) }
+                }
+                .contextMenu {
+                    if let edit { Button("Edit Relationship", systemImage: "pencil", action: edit) }
+                }
                 .accessibilityIdentifier("tie-row-linked")
         case .unlinked:
-            label
-                .accessibilityIdentifier("tie-row-unlinked")
+            if let edit {
+                Button(action: edit) { label }
+                    .accessibilityHint("Opens the editor")
+                    .accessibilityIdentifier("tie-row-unlinked")
+            } else {
+                label
+                    .accessibilityIdentifier("tie-row-unlinked")
+            }
         }
     }
 
+    // Color.primary and Color.secondary, not .primary: inside a Button, the styles resolve to the tint.
     private var label: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text([tie.caption, gender].compactMap(\.self).joined(separator: " · "))
                 .font(.subheadline)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.secondary)
             Text(tie.other.displayName)
             if let birthday {
                 Label(birthday.formatted(), systemImage: "gift")
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.secondary)
             }
         }
+        .foregroundStyle(Color.primary)
         .accessibilityElement(children: .combine)
     }
 }

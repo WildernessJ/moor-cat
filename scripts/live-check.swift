@@ -36,10 +36,12 @@ struct LiveCheck {
             await checkNoteWrites(client, snapshot)
             await checkReminderWrites(client, snapshot)
             await checkActivityWrites(client, snapshot)
+            await checkRelationshipWrites(client, snapshot)
             await checkContactWrites(client, snapshot)
         } else {
-            print("note, reminder, activity and contact writes: skipped; MEERKAT_ALLOW_WRITES=1 creates, edits, "
-                + "completes and deletes test notes, reminders, activities and a contact on this server")
+            print("note, reminder, activity, relationship and contact writes: skipped; MEERKAT_ALLOW_WRITES=1 "
+                + "creates, edits, completes and deletes test notes, reminders, activities, a relationship and a "
+                + "contact on this server")
         }
         if writesOnly { Foundation.exit(0) }
         let directory = snapshot.directory
@@ -606,6 +608,99 @@ struct LiveCheck {
         if !gone { throw WriteCheckFailed(description: "GET activities/\(created.key) still answers after the delete") }
         print("activity writes: created with two people, edited the title (people kept), removed a person, "
             + "added one, cleared the location, deleted, each checked with a GET: ok")
+    }
+
+    /// Creates, edits, links, unlinks and deletes one relationship on the first unarchived contact
+    /// through the app's write layer, checking each step with a GET of the owner's list. Deletes
+    /// what it made if a step fails.
+    static func checkRelationshipWrites(_ client: MeerkatClient, _ snapshot: Snapshot) async {
+        let people = snapshot.directory.people.filter { !$0.isArchived }.prefix(2)
+        guard people.count == 2 else { exit("relationship writes: the account needs two unarchived contacts.", 2) }
+        let (owner, other) = (people[people.startIndex], people[people.startIndex + 1])
+        var made: RelationshipKey?
+        do {
+            try await relationshipRoundTrip(client, owner: owner.id, linking: other,
+                                            known: RelationshipResource.knownKeys(in: owner.id, of: snapshot)) {
+                made = $0
+            }
+        } catch {
+            print("MISMATCH relationship writes (contacts \(owner.id.rawValue), \(other.id.rawValue)): \(error)")
+            if let key = made {
+                try? await Task.sleep(for: pause)
+                if let copy = try? await client.fetch(RelationshipResource.self, key) {
+                    do throws(WriteFailure<RelationshipResource>) {
+                        try await client.delete(copy)
+                    } catch {
+                        print("live-check: delete the test relationship \(key.id) of contact \(key.owner.rawValue) "
+                            + "by hand: \(error)")
+                    }
+                }
+            }
+            Foundation.exit(1)
+        }
+    }
+
+    private static func relationshipRoundTrip(_ client: MeerkatClient, owner: ContactID, linking other: Person,
+                                              known: Set<RelationshipKey>,
+                                              made: (RelationshipKey) -> Void) async throws {
+        let path = "contacts/\(owner.rawValue)/relationships"
+        func check(_ key: RelationshipKey, _ draft: RelationshipDraft, _ step: String) async throws {
+            try? await Task.sleep(for: pause)
+            let read = try await client.fetch(RelationshipResource.self, key)
+            guard RelationshipResource.draft(of: read.value) == draft else {
+                throw WriteCheckFailed(description: "after \(step), GET \(path) holds \(read.value), expected \(draft)")
+            }
+        }
+        func edit(_ key: RelationshipKey, _ draft: RelationshipDraft, _ step: String) async throws {
+            try? await Task.sleep(for: pause)
+            let opened = try await client.fetch(RelationshipResource.self, key)
+            try? await Task.sleep(for: pause)
+            let saved = try await client.update(opened, to: draft)
+            guard RelationshipResource.draft(of: saved.value) == draft else {
+                throw WriteCheckFailed(description: "\(step): the PUT reply holds \(saved.value), expected \(draft)")
+            }
+            try await check(key, draft, step)
+        }
+        var draft = RelationshipDraft(label: "Friend", linked: nil,
+                                      name: "Moor Cat live-check \(Date.now.formatted(.iso8601))", gender: "other",
+                                      birthday: PartialDate(meerkat: "--02-29"))
+        try? await Task.sleep(for: pause)
+        let created = try await client.create(RelationshipResource.self, draft, in: owner, knownKeys: known)
+        made(created.key)
+        guard RelationshipResource.draft(of: created.value) == draft else {
+            throw WriteCheckFailed(description: "the POST reply holds \(created.value), expected \(draft)")
+        }
+        try await check(created.key, draft, "create")
+
+        // As after a POST whose outcome was unknown: the list check must find it, not post again.
+        try? await Task.sleep(for: pause)
+        let found = try await client.findCreated(RelationshipResource.self, draft, in: owner, knownKeys: known)
+        guard found?.key == created.key else {
+            throw WriteCheckFailed(description: "the failed-POST check returned \(found.map { "\($0.key)" } ?? "nothing"), "
+                + "not the new relationship \(created.key.id)")
+        }
+
+        draft.label = "Best Friend"
+        draft.birthday = PartialDate(meerkat: "1990-05-01")
+        try await edit(created.key, draft, "a type and birthday edit")
+        draft.link(to: other)
+        try await edit(created.key, draft, "linking contact \(other.id.rawValue)")
+        draft.linked = nil
+        try await edit(created.key, draft, "unlinking")
+
+        try? await Task.sleep(for: pause)
+        try await client.delete(try await client.fetch(RelationshipResource.self, created.key))
+        try? await Task.sleep(for: pause)
+        let gone: Bool
+        do throws(MeerkatError) {
+            _ = try await client.fetch(RelationshipResource.self, created.key)
+            gone = false
+        } catch .notFound {
+            gone = true
+        }
+        if !gone { throw WriteCheckFailed(description: "relationship \(created.key.id) is still in \(path) after the delete") }
+        print("relationship writes: created unlinked (found again by the failed-POST check), edited the type and "
+            + "birthday, linked a contact, unlinked it, deleted, each checked with a GET of the owner's list: ok")
     }
 
     /// Creates a test contact through the app's write layer and runs the failed-POST check on it,

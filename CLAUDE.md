@@ -52,7 +52,9 @@ WildernessJ/moor-cat (private until release); MIT license (ADR-0001). Meant for 
   creates, edits and deletes a test note on a contact and one in the journal, then creates, edits,
   completes and deletes test reminders on a contact, then creates a test activity with two of the
   first three unarchived contacts, edits it (title only, then each change of participants and a
-  cleared location) and deletes it, all through the app's write layer. Last it creates a test
+  cleared location) and deletes it, then creates an unlinked test relationship on the first
+  unarchived contact, runs the failed-POST check on it, edits it, links it to the second contact,
+  unlinks it and deletes it, all through the app's write layer. Last it creates a test
   contact, runs the failed-POST check on it and edits it (last name, emptied emails, a custom
   field, circles) through the write layer, then deletes it with a plain `DELETE /contacts/:id`
   (the app never deletes contacts, ADR-0011); `MEERKAT_WRITES_ONLY=1` stops after that. The same
