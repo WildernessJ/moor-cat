@@ -6,6 +6,10 @@ _Last updated: 2026-12-12_
 - Nothing is released; the GitHub repo is private. Goals: `docs/GOALS.md`.
 - Notes (#77), reminders (#78) and activities (#79, with participants) are editable. Jason
   checked each on his phone in Moor Cat Dev (2026-12-09 and 2026-12-11).
+- Contacts are editable and can be created (#80, PR #106): every user-settable field, circles
+  and custom fields, but not the four job fields (they mirror the current job, #82). No delete
+  (ADR-0011). live-check writes passed on the dev server; Jason checked it on his phone
+  (2026-12-12).
 - Everything else is read-only apart from sign-in and sign-out. Tabs: Contacts, Birthdays,
   Reminders and Journal, plus Settings, an offline snapshot and password or token sign-in.
 - Supported Meerkat: 1.8.0 and later (ADR-0012, PR #105). Sign-in and refresh refuse a server
@@ -13,7 +17,7 @@ _Last updated: 2026-12-12_
   Jason checked it on his phone in Moor Cat Dev (2026-12-12).
 - Debug builds are a separate app, Moor Cat Dev (`org.holdy.moorcat.dev`, PR #95).
 - TestFlight (#18): Jason's iPhone has build `20261210.1343` (commit `7991551`). It lacks #97,
-  #98, #78, #79 and #104.
+  #98, #78, #79, #104 and #80.
 - App Store paperwork is ready: export compliance (ADR-0006), privacy manifest and "Data Not
   Collected" (ADR-0010), and the approved icon (`design/README.md`).
 - Dev server (#32, access in `CLAUDE.local.md`): 1,008 made-up contacts from `make seed-dev`.
@@ -22,8 +26,9 @@ _Last updated: 2026-12-12_
 
 ## Next up
 The App Store release waits until the app edits every resource it shows (ADR-0011, #76).
-1. Editing, part 2: `[pstack]` #80 contact fields and new contacts, `[session]` #103 duplicate
-   create after Try Again on an edited draft (notes, reminders, activities).
+1. Editing, part 2: `[session]` #103 duplicate create after Try Again on an edited draft
+   (notes, reminders, activities), `[session]` #107 show Meerkat's per-field reasons on a
+   rejected write.
 2. Editing, part 3: `[pstack]` #81 relationships, `[pstack]` #82 employment history,
    `[pstack]` #83 profile photo.
 3. Badge: **Decide first** `[session]` #61 overdue badge on the Reminders tab.
