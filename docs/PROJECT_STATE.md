@@ -14,8 +14,8 @@ _Last updated: 2026-12-11_
   in Moor Cat Dev (2026-12-11).
 - Activities are editable (#79, PR #102): create, edit and delete from the contact page, with
   participants chosen in a searchable picker. live-check writes passed on the dev server (1.8.0)
-  and throwaway 1.7.0 and 1.5.0 containers; no `ServerFeature` gate was needed. Not yet checked
-  on the phone.
+  and throwaway 1.7.0 and 1.5.0 containers; no `ServerFeature` gate was needed. Jason checked it on his phone in
+  Moor Cat Dev (2026-12-11).
 - Everything else is read-only apart from sign-in and sign-out. Tabs: Contacts, Birthdays,
   Reminders and Journal, plus Settings, an offline snapshot, password or token sign-in, and
   Meerkat 1.5.0 and later (ADR-0002 to ADR-0005, ADR-0007 to ADR-0009).
@@ -45,8 +45,6 @@ The App Store release waits until the app edits every resource it shows (ADR-001
 - Jason's own Meerkat use is on trial; it waits on meerkat-crm#345.
 
 ## Unverified
-- Activities on the phone (#79): add from a contact page, change people, edit and delete, in both
-  the separate and timeline layouts.
 - `meerkat-dev`'s `ENCRYPTION_KEY` was printed into a session's context by `docker inspect`
   (2026-12-11). Not written anywhere. Rotate or not: Jason's call (made-up data only).
 - 1.5.0 to 1.7.x: a repeating reminder already completed in the web UI with "count from
