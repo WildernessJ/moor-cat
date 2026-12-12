@@ -1,8 +1,9 @@
 ---
-status: Accepted
+status: Superseded by ADR-0012
 date: 2026-12-08
 deciders: Jason, Claude (issue #25)
 phase: —
+superseded-by: ADR-0012
 ---
 
 # ADR-0009: Moor Cat supports Meerkat 1.5.0 and later, and detects what an older server lacks
