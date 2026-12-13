@@ -41,6 +41,9 @@ merged when it clears ships in 1.0; work still open waits for 1.1.
 - #29 public repo waits on a GitHub Support ticket (opened 2026-12-12) to drop the pre-rewrite
   commits from 16 PR refs (#92 to #112). Done when the old commit `8408b9b` answers 404 on GitHub
   (it still answered on 2026-12-13); then delete the local pre-rewrite bundle beside the repo.
+- Fork Meerkat or not: revisit Wednesday 2026-12-16. Jason is watching meerkat-crm#256 (no
+  answer to the 2026-12-09 "has development stopped?" post) and prefers not to fork. Upstream
+  `main` already holds the photo delete endpoint and the #85 changes but no release has them.
 - `[session]` #114 remove a profile photo: Meerkat 1.8.0 has no way to do it, in the API or the
   web app; waits on a release with `DELETE /contacts/:id/profile_picture`.
 - `[session]` #85 waits on the next Meerkat release (`photo_thumbnail` as a path, new keys).
