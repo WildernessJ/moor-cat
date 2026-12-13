@@ -1,0 +1,33 @@
+# Moor Cat privacy policy
+
+_Effective: 2026-12-12_
+
+Moor Cat is an iPhone client for a Meerkat CRM server that you run or choose. The developer of
+Moor Cat collects no data about you or your contacts.
+
+## Where your data goes
+
+- Moor Cat sends requests only to the Meerkat server address that you enter at sign-in. That
+  server stores your data. The developer of Moor Cat does not run it and cannot read it.
+- Moor Cat has no analytics, no crash reporting, no advertising and no third-party code. It
+  does not track you.
+- When you tap an address, phone number or email address, Moor Cat gives that value to the app
+  you chose (for example Maps, Messages, FaceTime or Mail). That app's own privacy policy then
+  applies.
+
+## What stays on your iPhone
+
+- Your server address and your API token are kept in the iOS Keychain.
+- A copy of your Meerkat data and contact photos is kept on your iPhone, encrypted, so that
+  you can look people up when the server is not reachable. It is not included in iCloud or
+  computer backups.
+- A few display settings (your maps app, the contact history layout and which tabs show) are
+  kept in the app's own settings storage.
+
+When you sign out, Moor Cat deletes the token, the server address and the copy of your data
+from your iPhone.
+
+## Changes and contact
+
+If this policy changes, the new version is published at this address with a new date. For
+questions, open an issue at https://github.com/WildernessJ/moor-cat/issues.
