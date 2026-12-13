@@ -27,7 +27,7 @@ _Last updated: 2026-12-12_
   whose `/users/me` has no `hide_empty_contact_fields`. Snapshot format is 12.
   Jason checked it on his phone in Moor Cat Dev (2026-12-12).
 - Debug builds are a separate app, Moor Cat Dev (`org.holdy.moorcat.dev`, PR #95).
-- TestFlight (#18): Jason's iPhone has build `20261210.1343` (commit `7991551`). It lacks #97,
+- TestFlight (#18): Jason's iPhone has build `20261210.1343` (commit `e0aafb7`). It lacks #97,
   #98, #78, #79, #104, #80, #103, #107, #81, #82 and #83.
 - App Store paperwork is ready: export compliance (ADR-0006), privacy manifest and "Data Not
   Collected" (ADR-0010), and the approved icon (`design/README.md`).
@@ -36,12 +36,18 @@ _Last updated: 2026-12-12_
   mismatches.
 
 ## Next up
-Every resource ADR-0011 lists is now editable, except removing a photo (Holds).
-1. Badge: **Decide first** `[session]` #61 overdue badge on the Reminders tab.
-2. Release: **Decide first** `[session]` #28 listing (needs a privacy policy URL),
-   **Decide first** `[session]` #29 public repo and submission.
+Every resource ADR-0011 lists is editable, except removing a photo (Holds). 1.0 is next.
+1. Release prep: fresh TestFlight build and phone check; `[session]` #28 listing: name
+   "Moor Cat", subtitle "Client for Meerkat CRM", App Store name-conflict check, description,
+   screenshots from the dev server, privacy policy as `PRIVACY.md` in the repo.
+2. Release: `[session]` #29 make the repo public (after the Support purge, Holds), then submit 1.0.
+3. After 1.0: `[session]` #61 badge on the Reminders tab counting overdue and due-today reminders.
 
 ## Holds
+- #29 public repo waits on a GitHub Support ticket (opened 2026-12-12) to drop the pre-rewrite
+  commits from 16 PR refs (#92 to #112). History was rewritten that day to remove a private
+  hostname and the logo's C2PA data. Done when the old commit `8408b9b` answers 404 on GitHub;
+  then delete the local pre-rewrite bundle beside the repo.
 - OIDC sign-in waits on meerkat-crm#348. Until then OIDC accounts paste a token.
 - `[session]` #85 waits on the next Meerkat release (`photo_thumbnail` as a path, new keys).
 - `[session]` #90 (seed-dev diary text for journal notes) waits for the next dev reseed.
