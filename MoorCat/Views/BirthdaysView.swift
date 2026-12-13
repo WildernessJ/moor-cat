@@ -2,13 +2,13 @@ import SwiftUI
 
 struct BirthdaysView: View {
     @Environment(AppModel.self) private var model
-    @State private var today = CalendarDay(.now, in: .current)
+    /// From `RootView`, which keeps the one day clock.
+    let today: CalendarDay
 
     var body: some View {
         content
             .navigationTitle("Birthdays")
             .toolbar { SettingsButton() }
-            .tracksToday($today)
     }
 
     @ViewBuilder private var content: some View {

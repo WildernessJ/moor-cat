@@ -62,4 +62,12 @@ extension Snapshot {
         if let run { sections.append(AgendaSection(kind: run.kind, reminders: run.reminders)) }
         return sections
     }
+
+    /// The Reminders tab's badge: reminders overdue or due today (#61). Like the agenda, it counts
+    /// every reminder the snapshot holds.
+    func dueReminderCount(today: CalendarDay) -> Int {
+        directory.people.reduce(0) { total, person in
+            total + person.details.reminders.reminders.count { $0.day <= today }
+        }
+    }
 }

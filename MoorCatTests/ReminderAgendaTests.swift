@@ -99,6 +99,21 @@ import Testing
         ])
         #expect(ids(snap.reminderAgenda(today: today)) == [[1, 2]])
     }
+
+    @Test func theBadgeCountsOverdueAndTodayAcrossContacts() {
+        let snap = snapshot([
+            person(1, "Ada", reminders: [reminder(1, "2026-11-30"), reminder(2, "2026-12-06T23:00:00Z"),
+                                         reminder(3, "2026-12-07")]),
+            person(2, "Bob", reminders: [reminder(4, "2026-12-06"), reminder(5, "2027-01-01")]),
+        ])
+        #expect(snap.dueReminderCount(today: today) == 3)
+        #expect(snap.dueReminderCount(today: CalendarDay(2026, 12, 7)) == 4)
+    }
+
+    @Test func noReminderDueMeansNoBadge() {
+        #expect(snapshot([]).dueReminderCount(today: today) == 0)
+        #expect(snapshot([person(1, "Ada", reminders: [reminder(1, "2026-12-07")])]).dueReminderCount(today: today) == 0)
+    }
 }
 
 private func ids(_ agenda: [AgendaSection]) -> [[UInt]] {

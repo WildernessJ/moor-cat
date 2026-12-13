@@ -2,7 +2,8 @@ import SwiftUI
 
 struct RemindersView: View {
     @Environment(AppModel.self) private var model
-    @State private var today = CalendarDay(.now, in: .current)
+    /// From `RootView`, which keeps the one day clock.
+    let today: CalendarDay
     @State private var editor: RecordEditor<ReminderResource>?
     @State private var completion: RecordCompleter<ReminderResource>?
 
@@ -10,7 +11,6 @@ struct RemindersView: View {
         content
             .navigationTitle("Reminders")
             .toolbar { SettingsButton() }
-            .tracksToday($today)
     }
 
     @ViewBuilder private var content: some View {
