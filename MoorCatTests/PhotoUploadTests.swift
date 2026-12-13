@@ -62,9 +62,17 @@ private struct Decoded {
     }
 }
 
+/// `data` prepared with the crop that `adjust` makes from the centred square, as the crop screen does.
+private func prepared(_ data: Data, _ adjust: (inout PhotoCrop) -> Void = { _ in }) throws -> PhotoUpload {
+    let picked = try #require(PickedPhoto(data: data))
+    var crop = PhotoCrop(width: picked.width, height: picked.height)
+    adjust(&crop)
+    return try #require(PhotoUpload(imageData: data, crop: crop))
+}
+
 @Suite struct PhotoPreparationTests {
     @Test func aWidePictureIsCroppedToItsCentredSquare() throws {
-        let upload = try #require(PhotoUpload(imageData: picture(600, 200, stripes: [.red, .green, .blue])))
+        let upload = try prepared(picture(600, 200, stripes: [.red, .green, .blue]))
 
         let photo = try Decoded(upload.photo.data)
         #expect((photo.width, photo.height) == (200, 200))
@@ -74,13 +82,13 @@ private struct Decoded {
     }
 
     @Test func aSmallPictureIsNeverScaledUp() throws {
-        let upload = try #require(PhotoUpload(imageData: picture(100, 60, stripes: [.red])))
+        let upload = try prepared(picture(100, 60, stripes: [.red]))
         let photo = try Decoded(upload.photo.data)
         #expect((photo.width, photo.height) == (60, 60))
     }
 
     @Test func aLargePictureIsCappedAt400AndGetsA48Thumbnail() throws {
-        let upload = try #require(PhotoUpload(imageData: picture(1200, 1600, stripes: [.red, .green, .blue])))
+        let upload = try prepared(picture(1200, 1600, stripes: [.red, .green, .blue]))
 
         let photo = try Decoded(upload.photo.data)
         #expect((photo.width, photo.height) == (400, 400))
@@ -92,7 +100,7 @@ private struct Decoded {
     }
 
     @Test func aPNGBecomesAJPEG() throws {
-        let upload = try #require(PhotoUpload(imageData: picture(300, 300, stripes: [.blue])))
+        let upload = try prepared(picture(300, 300, stripes: [.blue]))
         #expect(try Decoded(upload.photo.data).type == UTType.jpeg.identifier)
         #expect(upload.photo.data.starts(with: [0xFF, 0xD8, 0xFF]))
     }
@@ -101,9 +109,11 @@ private struct Decoded {
     /// stripe is on top. Meerkat's decoder ignores the tag, so the app must turn the pixels.
     @Test func aRotatedCameraPictureIsMadeUpright() throws {
         let data = picture(400, 200, stripes: [.red, .blue], type: .jpeg, orientation: 6)
-        let upload = try #require(PhotoUpload(imageData: data))
+        let picked = try #require(PickedPhoto(data: data))
+        #expect((picked.width, picked.height) == (200, 400))
+        #expect((picked.preview.width, picked.preview.height) == (200, 400))
 
-        let photo = try Decoded(upload.photo.data)
+        let photo = try Decoded(prepared(data).photo.data)
         #expect((photo.width, photo.height) == (200, 200))
         for x in [10, 190] {
             #expect(photo.color(x: x, y: 10).near(.red), "top row at \(x)")
@@ -112,15 +122,105 @@ private struct Decoded {
     }
 
     @Test func bytesThatAreNoPictureAreRefused() {
-        #expect(PhotoUpload(imageData: Data("not a picture".utf8)) == nil)
-        #expect(PhotoUpload(imageData: Data()) == nil)
+        #expect(PickedPhoto(data: Data("not a picture".utf8)) == nil)
+        #expect(PickedPhoto(data: Data()) == nil)
+        #expect(PhotoUpload(imageData: Data("not a picture".utf8), crop: PhotoCrop(width: 10, height: 10)) == nil)
+    }
+
+    @Test func aLargePictureGetsAPreviewTheScreenCanMove() throws {
+        let picked = try #require(PickedPhoto(data: picture(3000, 2000, stripes: [.red])))
+        #expect((picked.width, picked.height) == (3000, 2000))
+        #expect(picked.preview.width == 2048)
+        #expect(abs(picked.preview.height - 1365) <= 1)
+    }
+}
+
+/// The crop screen's moves, checked through the pixels that go to Meerkat.
+@Suite struct PhotoCropTests {
+    private let threeStripes = picture(1200, 400, stripes: [.red, .green, .blue])
+
+    /// Every pixel of a few spread over the upload is `color`.
+    private func expectAll(_ upload: PhotoUpload, _ color: RGB, sourceLocation: SourceLocation = #_sourceLocation) throws {
+        let photo = try Decoded(upload.photo.data)
+        let last = photo.width - 3
+        for (x, y) in [(2, 2), (last, 2), (2, last), (last, last), (photo.width / 2, photo.height / 2)] {
+            #expect(photo.color(x: x, y: y).near(color), "(\(x), \(y)) is \(photo.color(x: x, y: y))",
+                    sourceLocation: sourceLocation)
+        }
+    }
+
+    @Test func dragsChooseTheStripeUnderTheSquare() throws {
+        // A drag right by the whole square shows the stripe to the left of the centre one.
+        try expectAll(prepared(threeStripes) { $0.pan(by: CGSize(width: 1, height: 0)) }, .red)
+        try expectAll(prepared(threeStripes) { $0.pan(by: CGSize(width: -1, height: 0)) }, .blue)
+        try expectAll(prepared(threeStripes) {
+            $0.pan(by: CGSize(width: 0.25, height: 0))
+            $0.pan(by: CGSize(width: 0.75, height: 0))
+        }, .red)
+    }
+
+    @Test func aDragPastTheEdgeStopsAtTheEdge() throws {
+        var crop = PhotoCrop(width: 1200, height: 400)
+        crop.pan(by: CGSize(width: 5, height: -5))
+        #expect(crop.square == CGRect(x: 0, y: 0, width: 400, height: 400))
+        crop.pan(by: CGSize(width: -1, height: 0))
+        #expect(crop.square == CGRect(x: 400, y: 0, width: 400, height: 400), "the way back starts at the edge")
+
+        try expectAll(prepared(threeStripes) { $0.pan(by: CGSize(width: -9, height: 9)) }, .blue)
+    }
+
+    @Test func zoomingStopsWhereTheSquareHas400SourcePixels() throws {
+        var crop = PhotoCrop(width: 1600, height: 1200)
+        crop.zoom(by: 2)
+        #expect(crop.square == CGRect(x: 500, y: 300, width: 600, height: 600), "zoom is about the square's centre")
+        crop.zoom(by: 100)
+        #expect(crop.square == CGRect(x: 600, y: 400, width: 400, height: 400))
+        crop.zoom(by: 0.001)
+        #expect(crop.square == CGRect(x: 200, y: 0, width: 1200, height: 1200), "zooming out stops at the short side")
+    }
+
+    @Test func aPictureSmallerThan400CannotZoom() throws {
+        var crop = PhotoCrop(width: 300, height: 200)
+        crop.zoom(by: 3)
+        #expect(crop.square == CGRect(x: 50, y: 0, width: 200, height: 200))
+    }
+
+    @Test func zoomingOutKeepsTheSquareInside() {
+        var crop = PhotoCrop(width: 1600, height: 1200)
+        crop.zoom(by: 3)
+        crop.pan(by: CGSize(width: 10, height: 10))
+        #expect(crop.square == CGRect(x: 0, y: 0, width: 400, height: 400))
+        crop.zoom(by: 1 / 3)
+        #expect(crop.square == CGRect(x: 0, y: 0, width: 1200, height: 1200))
+    }
+
+    /// 8-pixel stripes: a crop of 400 source pixels keeps them; a 400 decode of the whole picture
+    /// would blur them into one colour.
+    @Test func aZoomedCropKeepsThePicturesOwnDetail() throws {
+        let fine = picture(1600, 1600, stripes: Array(repeating: [RGB.red, .blue], count: 100).flatMap(\.self))
+        let upload = try prepared(fine) { $0.zoom(by: 4) }
+
+        let photo = try Decoded(upload.photo.data)
+        #expect((photo.width, photo.height) == (400, 400))
+        // The square starts at source x 600, the left edge of stripe 75, a blue one.
+        for stripe in [0, 1, 24, 25, 48, 49] {
+            let expected: RGB = stripe.isMultiple(of: 2) ? .blue : .red
+            #expect(photo.color(x: stripe * 8 + 4, y: 200).near(expected), "stripe \(stripe)")
+        }
+    }
+
+    /// Upright, the left stripe of the stored pixels is on top.
+    @Test func aRotatedPictureIsCroppedUpright() throws {
+        let data = picture(800, 400, stripes: [.red, .blue], type: .jpeg, orientation: 6)
+        try expectAll(prepared(data) { $0.pan(by: CGSize(width: 0, height: 1)) }, .red)
+        try expectAll(prepared(data) { $0.pan(by: CGSize(width: 0, height: -1)) }, .blue)
     }
 }
 
 private let alice = ContactID(rawValue: 3)
 
 private func sample() throws -> PhotoUpload {
-    try #require(PhotoUpload(imageData: picture(120, 80, stripes: [.green])))
+    try prepared(picture(120, 80, stripes: [.green]))
 }
 
 @Suite struct PhotoUploadClientTests {
@@ -213,20 +313,41 @@ private func isUpload(_ request: URLRequest) -> Bool {
     request.httpMethod == "POST" && StubServer.path(request).hasSuffix("/profile_picture")
 }
 
+extension PhotoUploader {
+    /// Picks `data` and chooses the centred square on the crop screen.
+    fileprivate func upload(_ data: Data) async {
+        await pick { data }
+        guard case .cropping(let picked) = phase else { return }
+        await choose(PhotoCrop(width: picked.width, height: picked.height))
+    }
+}
+
 @Suite @MainActor struct PhotoUploaderTests {
     private let picked = picture(900, 600, stripes: [.red, .green, .blue])
 
-    @Test func anUploadShowsOnTheContactAndInTheSavedFileWithoutADownload() async throws {
+    @Test func theChosenSquareShowsOnTheContactAndInTheSavedFileWithoutADownload() async throws {
         let server = ContactServer(contacts: [Fixture.contact(3, "Alice", photo: "old_photo.jpg")])
         let folder = Sample.temporaryFolder()
         let model = await signedIn(server, folder: folder)
         let uploader = try #require(model.photoUploader(for: alice))
-        let expected = try #require(PhotoUpload(imageData: picked))
 
-        await uploader.upload { [picked] in picked }
+        await uploader.pick { [picked] in picked }
+
+        guard case .cropping(let photo) = uploader.phase else {
+            Issue.record("the crop screen waits, but the phase is \(uploader.phase)")
+            return
+        }
+        #expect((photo.width, photo.height) == (900, 600))
+        #expect(!uploader.isBusy, "the page waits for the user, not for Moor Cat")
+        var crop = PhotoCrop(width: 900, height: 600)
+        crop.pan(by: CGSize(width: 1, height: 0))
+        let expected = try #require(PhotoUpload(imageData: picked, crop: crop))
+
+        await uploader.choose(crop)
 
         #expect(uploader.phase == .idle)
         #expect(server.uploads["1_photo.jpg"] == expected.photo.data)
+        #expect(try Decoded(expected.photo.data).color(x: 100, y: 100).near(.red), "the left stripe was chosen")
         let person = try #require(model.directory.person(alice))
         #expect(person.photo == PhotoRef(meerkat: "1_photo.jpg"))
         #expect(person.thumbnailJPEG == expected.thumbnailJPEG)
@@ -250,9 +371,9 @@ private func isUpload(_ request: URLRequest) -> Bool {
         }
         let model = await signedIn(server)
         let uploader = try #require(model.photoUploader(for: alice))
-        let expected = try #require(PhotoUpload(imageData: picked))
+        let expected = try prepared(picked)
 
-        await uploader.upload { [picked] in picked }
+        await uploader.upload(picked)
 
         #expect(uploader.phase == .failed(.upload(.outcomeUnknown(.unreachable(.networkConnectionLost))), retry: expected))
         #expect(model.directory.person(alice)?.photo == nil, "the page waits for an answer")
@@ -270,13 +391,28 @@ private func isUpload(_ request: URLRequest) -> Bool {
         let model = await signedIn(server)
         let uploader = try #require(model.photoUploader(for: alice))
 
-        await uploader.upload {
+        await uploader.pick {
             if throwing { throw CocoaError(.fileReadCorruptFile) }
             return Data("not a picture".utf8)
         }
 
-        #expect(uploader.phase == .failed(.unreadable, retry: nil))
+        #expect(uploader.phase == .failed(.unreadable, retry: nil), "the crop screen never shows")
+        await uploader.choose(PhotoCrop(width: 10, height: 10))
         #expect(server.writes.isEmpty)
+    }
+
+    @Test func cancelOnTheCropScreenSendsNothing() async throws {
+        let server = ContactServer(contacts: [Fixture.contact(3, "Alice")])
+        let model = await signedIn(server)
+        let uploader = try #require(model.photoUploader(for: alice))
+        await uploader.pick { [picked] in picked }
+
+        uploader.cancel()
+        await uploader.choose(PhotoCrop(width: 900, height: 600))
+
+        #expect(uploader.phase == .idle)
+        #expect(server.writes.isEmpty)
+        #expect(model.directory.person(alice)?.photo == nil)
     }
 
     @Test func aRefusedPictureOffersNoTryAgain() async throws {
@@ -288,7 +424,7 @@ private func isUpload(_ request: URLRequest) -> Bool {
         let model = await signedIn(server)
         let uploader = try #require(model.photoUploader(for: alice))
 
-        await uploader.upload { [picked] in picked }
+        await uploader.upload(picked)
 
         #expect(uploader.phase == .failed(.upload(.rejected(message: reason)), retry: nil))
         uploader.dismiss()
@@ -301,7 +437,7 @@ private func isUpload(_ request: URLRequest) -> Bool {
         let uploader = try #require(model.photoUploader(for: alice))
         server.remove(3)
 
-        await uploader.upload { [picked] in picked }
+        await uploader.upload(picked)
 
         #expect(uploader.phase == .failed(.upload(.gone), retry: nil))
     }
@@ -315,8 +451,9 @@ private func isUpload(_ request: URLRequest) -> Bool {
         let other = ContactServer(contacts: [Fixture.contact(3, "Alice")])
         let model = await signedIn(server)
         let uploader = try #require(model.photoUploader(for: alice))
-        let upload = Task { [picked] in await uploader.upload { picked } }
+        let upload = Task { [picked] in await uploader.upload(picked) }
         try await arrival(server, isUpload)
+        #expect(uploader.isBusy)
 
         model.signOut()
         #expect(await model.signIn(serverInput: other.stub.host, tokenInput: StubServer.token) == nil)

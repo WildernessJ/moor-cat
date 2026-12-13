@@ -99,7 +99,13 @@ struct ContactView: View {
                 pickedPhoto = nil
                 guard photoUpload?.isBusy != true, let uploader = model.photoUploader(for: id) else { return }
                 photoUpload = uploader
-                Task { await uploader.upload { try await item.loadTransferable(type: Data.self) } }
+                Task { await uploader.pick { try await item.loadTransferable(type: Data.self) } }
+            }
+            .fullScreenCover(item: croppedPhoto) { picked in
+                PhotoCropView(picked: picked, cancel: { photoUpload?.cancel() }, choose: { crop in
+                    guard let photoUpload else { return }
+                    Task { await photoUpload.choose(crop) }
+                })
             }
         } else {
             ContentUnavailableView(
@@ -137,6 +143,13 @@ struct ContactView: View {
             }
         }
         .padding(.vertical, 4)
+    }
+
+    /// The picked photo while the crop screen waits for the user. Choose and Cancel move the
+    /// uploader on, which closes the screen.
+    private var croppedPhoto: Binding<PickedPhoto?> {
+        Binding(get: { if case .cropping(let picked)? = photoUpload?.phase { picked } else { nil } },
+                set: { if $0 == nil { photoUpload?.cancel() } })
     }
 
     /// Over the avatar, so the photo keeps its own label for VoiceOver and the picker follows it.
