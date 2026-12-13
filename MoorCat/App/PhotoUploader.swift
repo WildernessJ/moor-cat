@@ -73,6 +73,6 @@ final class PhotoUploader {
 
     /// Off the main actor: decoding a camera photo takes a moment.
     @concurrent private nonisolated static func prepare(_ data: Data) async -> PhotoUpload? {
-        PhotoUpload(imageData: data)
+        PickedPhoto(data: data).flatMap { PhotoUpload(imageData: data, crop: PhotoCrop(width: $0.width, height: $0.height)) }
     }
 }

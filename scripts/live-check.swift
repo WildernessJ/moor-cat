@@ -950,7 +950,9 @@ struct LiveCheck {
     /// Uploads a made-up wide picture through the app's write layer, then checks that
     /// `GET /contacts/:id` names it and that the photo and thumbnail endpoints serve square JPEGs.
     private static func uploadPhoto(_ client: MeerkatClient, _ id: ContactID, _ step: String) async throws -> PhotoRef {
-        guard let upload = PhotoUpload(imageData: widePicture()) else {
+        guard let upload = PickedPhoto(data: widePicture()).flatMap({
+            PhotoUpload(imageData: $0.data, crop: PhotoCrop(width: $0.width, height: $0.height))
+        }) else {
             throw WriteCheckFailed(description: "\(step): the made-up picture didn't prepare")
         }
         try? await Task.sleep(for: pause)
