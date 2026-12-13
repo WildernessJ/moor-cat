@@ -45,6 +45,7 @@
 		66C725F71C4588B72D390399 /* ActivityWritesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 490651CF83C517F3B83DB050 /* ActivityWritesTests.swift */; };
 		6C668376068932C8A0758851 /* RelationshipEditorSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = F4E8FA0066F4078954D7CA6F /* RelationshipEditorSheet.swift */; };
 		6C768E36E776D718C583A0E3 /* Reminders.swift in Sources */ = {isa = PBXBuildFile; fileRef = 08C1E0FAEF4C91111771A154 /* Reminders.swift */; };
+		6EF6610FD73923BDF2DD3BCA /* PhotoCropView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEFAB4D22421FF87978D545A /* PhotoCropView.swift */; };
 		6F2A3E3AECCE97E3B6CB5D21 /* Avatar.swift in Sources */ = {isa = PBXBuildFile; fileRef = FC4C18AB9FAB0F404D42A99C /* Avatar.swift */; };
 		76E0580E9E917BE2142ED941 /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D3D39165FC74080F69C956A0 /* RootView.swift */; };
 		77001810878AFBC147184E30 /* ContactResource.swift in Sources */ = {isa = PBXBuildFile; fileRef = BF260F249B39760D5F1F7344 /* ContactResource.swift */; };
@@ -206,6 +207,7 @@
 		FC4C18AB9FAB0F404D42A99C /* Avatar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Avatar.swift; sourceTree = "<group>"; };
 		FEADB3DE6B0BAC8484749C51 /* JobDate+Formatted.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "JobDate+Formatted.swift"; sourceTree = "<group>"; };
 		FEF0D4EBBECE07320BD30175 /* ActivityResource.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActivityResource.swift; sourceTree = "<group>"; };
+		FEFAB4D22421FF87978D545A /* PhotoCropView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoCropView.swift; sourceTree = "<group>"; };
 		FF86D5CFD09A22E344856408 /* ContactHistoryLayout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContactHistoryLayout.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -353,6 +355,7 @@
 				9463F1F6F45984B32053B876 /* JournalView.swift */,
 				A80CCA9E41E58B751955D192 /* NoteEditorSheet.swift */,
 				593F31250E7ABCBC1B394733 /* PartialDate+Formatted.swift */,
+				FEFAB4D22421FF87978D545A /* PhotoCropView.swift */,
 				F4E8FA0066F4078954D7CA6F /* RelationshipEditorSheet.swift */,
 				93C8762245693C28EAE6F04D /* ReminderEditorSheet.swift */,
 				1C4BC054C2EE0252C0E62058 /* ReminderRowView.swift */,
@@ -572,6 +575,7 @@
 				99F648B3FEA830CFFE2A1AEA /* NoteResource.swift in Sources */,
 				787BCE1CFB89C0B5071D0493 /* PartialDate+Formatted.swift in Sources */,
 				8021FF11761F2D58FF0154BD /* ParticipantChoices.swift in Sources */,
+				6EF6610FD73923BDF2DD3BCA /* PhotoCropView.swift in Sources */,
 				098D7AA174924204A7C208E1 /* PhotoStore.swift in Sources */,
 				A257B822624BD4F8D0D690EA /* PhotoUpload.swift in Sources */,
 				B9EEA2AB8DCB332E53924221 /* PhotoUploader.swift in Sources */,

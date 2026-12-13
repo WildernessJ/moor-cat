@@ -41,7 +41,7 @@ struct PickedPhoto: Hashable, Sendable, Identifiable {
 struct PhotoCrop: Hashable, Sendable {
     let width: Int
     let height: Int
-    private(set) var zoom = 1.0
+    private var zoom = 1.0
     /// The square's centre, in pixels from the top left.
     private var centre: CGPoint
 
@@ -52,7 +52,7 @@ struct PhotoCrop: Hashable, Sendable {
         centre = CGPoint(x: Double(width) / 2, y: Double(height) / 2)
     }
 
-    var maxZoom: Double { max(1, Double(min(width, height)) / Double(PhotoUpload.maxSide)) }
+    private var maxZoom: Double { max(1, Double(min(width, height)) / Double(PhotoUpload.maxSide)) }
 
     /// In the upright picture's pixels, from the top left.
     var square: CGRect {
