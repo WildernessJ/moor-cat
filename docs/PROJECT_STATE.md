@@ -12,6 +12,10 @@ _Last updated: 2026-12-13_
   (pan, pinch-zoom, circle mask) picks the square; `PhotoCrop` keeps it inside the picture and
   holds at least 400 source pixels. live-check writes passed on the dev server; Jason checked it
   on the phone in Moor Cat Dev (2026-12-13).
+- Reminders tab badge (#61, PR #116, merged 2026-12-13): counts reminders overdue or due today;
+  one day clock in `RootView` feeds the badge and the Reminders and Birthdays tabs. The live UI
+  test showed 36 on the dev server, the same count as `GET /reminders`. Jason checked it on the
+  phone in Moor Cat Dev (2026-12-13).
 - Everything else is read-only apart from sign-in and sign-out. Tabs: Contacts, Birthdays,
   Reminders and Journal, plus Settings, an offline snapshot and password or token sign-in.
 - Supported Meerkat: 1.8.0 and later (ADR-0012). Snapshot format is 12.
@@ -28,11 +32,10 @@ _Last updated: 2026-12-13_
 ## Next up
 Jason, 2026-12-13: keep building while the GitHub Support ticket (Holds) is open. Whatever is
 merged when it clears ships in 1.0; work still open waits for 1.1.
-1. `[session]` #61 badge on the Reminders tab counting overdue and due-today reminders.
-2. Release: new TestFlight build with the crop and check it on the phone; retake the screenshots
-   after the last change that shows in them (#61 changes the tab bar); `[session]` #28 enter the
-   listing and screenshots in App Store Connect (privacy URL needs the public repo);
-   `[session]` #29 make the repo public, then submit 1.0.
+1. Release: new TestFlight build with the crop and the badge, and check it on the phone; retake
+   the screenshots (the badge changes the tab bar); `[session]` #28 enter the listing and
+   screenshots in App Store Connect (privacy URL needs the public repo); `[session]` #29 make the
+   repo public, then submit 1.0.
 
 ## Holds
 - #29 public repo waits on a GitHub Support ticket (opened 2026-12-12) to drop the pre-rewrite
@@ -46,8 +49,11 @@ merged when it clears ships in 1.0; work still open waits for 1.1.
 - Jason's own Meerkat use is on trial; it waits on meerkat-crm#345.
 
 ## Unverified
-- Live UI test: its Maps step fails (`Failed to tap "detail-map"`, 2026-12-12); likely fix is
-  `swipeDown()` before `scrollTo(address, app)`. Not filed. It has not run since PR #112.
+- The Reminders badge (#61) changing at local midnight in a running app.
+- Live UI test flakes, not filed: the Maps step fails (`Failed to tap "detail-map"`) and stops
+  the run; likely fix is `swipeDown()` before `scrollTo(address, app)`. The Settings Timeline
+  switch once stayed off after its tap (2026-12-13) and failed the Notes and Timeline steps;
+  the next two runs passed it.
 - The 1.8.0 marker (`hide_empty_contact_fields`, PR #105) was never probed on a live 1.7 server.
 - Large text: "New Journal No…" (#89), mid-word hyphens (#88), a long organization cut off in
   the job editor (PR #111, not filed). Timeline mode with editing on shows a "Notes" section
