@@ -31,6 +31,8 @@ struct RootView: View {
     @SceneStorage("root-tab") private var tab = RootTab.contacts
     @State private var installedMaps = InstalledMaps.appleOnly
     @State private var showsSettings = false
+    /// The one day clock: the Reminders badge and the Reminders and Birthdays tabs read it.
+    @State private var today = CalendarDay(.now, in: .current)
     @AppStorage(shown: .reminders) private var showReminders: Bool
     @AppStorage(shown: .birthdays) private var showBirthdays: Bool
     @AppStorage(shown: .journal) private var showJournal: Bool
@@ -76,6 +78,7 @@ struct RootView: View {
         .onChange(of: tabs, initial: true) { _, tabs in
             if !tabs.contains(tab) { tab = .contacts }
         }
+        .tracksToday($today)
     }
 
     private func tabView(_ tabs: [RootTab]) -> some View {
@@ -85,12 +88,13 @@ struct RootView: View {
             }
             if tabs.contains(.reminders) {
                 Tab("Reminders", systemImage: "bell", value: RootTab.reminders) {
-                    NavigationStack { RemindersView().contactDestinations() }
+                    NavigationStack { RemindersView(today: today).contactDestinations() }
                 }
+                .badge(model.snapshot?.dueReminderCount(today: today) ?? 0)
             }
             if tabs.contains(.birthdays) {
                 Tab("Birthdays", systemImage: "gift", value: RootTab.birthdays) {
-                    NavigationStack { BirthdaysView().contactDestinations() }
+                    NavigationStack { BirthdaysView(today: today).contactDestinations() }
                 }
             }
             if tabs.contains(.journal) {
