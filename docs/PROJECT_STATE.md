@@ -19,8 +19,8 @@ _Last updated: 2026-12-12_
   dev server; Jason checked it on his phone in Moor Cat Dev (2026-12-12).
 - Profile photos can be changed (#83, PR #112): pick with `PhotosPicker` on the contact page,
   prepared on the phone (EXIF orientation applied, centre square, at most 400×400 JPEG) and
-  uploaded as multipart. live-check uploads passed on the dev server (2026-12-12). Not yet
-  checked on the phone. Removing a photo waits on a Meerkat release (see Holds).
+  uploaded as multipart. live-check uploads passed on the dev server; Jason checked it on his
+  phone in Moor Cat Dev (2026-12-12). Removing a photo waits on a Meerkat release (see Holds).
 - Everything else is read-only apart from sign-in and sign-out. Tabs: Contacts, Birthdays,
   Reminders and Journal, plus Settings, an offline snapshot and password or token sign-in.
 - Supported Meerkat: 1.8.0 and later (ADR-0012, PR #105). Sign-in and refresh refuse a server
@@ -62,10 +62,8 @@ Every resource ADR-0011 lists is now editable, except removing a photo (Holds).
   dropped it, and `scrollTo` only swipes up. Likely fix: `swipeDown()` before
   `scrollTo(address, app)`. Not filed. Its photo step misses about 1.4% of the time; it has no
   search step (#4).
-- Photo change on the phone (PR #112): tapping the avatar opens the picker with no permission
-  prompt; a portrait HEIC photo lands upright on the page, in the list and in Meerkat's web UI;
-  progress shows while uploading; airplane mode gives Try Again; VoiceOver reads "Photo of X"
-  then "Change Photo"; the list thumbnail survives a refresh. `make live-ui-test` not run.
+- `make live-ui-test` has not run since PR #112 put the photo picker over the avatar; its
+  `contact-photo-full` check should still find the photo.
 - At accessibility sizes a long organization is cut off in the job editor's single-line field
   (PR #111). Not filed.
 - Linking a contact deleted elsewhere since the last refresh: Meerkat's 404 "Related contact"
