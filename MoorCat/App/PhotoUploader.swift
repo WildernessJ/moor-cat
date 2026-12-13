@@ -8,21 +8,24 @@ enum PhotoAlert: Equatable, Sendable {
     case upload(SendFailure)
 }
 
-/// One photo change on a contact page, from the pick to the landed snapshot. Only
-/// `AppModel.photoUploader(for:)` makes one. The page keeps it for its progress and alert; the
-/// upload runs in its own task, so it lands even if the page goes away.
+/// One photo change on a contact page, from the pick through the crop screen to the landed
+/// snapshot. Only `AppModel.photoUploader(for:)` makes one. The page keeps it for its progress, crop
+/// screen and alert; the upload runs in its own task, so it lands even if the page goes away.
 @MainActor
 @Observable
 final class PhotoUploader {
     enum Phase: Equatable, Sendable {
-        case idle, preparing, uploading
+        case idle, loading
+        /// The crop screen waits for the user.
+        case cropping(PickedPhoto)
+        case uploading
         /// `retry` is what Try Again sends; nil when sending again can't help.
         case failed(PhotoAlert, retry: PhotoUpload?)
     }
 
     let contact: ContactID
     private(set) var phase: Phase = .idle
-    var isBusy: Bool { phase == .preparing || phase == .uploading }
+    var isBusy: Bool { phase == .loading || phase == .uploading }
 
     private let client: MeerkatClient
     private let land: @MainActor (PhotoRef, PhotoUpload) async -> Void
@@ -33,11 +36,28 @@ final class PhotoUploader {
         self.land = land
     }
 
-    /// `load` reads the picked picture; nil or a throw counts as unreadable.
-    func upload(_ load: @Sendable () async throws -> Data?) async {
-        guard !isBusy else { return }
-        phase = .preparing
-        guard let data = try? await load(), let upload = await Self.prepare(data) else {
+    /// Reads the picked picture for the crop screen. `load` returning nil or throwing counts as
+    /// unreadable, and so does a picture ImageIO can't read: the crop screen never shows.
+    func pick(_ load: @Sendable () async throws -> Data?) async {
+        guard phase == .idle else { return }
+        phase = .loading
+        guard let data = try? await load(), let picked = await Self.read(data) else {
+            phase = .failed(.unreadable, retry: nil)
+            return
+        }
+        phase = .cropping(picked)
+    }
+
+    /// Closes the crop screen; nothing is sent.
+    func cancel() {
+        if case .cropping = phase { phase = .idle }
+    }
+
+    /// Sends the part of the picked picture that `crop` keeps.
+    func choose(_ crop: PhotoCrop) async {
+        guard case .cropping(let picked) = phase else { return }
+        phase = .uploading
+        guard let upload = await Self.prepare(picked.data, crop) else {
             phase = .failed(.unreadable, retry: nil)
             return
         }
@@ -72,7 +92,11 @@ final class PhotoUploader {
     }
 
     /// Off the main actor: decoding a camera photo takes a moment.
-    @concurrent private nonisolated static func prepare(_ data: Data) async -> PhotoUpload? {
-        PickedPhoto(data: data).flatMap { PhotoUpload(imageData: data, crop: PhotoCrop(width: $0.width, height: $0.height)) }
+    @concurrent private nonisolated static func read(_ data: Data) async -> PickedPhoto? {
+        PickedPhoto(data: data)
+    }
+
+    @concurrent private nonisolated static func prepare(_ data: Data, _ crop: PhotoCrop) async -> PhotoUpload? {
+        PhotoUpload(imageData: data, crop: crop)
     }
 }

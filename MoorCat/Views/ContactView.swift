@@ -99,7 +99,12 @@ struct ContactView: View {
                 pickedPhoto = nil
                 guard photoUpload?.isBusy != true, let uploader = model.photoUploader(for: id) else { return }
                 photoUpload = uploader
-                Task { await uploader.upload { try await item.loadTransferable(type: Data.self) } }
+                Task {
+                    await uploader.pick { try await item.loadTransferable(type: Data.self) }
+                    if case .cropping(let picked) = uploader.phase {
+                        await uploader.choose(PhotoCrop(width: picked.width, height: picked.height))
+                    }
+                }
             }
         } else {
             ContentUnavailableView(

@@ -313,20 +313,41 @@ private func isUpload(_ request: URLRequest) -> Bool {
     request.httpMethod == "POST" && StubServer.path(request).hasSuffix("/profile_picture")
 }
 
+extension PhotoUploader {
+    /// Picks `data` and chooses the centred square on the crop screen.
+    fileprivate func upload(_ data: Data) async {
+        await pick { data }
+        guard case .cropping(let picked) = phase else { return }
+        await choose(PhotoCrop(width: picked.width, height: picked.height))
+    }
+}
+
 @Suite @MainActor struct PhotoUploaderTests {
     private let picked = picture(900, 600, stripes: [.red, .green, .blue])
 
-    @Test func anUploadShowsOnTheContactAndInTheSavedFileWithoutADownload() async throws {
+    @Test func theChosenSquareShowsOnTheContactAndInTheSavedFileWithoutADownload() async throws {
         let server = ContactServer(contacts: [Fixture.contact(3, "Alice", photo: "old_photo.jpg")])
         let folder = Sample.temporaryFolder()
         let model = await signedIn(server, folder: folder)
         let uploader = try #require(model.photoUploader(for: alice))
-        let expected = try prepared(picked)
 
-        await uploader.upload { [picked] in picked }
+        await uploader.pick { [picked] in picked }
+
+        guard case .cropping(let photo) = uploader.phase else {
+            Issue.record("the crop screen waits, but the phase is \(uploader.phase)")
+            return
+        }
+        #expect((photo.width, photo.height) == (900, 600))
+        #expect(!uploader.isBusy, "the page waits for the user, not for Moor Cat")
+        var crop = PhotoCrop(width: 900, height: 600)
+        crop.pan(by: CGSize(width: 1, height: 0))
+        let expected = try #require(PhotoUpload(imageData: picked, crop: crop))
+
+        await uploader.choose(crop)
 
         #expect(uploader.phase == .idle)
         #expect(server.uploads["1_photo.jpg"] == expected.photo.data)
+        #expect(try Decoded(expected.photo.data).color(x: 100, y: 100).near(.red), "the left stripe was chosen")
         let person = try #require(model.directory.person(alice))
         #expect(person.photo == PhotoRef(meerkat: "1_photo.jpg"))
         #expect(person.thumbnailJPEG == expected.thumbnailJPEG)
@@ -352,7 +373,7 @@ private func isUpload(_ request: URLRequest) -> Bool {
         let uploader = try #require(model.photoUploader(for: alice))
         let expected = try prepared(picked)
 
-        await uploader.upload { [picked] in picked }
+        await uploader.upload(picked)
 
         #expect(uploader.phase == .failed(.upload(.outcomeUnknown(.unreachable(.networkConnectionLost))), retry: expected))
         #expect(model.directory.person(alice)?.photo == nil, "the page waits for an answer")
@@ -370,13 +391,28 @@ private func isUpload(_ request: URLRequest) -> Bool {
         let model = await signedIn(server)
         let uploader = try #require(model.photoUploader(for: alice))
 
-        await uploader.upload {
+        await uploader.pick {
             if throwing { throw CocoaError(.fileReadCorruptFile) }
             return Data("not a picture".utf8)
         }
 
-        #expect(uploader.phase == .failed(.unreadable, retry: nil))
+        #expect(uploader.phase == .failed(.unreadable, retry: nil), "the crop screen never shows")
+        await uploader.choose(PhotoCrop(width: 10, height: 10))
         #expect(server.writes.isEmpty)
+    }
+
+    @Test func cancelOnTheCropScreenSendsNothing() async throws {
+        let server = ContactServer(contacts: [Fixture.contact(3, "Alice")])
+        let model = await signedIn(server)
+        let uploader = try #require(model.photoUploader(for: alice))
+        await uploader.pick { [picked] in picked }
+
+        uploader.cancel()
+        await uploader.choose(PhotoCrop(width: 900, height: 600))
+
+        #expect(uploader.phase == .idle)
+        #expect(server.writes.isEmpty)
+        #expect(model.directory.person(alice)?.photo == nil)
     }
 
     @Test func aRefusedPictureOffersNoTryAgain() async throws {
@@ -388,7 +424,7 @@ private func isUpload(_ request: URLRequest) -> Bool {
         let model = await signedIn(server)
         let uploader = try #require(model.photoUploader(for: alice))
 
-        await uploader.upload { [picked] in picked }
+        await uploader.upload(picked)
 
         #expect(uploader.phase == .failed(.upload(.rejected(message: reason)), retry: nil))
         uploader.dismiss()
@@ -401,7 +437,7 @@ private func isUpload(_ request: URLRequest) -> Bool {
         let uploader = try #require(model.photoUploader(for: alice))
         server.remove(3)
 
-        await uploader.upload { [picked] in picked }
+        await uploader.upload(picked)
 
         #expect(uploader.phase == .failed(.upload(.gone), retry: nil))
     }
@@ -415,8 +451,9 @@ private func isUpload(_ request: URLRequest) -> Bool {
         let other = ContactServer(contacts: [Fixture.contact(3, "Alice")])
         let model = await signedIn(server)
         let uploader = try #require(model.photoUploader(for: alice))
-        let upload = Task { [picked] in await uploader.upload { picked } }
+        let upload = Task { [picked] in await uploader.upload(picked) }
         try await arrival(server, isUpload)
+        #expect(uploader.isBusy)
 
         model.signOut()
         #expect(await model.signIn(serverInput: other.stub.host, tokenInput: StubServer.token) == nil)
