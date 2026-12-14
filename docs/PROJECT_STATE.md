@@ -20,22 +20,21 @@ _Last updated: 2026-12-13_
   Reminders and Journal, plus Settings, an offline snapshot and password or token sign-in.
 - Supported Meerkat: 1.8.0 and later (ADR-0012). Snapshot format is 12.
 - Debug builds are a separate app, Moor Cat Dev (`org.holdy.moorcat.dev`, PR #95).
-- TestFlight (#18): build `20261213.0147` (commit `683515b`) is on the phone. Jason checked it on
-  2026-12-13: sign-in, edits, photo upload, and the token survives a force-quit and relaunch.
-  It has no photo crop.
+- TestFlight (#18): build `20261213.2308` (commit `8f5442b`) is on the phone, with the photo crop
+  and the Reminders badge. Jason checked it on 2026-12-13: crop, badge, sign-in, an edit, and the
+  token survives a force-quit and relaunch.
 - App Store paperwork is ready: export compliance (ADR-0006), privacy manifest and "Data Not
   Collected" (ADR-0010), the icon (`design/README.md`) and `PRIVACY.md`. The listing draft is on
-  #28. Screenshots (6.9-inch, dev data) are only on Jason's Mac in `build/AppStoreShots/`.
+  #28. Screenshots (6.9-inch, dev data, retaken 2026-12-13 with the badge) are only on Jason's
+  Mac in `build/AppStoreShots/`. The test that takes them is not in the repo (`docs/PITFALLS.md`).
 - Dev server (#32, access in `CLAUDE.local.md`): 1,007 made-up contacts from `make seed-dev`.
   A full `make live-check` takes about 45 minutes; the last full run (2026-12-07) found 0 mismatches.
 
 ## Next up
 Jason, 2026-12-13: keep building while the GitHub Support ticket (Holds) is open. Whatever is
 merged when it clears ships in 1.0; work still open waits for 1.1.
-1. Release: new TestFlight build with the crop and the badge, and check it on the phone; retake
-   the screenshots (the badge changes the tab bar); `[session]` #28 enter the listing and
-   screenshots in App Store Connect (privacy URL needs the public repo); `[session]` #29 make the
-   repo public, then submit 1.0.
+1. Release: `[session]` #28 enter the listing and screenshots in App Store Connect (Jason; the
+   privacy URL needs the public repo); `[session]` #29 make the repo public, then submit 1.0.
 
 ## Holds
 - #29 public repo waits on a GitHub Support ticket (opened 2026-12-12) to drop the pre-rewrite
