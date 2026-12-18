@@ -49,6 +49,7 @@ struct LiveCheck {
         }
         if writesOnly { Foundation.exit(0) }
         let directory = snapshot.directory
+        let thumbnailProblems = await checkThumbnails(client, directory)
 
         let session = URLSession(configuration: MeerkatClient.sessionConfiguration())
         func fetch<T: Decodable>(_ path: String, query: [URLQueryItem] = [], as _: T.Type) async -> T {
@@ -336,11 +337,42 @@ struct LiveCheck {
             journal mismatches: \(journalProblems.count)
             """)
         let clean = mismatches == 0 && activityProblems.isEmpty && reminderProblems.isEmpty && circleProblems.isEmpty
-            && journalProblems.isEmpty
+            && journalProblems.isEmpty && thumbnailProblems.isEmpty
         if !clean {
             print("A contact edited during the check can mismatch; rerun before trusting a single one.")
         }
         Foundation.exit(clean ? 0 : 1)
+    }
+
+    /// Every contact with a photo has a thumbnail the app can show: a 1.8.0 data URL, or a path that
+    /// later releases send (#118). Each path is fetched through the app's client, paced like every other
+    /// request here, and must be a 48×48 JPEG.
+    static func checkThumbnails(_ client: MeerkatClient, _ directory: Directory) async -> [String] {
+        var problems: [String] = []
+        var inline = 0, fetched = 0
+        for person in directory.people where person.photo != nil {
+            switch person.thumbnail {
+            case .none:
+                problems.append("contact \(person.id.rawValue) has a photo but no thumbnail")
+            case .inline:
+                inline += 1
+            case .fetched(let ref, _), .pending(let ref, _):
+                try? await Task.sleep(for: pause)
+                do {
+                    let jpeg = try await client.thumbnail(ref)
+                    if let size = jpegSize(jpeg.data), size == (48, 48) {
+                        fetched += 1
+                    } else {
+                        problems.append("contact \(person.id.rawValue): thumbnail is not a 48x48 JPEG")
+                    }
+                } catch {
+                    problems.append("contact \(person.id.rawValue): thumbnail fetch failed: \(error)")
+                }
+            }
+        }
+        for problem in problems { print("MISMATCH \(problem)") }
+        print("thumbnails: \(inline) data URL, \(fetched) fetched by path, problems: \(problems.count)")
+        return problems
     }
 
     /// One sign-in attempt only: Meerkat locks the account from the 5th failure, so never probe a wrong password.
