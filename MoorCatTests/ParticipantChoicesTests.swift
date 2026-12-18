@@ -3,7 +3,7 @@ import Testing
 
 private func person(_ raw: UInt, _ first: String, archived: Bool = false) -> Person {
     Person(id: ContactID(rawValue: raw), firstName: first, lastName: "Smith", nickname: "", birthday: nil,
-           isArchived: archived, thumbnailJPEG: nil, photo: nil, details: ContactDetails())
+           isArchived: archived, thumbnail: .none, photo: nil, details: ContactDetails())
 }
 
 private let directory = Directory(people: [

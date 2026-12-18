@@ -127,7 +127,7 @@ private func snapshot(_ people: [Person]) -> Snapshot {
 private func person(_ id: UInt, _ first: String, archived: Bool = false, deceased: Bool = false,
                     reminders: [Reminder]) -> Person {
     Person(id: ContactID(rawValue: id), firstName: first, lastName: "Smith", nickname: "", birthday: nil,
-           isArchived: archived, thumbnailJPEG: nil, photo: nil,
+           isArchived: archived, thumbnail: .none, photo: nil,
            details: ContactDetails(isDeceased: deceased, reminders: ContactReminders(reminders)))
 }
 

@@ -107,7 +107,7 @@ private func draft(organization: String = "Acme", start: JobDate? = nil, end: Jo
 
     @Test func thePatchPlacesTheJobAndSetsTheContactsWorkFieldsFromItsCurrentJob() throws {
         let alicePerson = Person(id: alice, firstName: "Alice", lastName: "Smith", nickname: "", birthday: nil,
-                                 isArchived: false, thumbnailJPEG: nil, photo: nil,
+                                 isArchived: false, thumbnail: .none, photo: nil,
                                  details: ContactDetails(organization: "Old", employment: EmploymentHistory([
                                      job(1, "Old", start: "2015", end: "2018"),
                                  ])))

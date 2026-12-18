@@ -96,7 +96,7 @@ private func opened(_ server: ActivityServer) async throws -> (MeerkatClient, Se
     @Test func thePatchMovesTheActivityBetweenPagesAndIsIdempotent() throws {
         let person = { (id: Int) in
             Person(id: ContactID(rawValue: UInt(id)), firstName: people[id]!, lastName: "", nickname: "", birthday: nil,
-                   isArchived: false, thumbnailJPEG: nil, photo: nil, details: ContactDetails())
+                   isArchived: false, thumbnail: .none, photo: nil, details: ContactDetails())
         }
         let activity = Activity(id: 7, title: "Hike", date: .now, location: "", description: "", participants: [alice, bob])
         let snapshot = Snapshot(directory: Directory(people: [3, 4, 5].map(person), rows: [], activities: [activity]),

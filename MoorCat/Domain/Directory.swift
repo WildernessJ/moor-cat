@@ -106,6 +106,62 @@ struct PhotoJPEG: Hashable, Sendable {
     }
 }
 
+/// A thumbnail that Meerkat after 1.8.0 serves at a path (#118). The app never follows the path the
+/// server sent: it keeps the version and builds the request itself.
+struct ThumbnailRef: Hashable, Sendable {
+    let contact: ContactID
+    /// Meerkat's `v`: the thumbnail file's unique name, new with each picture.
+    let version: String
+
+    init?(contact: ContactID, version: String) {
+        guard !version.isEmpty else { return nil }
+        self.contact = contact
+        self.version = version
+    }
+
+    /// Nil unless `raw` is exactly `/api/v1/contacts/<contact>/profile_picture?thumbnail=true&v=<version>`
+    /// in any order of the two query items.
+    init?(meerkat raw: String, of contact: ContactID) {
+        guard let parts = URLComponents(string: raw), parts.scheme == nil, parts.host == nil,
+              parts.path == "/api/v1/contacts/\(contact.rawValue)/profile_picture",
+              let items = parts.queryItems, items.count == 2,
+              items.contains(URLQueryItem(name: "thumbnail", value: "true")),
+              let version = items.first(where: { $0.name == "v" })?.value
+        else { return nil }
+        self.init(contact: contact, version: version)
+    }
+}
+
+/// A contact's list thumbnail.
+enum Thumbnail: Hashable, Sendable {
+    case none
+    /// From Meerkat 1.8.0's data URL, or made on the phone for an upload until the next refresh.
+    case inline(Data)
+    case fetched(ThumbnailRef, Data)
+    /// Not fetched yet. `stale` is the picture the row showed before, kept until the fetch lands.
+    case pending(ThumbnailRef, stale: Data?)
+
+    var jpeg: Data? {
+        switch self {
+        case .none: nil
+        case .inline(let data), .fetched(_, let data): data
+        case .pending(_, let stale): stale
+        }
+    }
+
+    var pending: ThumbnailRef? {
+        if case .pending(let ref, _) = self { ref } else { nil }
+    }
+
+    /// A fresh refresh's value, given what the row held before: the same version keeps its bytes
+    /// with no request, and any other keeps showing the old picture until its fetch lands.
+    func carryingOver(_ previous: Thumbnail) -> Thumbnail {
+        guard case .pending(let ref, _) = self else { return self }
+        if case .fetched(ref, let data) = previous { return .fetched(ref, data) }
+        return .pending(ref, stale: previous.jpeg)
+    }
+}
+
 struct Person: Identifiable, Hashable, Sendable {
     let id: ContactID
     let firstName: String
@@ -113,7 +169,7 @@ struct Person: Identifiable, Hashable, Sendable {
     let nickname: String
     let birthday: PartialDate?
     let isArchived: Bool
-    var thumbnailJPEG: Data?
+    var thumbnail: Thumbnail
     var photo: PhotoRef?
     var details: ContactDetails
     /// In Meerkat's order. Matched exactly, as Meerkat's `circle` filter does.
@@ -339,8 +395,37 @@ struct Directory: Sendable {
     func updatingPhoto(of id: ContactID, to photo: PhotoRef, thumbnail: Data) -> Directory? {
         updating(id) { person in
             person.photo = photo
-            person.thumbnailJPEG = thumbnail
+            person.thumbnail = .inline(thumbnail)
         }
+    }
+
+    /// The pending thumbnails in the order the Contacts list shows them, archived contacts last.
+    var pendingThumbnails: [ThumbnailRef] {
+        let people = people
+        return (people.filter { !$0.isArchived } + people.filter(\.isArchived)).compactMap(\.thumbnail.pending)
+    }
+
+    /// Each person's thumbnail as `Thumbnail.carryingOver` makes it from their thumbnail in `previous`.
+    func carryingThumbnails(from previous: Directory) -> Directory {
+        updatingEveryone { person in
+            guard let before = previous.person(person.id) else { return }
+            person.thumbnail = person.thumbnail.carryingOver(before.thumbnail)
+        }
+    }
+
+    /// Lands fetched thumbnails on the people still waiting for that exact version.
+    func filling(_ fetched: [ThumbnailRef: Data]) -> Directory {
+        updatingEveryone { person in
+            if let ref = person.thumbnail.pending, let data = fetched[ref] { person.thumbnail = .fetched(ref, data) }
+        }
+    }
+
+    private func updatingEveryone(_ change: (inout Person) -> Void) -> Directory {
+        Directory(people: people.map { person in
+            var person = person
+            change(&person)
+            return person
+        }, rows: rows, activities: activities)
     }
 
     private func updating(_ id: ContactID, _ change: (inout Person) -> Void) -> Directory? {

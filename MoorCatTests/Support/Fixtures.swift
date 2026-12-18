@@ -108,6 +108,16 @@ enum Fixture {
         return json(body)
     }
 
+    /// `photo_thumbnail` as Meerkat after 1.8.0 sends it (`models.ThumbnailURL`, #118).
+    static func thumbnailPath(_ id: Int, version: String) -> String {
+        "/api/v1/contacts/\(id)/profile_picture?thumbnail=true&v=\(version)"
+    }
+
+    /// `photo_thumbnail` as Meerkat 1.8.0 sends it.
+    static func thumbnailDataURL(_ jpeg: Data) -> String {
+        "data:image/jpeg;base64,\(jpeg.base64EncodedString())"
+    }
+
     /// Starts like a JPEG; `tag` tells photos apart.
     static func jpeg(_ tag: UInt8 = 0) -> Data {
         Data([0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10, tag, 0xFF, 0xD9])

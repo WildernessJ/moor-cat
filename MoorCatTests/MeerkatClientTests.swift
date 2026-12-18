@@ -114,14 +114,14 @@ import Testing
 
         let alice = try #require(directory.page(for: ContactID(rawValue: 1)))
         #expect(alice.person.birthday == PartialDate(meerkat: "1980-05-06"))
-        #expect(alice.person.thumbnailJPEG == jpeg)
+        #expect(alice.person.thumbnail == .inline(jpeg))
         #expect(alice.outgoing.map(\.caption) == ["Child", "Spouse"])
         #expect(alice.outgoing[0].other == .unlinked(name: "Kid", birthday: PartialDate(meerkat: "--07-08")))
         #expect(alice.outgoing[1].other.displayName == "Bob Smith")
 
         let bob = try #require(directory.page(for: ContactID(rawValue: 2)))
         #expect(bob.person.birthday == nil)
-        #expect(bob.person.thumbnailJPEG == nil)
+        #expect(bob.person.thumbnail == .none)
         #expect(bob.outgoing.isEmpty)
     }
 
@@ -400,6 +400,60 @@ import Testing
         let server = StubServer { _ in .jpeg(body) }
         await #expect(throws: MeerkatError.unexpectedResponse(context: "profile_picture")) {
             try await server.client().profilePicture(of: ContactID(rawValue: 7))
+        }
+    }
+
+    @Test func thumbnailDecodesFromADataURLOrThisContactsPath() async throws {
+        let jpeg = Fixture.jpeg(3)
+        let thumbnails = [
+            Fixture.thumbnailDataURL(jpeg),
+            Fixture.thumbnailPath(2, version: "9b2c"),
+            "/api/v1/contacts/3/profile_picture?v=9b2c&thumbnail=true",
+            "",
+            Fixture.thumbnailPath(4, version: "9b2c"),
+            "/api/v1/contacts/6/photo?thumbnail=true&v=9b2c",
+            "https://elsewhere.example\(Fixture.thumbnailPath(7, version: "9b2c"))",
+            "/api/v1/contacts/8/profile_picture?thumbnail=true",
+            "/api/v1/contacts/9/profile_picture?thumbnail=true&v=",
+            "/api/v1/contacts/10/profile_picture?thumbnail=false&v=9b2c",
+        ]
+        let contacts = thumbnails.enumerated().map { Fixture.contact($0 + 1, "C\($0 + 1)", thumbnail: $1) }
+        let body = Fixture.page(contacts, total: contacts.count)
+        let server = StubServer { _ in .init(status: 200, body: body) }
+
+        let directory = try await server.client().directory()
+
+        func thumbnail(_ id: UInt) -> Thumbnail? { directory.person(ContactID(rawValue: id))?.thumbnail }
+        #expect(thumbnail(1) == .inline(jpeg))
+        for id: UInt in [2, 3] {
+            let ref = try #require(ThumbnailRef(contact: ContactID(rawValue: id), version: "9b2c"))
+            #expect(thumbnail(id) == .pending(ref, stale: nil))
+        }
+        for id: UInt in 4...10 {
+            #expect(thumbnail(id) == Thumbnail.none, "contact \(id)")
+        }
+        #expect(server.requests.count == 1, "decoding fetches nothing")
+    }
+
+    @Test func thumbnailFetchesThisContactsVersionWithTheToken() async throws {
+        let server = StubServer { _ in .jpeg(Fixture.jpeg(7)) }
+        let ref = try #require(ThumbnailRef(contact: ContactID(rawValue: 7), version: "9b2c"))
+
+        let thumbnail = try await server.client().thumbnail(ref)
+
+        #expect(thumbnail.data == Fixture.jpeg(7))
+        let request = try #require(server.requests.first)
+        #expect(request.url?.path() == "/api/v1/contacts/7/profile_picture")
+        let query = URLComponents(url: try #require(request.url), resolvingAgainstBaseURL: false)?.queryItems
+        #expect(Set(query ?? []) == [URLQueryItem(name: "thumbnail", value: "true"), URLQueryItem(name: "v", value: "9b2c")])
+        #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer \(StubServer.token)")
+    }
+
+    @Test func thumbnailRejectsANonJPEGBody() async throws {
+        let server = StubServer { _ in .jpeg(Data("<html>Sign in</html>".utf8)) }
+        let ref = try #require(ThumbnailRef(contact: ContactID(rawValue: 7), version: "9b2c"))
+        await #expect(throws: MeerkatError.unexpectedResponse(context: "thumbnail")) {
+            try await server.client().thumbnail(ref)
         }
     }
 
