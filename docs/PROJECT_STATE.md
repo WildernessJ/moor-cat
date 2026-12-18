@@ -1,6 +1,6 @@
 # Project State — Moor Cat
 
-_Last updated: 2026-12-13_
+_Last updated: 2026-12-18_
 
 ## Live now
 - Nothing is released; the GitHub repo is private. Goals: `docs/GOALS.md`.
@@ -26,21 +26,20 @@ _Last updated: 2026-12-13_
 - App Store paperwork is ready: export compliance (ADR-0006), privacy manifest and "Data Not
   Collected" (ADR-0010), the icon (`design/README.md`) and `PRIVACY.md`. The listing draft is on
   #28. Screenshots (6.9-inch, dev data, retaken 2026-12-13 with the badge) are only on Jason's
-  Mac in `build/AppStoreShots/`. The test that takes them is not in the repo (`docs/PITFALLS.md`).
+  Mac in `build/AppStoreShots/`. The test that takes them is not in the repo (#117).
 - Dev server (#32, access in `CLAUDE.local.md`): 1,007 made-up contacts from `make seed-dev`.
   A full `make live-check` takes about 45 minutes; the last full run (2026-12-07) found 0 mismatches.
 
 ## Next up
 Jason, 2026-12-13: keep building while the GitHub Support ticket (Holds) is open. Whatever is
 merged when it clears ships in 1.0; work still open waits for 1.1.
-1. Release: `[session]` #28 enter the listing and screenshots in App Store Connect (Jason; the
-   privacy URL needs the public repo); `[session]` #29 make the repo public, then submit 1.0.
+1. Release: `[session]` #29 make the repo public (the Support purge is done); `[session]` #28
+   enter the listing and screenshots in App Store Connect (Jason; the privacy URL needs the
+   public repo); then submit 1.0.
+2. After 1.0: `[session]` #117 commit the App Store screenshot test, with a `make` target.
 
 ## Holds
-- #29 public repo waits on a GitHub Support ticket (opened 2026-12-12) to drop the pre-rewrite
-  commits from 16 PR refs (#92 to #112). Done when the old commit `8408b9b` answers 404 on GitHub
-  (it still answered on 2026-12-13); then delete the local pre-rewrite bundle beside the repo.
-- Fork Meerkat or not: revisit Wednesday 2026-12-16. Jason is watching meerkat-crm#256 (no
+- Fork Meerkat or not: the revisit was due 2026-12-16; no outcome is recorded. Jason is watching meerkat-crm#256 (no
   answer to the 2026-12-09 "has development stopped?" post) and prefers not to fork. Upstream
   `main` already holds the photo delete endpoint and the #85 changes but no release has them.
 - `[session]` #114 remove a profile photo: Meerkat 1.8.0 has no way to do it, in the API or the
@@ -51,6 +50,9 @@ merged when it clears ships in 1.0; work still open waits for 1.1.
 - Jason's own Meerkat use is on trial; it waits on meerkat-crm#345.
 
 ## Unverified
+- PR refs #3 to #87 on GitHub still serve the original `design/logo-source.jpg`. Its C2PA data
+  says only "Created by Google Generative AI", with no personal data. The 2026-12-12 Support
+  ticket did not cover these refs. Jason has not decided whether that matters before #29.
 - The Reminders badge (#61) changing at local midnight in a running app.
 - Live UI test flakes, not filed: the Maps step fails (`Failed to tap "detail-map"`) and stops
   the run; likely fix is `swipeDown()` before `scrollTo(address, app)`. The Settings Timeline
