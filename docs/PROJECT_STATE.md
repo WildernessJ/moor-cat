@@ -26,9 +26,9 @@ _Last updated: 2026-12-18_
   and a relaunch sent no thumbnail requests.
 - Supported Meerkat: 1.8.0 and later (ADR-0012). Snapshot format is 13.
 - Debug builds are a separate app, Moor Cat Dev (`org.holdy.moorcat.dev`, PR #95).
-- TestFlight (#18): build `20261213.2308` (commit `8f5442b`) is on the phone, with the photo crop
-  and the Reminders badge. Jason checked it on 2026-12-13: crop, badge, sign-in, an edit, and the
-  token survives a force-quit and relaunch.
+- TestFlight (#18): build `20261218.2150` (commit `bc88d49`) is on the phone, with #118. Jason
+  checked it on 2026-12-18 against his own 1.8.0 server: thumbnails, the update kept him signed
+  in, and an edit (a note). This is the 1.0 candidate.
 - App Store paperwork is ready: export compliance (ADR-0006), privacy manifest and "Data Not
   Collected" (ADR-0010), the icon (`design/README.md`) and `PRIVACY.md`. The listing draft is on
   #28. Screenshots (6.9-inch, dev data, retaken 2026-12-13 with the badge) are only on Jason's
@@ -39,14 +39,13 @@ _Last updated: 2026-12-18_
 ## Next up
 Jason, 2026-12-18: march to the public 1.0 release, whatever upstream does (meerkat-crm#256
 now names the app). Do the groups in order.
-1. Last check for 1.0: a TestFlight build with #118, and Jason's check of it on the phone.
-2. Go public: `[session]` #29 make the repo public (the Support purge is done); `[session]` #119
+1. Go public: `[session]` #29 make the repo public (the Support purge is done); `[session]` #119
    CI on every pull request (free once public); then Jason turns on branch protection for
    `main`: pull request and passing CI required, admin bypass for checkpoint commits.
-3. Submit: `[session]` #28 enter the listing and screenshots in App Store Connect (Jason; the
-   privacy URL needs the public repo), submit the #118 build to App Review; `[session]` #120 tag
+2. Submit: `[session]` #28 enter the listing and screenshots in App Store Connect (Jason; the
+   privacy URL needs the public repo), submit build `20261218.2150` to App Review; `[session]` #120 tag
    that commit `v1.0.0` and make a GitHub release.
-4. After 1.0: `[session]` #117 commit the App Store screenshot test; `[session]` #85 when Meerkat
+3. After 1.0: `[session]` #117 commit the App Store screenshot test; `[session]` #85 when Meerkat
    releases.
 
 ## Holds
