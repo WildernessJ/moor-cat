@@ -43,7 +43,8 @@ WildernessJ/moor-cat (private until release); MIT license (ADR-0001). Meant for 
   arguments): `make live-check` compares derived relationships (with their gender), job order and
   notes with Meerkat's per-contact endpoints, derived activity participants with `GET /activities`,
   reminders with `GET /reminders`, circle members with `GET /contacts?circle=`, and journal notes
-  with `GET /notes`;
+  with `GET /notes`, and checks that every contact with a photo has a thumbnail, fetching each one
+  a server sends as a path (#118);
   `make live-ui-test` drives the app on the simulator and saves screenshots to
   `build/LiveUI-*.xcresult`. With `MEERKAT_USERNAME` and `MEERKAT_PASSWORD` also set, live-check
   creates a token by password sign-in, uses it, revokes it and expects 401, and the live UI test
