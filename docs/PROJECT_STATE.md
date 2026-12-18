@@ -21,7 +21,9 @@ _Last updated: 2026-12-18_
 - Thumbnails as paths (#118, PR #121, merged 2026-12-18; ADR-0015): the app reads 1.8.0's data
   URLs and the paths on upstream `main`, and fetches paths after each refresh, paced under the
   rate limit. Checked on a Meerkat built from `main` with a copy of the dev data: live-check
-  fetched 295 paths; the app fetched 297 with no 429. Not yet on the phone.
+  fetched 295 paths; the app fetched 297 with no 429. Jason checked it on the phone in Moor Cat
+  Dev (2026-12-18): 295 thumbnails in about 3.5 minutes, no 429, a note saved during the fill,
+  and a relaunch sent no thumbnail requests.
 - Supported Meerkat: 1.8.0 and later (ADR-0012). Snapshot format is 13.
 - Debug builds are a separate app, Moor Cat Dev (`org.holdy.moorcat.dev`, PR #95).
 - TestFlight (#18): build `20261213.2308` (commit `8f5442b`) is on the phone, with the photo crop
@@ -37,7 +39,7 @@ _Last updated: 2026-12-18_
 ## Next up
 Jason, 2026-12-18: march to the public 1.0 release, whatever upstream does (meerkat-crm#256
 now names the app). Do the groups in order.
-1. Last check for 1.0: a TestFlight build with #118, and Jason's phone check (Unverified).
+1. Last check for 1.0: a TestFlight build with #118, and Jason's check of it on the phone.
 2. Go public: `[session]` #29 make the repo public (the Support purge is done); `[session]` #119
    CI on every pull request (free once public); then Jason turns on branch protection for
    `main`: pull request and passing CI required, admin bypass for checkpoint commits.
@@ -48,8 +50,6 @@ now names the app). Do the groups in order.
    releases.
 
 ## Holds
-- A throwaway Meerkat built from upstream `main` (`485781e`), with a copy of the dev data, stays
-  up for the #118 phone check; then tear it down. Its parts are in `CLAUDE.local.md`.
 - Fork Meerkat: no (ADR-0014). Waits on an answer in meerkat-crm#256 to Jason's release
   request (2026-12-18). Trigger to reopen: no upstream merge or release by 2027-01-31.
 - `[session]` #114 remove a profile photo: Meerkat 1.8.0 has no way to do it, in the API or the
@@ -80,7 +80,5 @@ now names the app). Do the groups in order.
 - Whether Jason's servers set `TRUSTED_PROXIES` (`docs/meerkat-api-1.8.0.md` §7). The image's own
   nginx sends every request to the backend from `127.0.0.1` (seen on the `main` build, 2026-12-18),
   so all clients of one server may share one rate-limit bucket.
-- #118 on the phone: thumbnails fill on the dev server (1.8.0) and, optionally, on the throwaway
-  server built from upstream `main` (Holds).
 - Live UI test: the Birthdays step expects a "Relationships" heading, so it fails on a day whose
   first birthday contact has none (2026-12-18). Not filed.
