@@ -26,6 +26,10 @@ final class AppModel {
     private var rateLimitedAt: Date?
     static let rateLimitPause: TimeInterval = 60
     private(set) var revocation: Task<Void, Never>?
+    /// The running thumbnail fill (#118); tests await it.
+    private(set) var thumbnailFill: Task<Void, Never>?
+    private let thumbnailPacing: ThumbnailPacing
+    private static let thumbnailBatch = 20
     /// Writes landed while a refresh was in flight. That refresh may have read the server before
     /// them, so its result gets them again.
     private var landedPatches: [(Snapshot) -> Snapshot?] = []
@@ -33,10 +37,11 @@ final class AppModel {
 
     /// Does no file I/O: the unit-test host builds one too.
     init(store: any CredentialStore = KeychainCredentialStore(), snapshotFolder: URL,
-         stubProtocols: [AnyClass] = []) {
+         stubProtocols: [AnyClass] = [], thumbnailPacing: ThumbnailPacing = .meerkat) {
         self.store = store
         file = SnapshotFile(folder: snapshotFolder)
         self.stubProtocols = stubProtocols
+        self.thumbnailPacing = thumbnailPacing
         if let credentials = try? store.load() {
             let client = MeerkatClient(credentials: credentials, stubProtocols: stubProtocols)
             account = Account(credentials, client: client, snapshotFolder: snapshotFolder)
@@ -226,8 +231,11 @@ final class AppModel {
         }
         landedPatches = []
         do throws(MeerkatError) {
-            let fresh = try await account.client.snapshot()
+            var fresh = try await account.client.snapshot()
             guard !Task.isCancelled else { return }
+            if let snapshot {
+                fresh = fresh.replacing(directory: fresh.directory.carryingThumbnails(from: snapshot.directory))
+            }
             // A patch the server data already holds is a no-op: patches upsert and delete by id.
             let current = landedPatches.reduce(fresh) { $1($0) ?? $0 }
             landedPatches = []
@@ -236,6 +244,7 @@ final class AppModel {
             rateLimitedAt = nil
             await persist(current, for: account)
             await account.photos.retain(current.directory)
+            fillThumbnails(for: account)
         } catch .tokenRejected {
             guard !Task.isCancelled else { return }
             forgetCredentials(notice: Self.message(for: .tokenRejected))
@@ -244,6 +253,46 @@ final class AppModel {
             refreshError = error
             if error == .rateLimited { rateLimitedAt = .now }
         }
+    }
+
+    /// Fetches the pending thumbnails in list order, so the top of the Contacts list fills first, and
+    /// lands them in batches. A missing or unreadable one stays pending for the next refresh. A 429
+    /// or a lost connection stops the fill; a sign-out or the next refresh cancels it.
+    private func fillThumbnails(for account: Account) {
+        thumbnailFill?.cancel()
+        let pending = directory.pendingThumbnails
+        guard !pending.isEmpty else {
+            thumbnailFill = nil
+            return
+        }
+        let credentials = account.client.credentials
+        let pacing = thumbnailPacing
+        thumbnailFill = Task {
+            var fetched: [ThumbnailRef: Data] = [:]
+            fetching: for (index, ref) in pending.enumerated() {
+                try? await Task.sleep(for: pacing.delay(before: index))
+                if Task.isCancelled { return }
+                do throws(MeerkatError) {
+                    fetched[ref] = try await account.client.thumbnail(ref).data
+                } catch .notFound, .unexpectedResponse, .server {
+                    continue
+                } catch {
+                    if error == .rateLimited { rateLimitedAt = .now }
+                    break fetching
+                }
+                if fetched.count == Self.thumbnailBatch {
+                    await landThumbnails(fetched, for: credentials)
+                    fetched = [:]
+                }
+            }
+            if Task.isCancelled { return }
+            await landThumbnails(fetched, for: credentials)
+        }
+    }
+
+    private func landThumbnails(_ fetched: [ThumbnailRef: Data], for credentials: Credentials) async {
+        guard !fetched.isEmpty else { return }
+        await land(for: credentials) { $0.replacing(directory: $0.directory.filling(fetched)) }
     }
 
     private func persist(_ snapshot: Snapshot, for account: Account) async {
@@ -274,6 +323,8 @@ final class AppModel {
         account?.photos.close()
         inFlight?.cancel()
         inFlight = nil
+        thumbnailFill?.cancel()
+        thumbnailFill = nil
         account = nil
         snapshot = nil
         refreshError = nil
@@ -337,6 +388,19 @@ final class AppModel {
     static func unrevokedNotice(_ token: MintedToken) -> String {
         "Signed out, but Moor Cat couldn't delete its API token “\(token.name)” on the server. Delete it in Meerkat's settings."
     }
+}
+
+/// Meerkat's limiter (`backend/middleware/rate_limiter.go`, 1.8.0 and later) gives each address a
+/// bucket of 500 requests that refills one every 600 ms. The fill sends `burst` at once, well inside
+/// the bucket, then one per `interval`, slower than the refill, so the bucket never drains and a
+/// refresh or an edit still gets through.
+struct ThumbnailPacing: Sendable {
+    let burst: Int
+    let interval: Duration
+
+    static let meerkat = ThumbnailPacing(burst: 50, interval: .seconds(1))
+
+    func delay(before index: Int) -> Duration { index < burst ? .zero : interval }
 }
 
 /// Everything one account owns, built in one place, so a refresh or a photo request reads and

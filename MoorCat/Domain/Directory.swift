@@ -152,6 +152,14 @@ enum Thumbnail: Hashable, Sendable {
     var pending: ThumbnailRef? {
         if case .pending(let ref, _) = self { ref } else { nil }
     }
+
+    /// A fresh refresh's value, given what the row held before: the same version keeps its bytes
+    /// with no request, and any other keeps showing the old picture until its fetch lands.
+    func carryingOver(_ previous: Thumbnail) -> Thumbnail {
+        guard case .pending(let ref, _) = self else { return self }
+        if case .fetched(ref, let data) = previous { return .fetched(ref, data) }
+        return .pending(ref, stale: previous.jpeg)
+    }
 }
 
 struct Person: Identifiable, Hashable, Sendable {
@@ -389,6 +397,35 @@ struct Directory: Sendable {
             person.photo = photo
             person.thumbnail = .inline(thumbnail)
         }
+    }
+
+    /// The pending thumbnails in the order the Contacts list shows them, archived contacts last.
+    var pendingThumbnails: [ThumbnailRef] {
+        let people = people
+        return (people.filter { !$0.isArchived } + people.filter(\.isArchived)).compactMap(\.thumbnail.pending)
+    }
+
+    /// Each person's thumbnail as `Thumbnail.carryingOver` makes it from their thumbnail in `previous`.
+    func carryingThumbnails(from previous: Directory) -> Directory {
+        updatingEveryone { person in
+            guard let before = previous.person(person.id) else { return }
+            person.thumbnail = person.thumbnail.carryingOver(before.thumbnail)
+        }
+    }
+
+    /// Lands fetched thumbnails on the people still waiting for that exact version.
+    func filling(_ fetched: [ThumbnailRef: Data]) -> Directory {
+        updatingEveryone { person in
+            if let ref = person.thumbnail.pending, let data = fetched[ref] { person.thumbnail = .fetched(ref, data) }
+        }
+    }
+
+    private func updatingEveryone(_ change: (inout Person) -> Void) -> Directory {
+        Directory(people: people.map { person in
+            var person = person
+            change(&person)
+            return person
+        }, rows: rows, activities: activities)
     }
 
     private func updating(_ id: ContactID, _ change: (inout Person) -> Void) -> Directory? {
