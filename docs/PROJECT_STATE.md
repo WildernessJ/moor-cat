@@ -31,20 +31,27 @@ _Last updated: 2026-12-18_
   A full `make live-check` takes about 45 minutes; the last full run (2026-12-07) found 0 mismatches.
 
 ## Next up
-Jason, 2026-12-13: keep building while the GitHub Support ticket (Holds) is open. Whatever is
-merged when it clears ships in 1.0; work still open waits for 1.1.
-1. Release: `[session]` #29 make the repo public (the Support purge is done); `[session]` #28
-   enter the listing and screenshots in App Store Connect (Jason; the privacy URL needs the
-   public repo); then submit 1.0.
-2. After 1.0: `[session]` #117 commit the App Store screenshot test, with a `make` target.
+Jason, 2026-12-18: march to the public 1.0 release, whatever upstream does (meerkat-crm#256
+now names the app). Do the groups in order.
+1. Last code for 1.0: `[pstack]` #118 accept `photo_thumbnail` as a path as well as a data URL,
+   so the next Meerkat release does not blank 1.0's thumbnails. Then a TestFlight build and a
+   phone check.
+2. Go public: `[session]` #29 make the repo public (the Support purge is done); `[session]` #119
+   CI on every pull request (free once public); then Jason turns on branch protection for
+   `main`: pull request and passing CI required, admin bypass for checkpoint commits.
+3. Submit: `[session]` #28 enter the listing and screenshots in App Store Connect (Jason; the
+   privacy URL needs the public repo), submit the #118 build to App Review; `[session]` #120 tag
+   that commit `v1.0.0` and make a GitHub release.
+4. After 1.0: `[session]` #117 commit the App Store screenshot test; `[session]` #85 when Meerkat
+   releases.
 
 ## Holds
-- Fork Meerkat or not: the revisit was due 2026-12-16; no outcome is recorded. Jason is watching meerkat-crm#256 (no
-  answer to the 2026-12-09 "has development stopped?" post) and prefers not to fork. Upstream
-  `main` already holds the photo delete endpoint and the #85 changes but no release has them.
+- Fork Meerkat: no (ADR-0014). Waits on an answer in meerkat-crm#256 to Jason's release
+  request (2026-12-18). Trigger to reopen: no upstream merge or release by 2027-01-31.
 - `[session]` #114 remove a profile photo: Meerkat 1.8.0 has no way to do it, in the API or the
   web app; waits on a release with `DELETE /contacts/:id/profile_picture`.
-- `[session]` #85 waits on the next Meerkat release (`photo_thumbnail` as a path, new keys).
+- `[session]` #85 new user-settable keys wait on the next Meerkat release (the thumbnail path is
+  #118).
 - `[session]` #90 (seed-dev diary text for journal notes) waits for the next dev reseed.
 - OIDC sign-in waits on meerkat-crm#348. Until then OIDC accounts paste a token.
 - Jason's own Meerkat use is on trial; it waits on meerkat-crm#345.
