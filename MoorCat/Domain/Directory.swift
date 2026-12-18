@@ -459,6 +459,24 @@ struct Directory: Sendable {
         Directory(people: people, rows: rows.filter { $0.id != id }, activities: activities)
     }
 
+    /// The directory after Meerkat 1.8.0 deletes the contact (`DeleteContactCascade`): the person
+    /// and their own rows go, other contacts' rows to them stay unlinked with their own name,
+    /// birthday and gender, and every activity stays without them. Their notes, reminders and jobs
+    /// go with the person. Idempotent; an unknown id changes nothing.
+    func removingPerson(_ id: ContactID) -> Directory {
+        let rows = rows.filter { $0.owner != id }.map { row in
+            guard row.linked == id else { return row }
+            return RelationshipRow(id: row.id, owner: row.owner, label: row.label, linked: nil, name: row.name,
+                                   birthday: row.birthday, gender: row.gender)
+        }
+        let activities = activities.map { activity in
+            guard activity.participants.contains(id) else { return activity }
+            return Activity(id: activity.id, title: activity.title, date: activity.date, location: activity.location,
+                            description: activity.description, participants: activity.participants.subtracting([id]))
+        }
+        return Directory(people: people.filter { $0.id != id }, rows: rows, activities: activities)
+    }
+
     func person(_ id: ContactID) -> Person? { peopleByID[id] }
 
     private func resolve(_ id: ContactID?, _ row: RelationshipRow) -> RelatedPerson {

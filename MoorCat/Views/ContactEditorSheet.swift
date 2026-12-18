@@ -2,13 +2,14 @@ import SwiftUI
 
 /// Edits one contact's fields, custom fields and circles, or makes a new contact. The sections
 /// follow the contact page, and a field shows when the account enables it, as there. Like
-/// `NoteEditorSheet`, the editor owns every request, and Save runs in its own `Task`.
+/// `NoteEditorSheet`, the editor owns every request, and Save and Delete run in their own `Task`.
 struct ContactEditorSheet: View {
     @Bindable var editor: RecordEditor<ContactResource>
     /// Gets the saved contact's id before the sheet closes.
     var onSaved: (ContactID) -> Void = { _ in }
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
+    @State private var confirmingDelete = false
 
     var body: some View {
         NavigationStack {
@@ -36,8 +37,14 @@ struct ContactEditorSheet: View {
                 }
             }
             .editorAlert(editor, noun: "contact", dismiss: dismiss)
+            .confirmationDialog(deleteConfirmation.title, isPresented: $confirmingDelete, titleVisibility: .visible) {
+                Button("Delete Contact", role: .destructive) { Task { await editor.delete() } }
+                    .accessibilityIdentifier("contact-editor-confirm-delete")
+            } message: {
+                Text(deleteConfirmation.message)
+            }
         }
-        .interactiveDismissDisabled(editor.hasChanges || editor.phase == .saving)
+        .interactiveDismissDisabled(editor.hasChanges || editor.phase == .saving || editor.phase == .deleting)
         .task { await editor.open() }
         .onChange(of: editor.phase) { _, phase in
             guard phase == .finished else { return }
@@ -117,8 +124,20 @@ struct ContactEditorSheet: View {
                 }
             }
             CirclesSection(circles: $editor.draft.circles, known: model.directory.circles)
+            if editor.phase == .deleting {
+                Section { ProgressView("Deleting…") }
+            } else if editor.canDelete {
+                Section {
+                    Button("Delete Contact", role: .destructive) { confirmingDelete = true }
+                        .accessibilityIdentifier("contact-editor-delete")
+                }
+            }
         }
         .disabled(!editor.isEditable)
+    }
+
+    private var deleteConfirmation: (title: String, message: String) {
+        ContactResource.deleteConfirmation(name: editor.record?.displayName ?? "this contact")
     }
 
     /// Off clears the date, as Meerkat's web UI does on save.

@@ -96,6 +96,11 @@ final class RecordEditor<R: EditableResource>: Identifiable {
         if isEditable, case .opened = subject { true } else { false }
     }
 
+    /// The server's copy the form started from, which Delete removes; nil until opened and for a new record.
+    var record: R.Value? {
+        if case .opened(let copy) = subject { copy.value } else { nil }
+    }
+
     func open() async {
         guard phase == .opening, case .unopened(let key) = subject else { return }
         alert = nil

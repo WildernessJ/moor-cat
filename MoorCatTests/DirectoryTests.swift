@@ -287,6 +287,55 @@ import Testing
         #expect(directory.page(for: id(2))?.activities.map(\.activity.title) == ["New"])
     }
 
+    /// Meerkat 1.8.0's `DeleteContactCascade`, as Bob's delete leaves the others' pages.
+    @Test func removingAPersonUnlinksTheirTiesAndKeepsSharedActivities() throws {
+        let directory = Directory(
+            people: [person(1, "Alice"), person(2, "Bob"), person(3, "Carol")],
+            rows: [
+                row(10, owner: 1, "Spouse", linked: 2, name: "Robert", birthday: "1980-02-03", gender: "male"),
+                row(11, owner: 2, "Child", linked: 3, name: "Carol"),
+                row(12, owner: 2, "Friend", name: "Dan"),
+                row(13, owner: 3, "Parent", linked: 1, name: "Alice"),
+            ],
+            activities: [
+                activity(20, "2026-11-15T00:00:00Z", with: [1, 2]),
+                activity(21, "2026-11-16T00:00:00Z", with: [2]),
+                activity(22, "2026-11-17T00:00:00Z", with: [1, 3]),
+            ]
+        )
+
+        let once = directory.removingPerson(id(2))
+        let twice = once.removingPerson(id(2))
+
+        for removed in [once, twice] {
+            #expect(removed.person(id(2)) == nil)
+            #expect(removed.page(for: id(2)) == nil)
+            #expect(removed.people.map(\.firstName) == ["Alice", "Carol"])
+            let alice = try #require(removed.page(for: id(1)))
+            #expect(alice.outgoing.map(\.other) == [.unlinked(name: "Robert", birthday: PartialDate(meerkat: "1980-02-03"),
+                                                              gender: "male")])
+            #expect(alice.outgoing.map(\.caption) == ["Spouse"])
+            #expect(removed.page(for: id(3))?.incoming.isEmpty == true, "Bob's own row to Carol is gone")
+            #expect(removed.rows.map(\.id) == [10, 13], "Bob's own rows are gone")
+            #expect(alice.activities.map(\.id) == [22, 20])
+            #expect(alice.activities.first { $0.id == 20 }?.others == [])
+            #expect(removed.activities.map(\.id) == [22, 21, 20], "an activity left with no one stays")
+            #expect(removed.activities.first { $0.id == 21 }?.participants == [])
+        }
+        #expect(twice.rows == once.rows)
+        #expect(twice.activities == once.activities)
+        #expect(twice.people == once.people)
+    }
+
+    @Test func removingAnUnknownPersonChangesNothing() {
+        let directory = Directory(people: [person(1, "Alice")], rows: [row(10, owner: 1, "Child", linked: 9, name: "Kim")],
+                                  activities: [activity(20, "2026-11-15T00:00:00Z", with: [1, 8])])
+        let removed = directory.removingPerson(id(7))
+        #expect(removed.people == directory.people)
+        #expect(removed.rows == directory.rows)
+        #expect(removed.activities == directory.activities)
+    }
+
     /// Meerkat 1.8.0's `contactDisplayName(contact, { nickname: true })`.
     @Test func displayNameIsFirstQuotedNicknameLastAndNeverEmpty() {
         #expect(person(1, "Robert", nickname: "Bob").displayName == "Robert \"Bob\" Smith")

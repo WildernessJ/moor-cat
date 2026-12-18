@@ -215,7 +215,32 @@ private func adaDraft() throws -> ContactDraft {
             #expect(patched.directory.people.count == 2)
         }
         #expect(once.directory.person(adaID) == twice.directory.person(adaID))
-        #expect(ContactResource.patch(twice, .deleted(reply)) == nil, "a refresh removes a deleted contact")
+    }
+
+    @Test func theDeletePatchTakesTheContactOffTheRemindersAndBirthdays() throws {
+        let held = try #require(ContactResource.parse(jsonObject(ada())))
+        let grace = try #require(ContactResource.parse(jsonObject(Fixture.contact(4, "Grace", last: "Hopper",
+                                                                                  birthday: "1906-12-09"))))
+        let snapshot = Snapshot(directory: Directory(people: [held, grace], rows: []), journal: Journal([]),
+                                fieldSettings: .default, fetchedAt: .now)
+        let today = CalendarDay(2026, 12, 1)
+        #expect(snapshot.reminderAgenda(today: today).flatMap(\.reminders).map(\.person.id) == [adaID])
+        #expect(snapshot.upcomingBirthdays(from: today).map(\.id) == [.contact(grace.id), .contact(adaID)])
+
+        let patched = try #require(ContactResource.patch(snapshot, .deleted(held)))
+
+        #expect(patched.directory.person(adaID) == nil)
+        #expect(patched.reminderAgenda(today: today).isEmpty)
+        #expect(patched.dueReminderCount(today: CalendarDay(2026, 12, 31)) == 0)
+        #expect(patched.upcomingBirthdays(from: today).map(\.id) == [.contact(grace.id)])
+    }
+
+    @Test func theDeleteConfirmationNamesTheContactAndWhatGoesWithIt() {
+        let confirmation = ContactResource.deleteConfirmation(name: "Ada Lovelace")
+        #expect(confirmation.title == "Delete Ada Lovelace?")
+        #expect(confirmation.message == "Meerkat also deletes the notes, reminders, jobs and relationships of Ada Lovelace. "
+            + "Activities stay, without Ada Lovelace. Other contacts keep their relationships to Ada Lovelace, "
+            + "unlinked. This can't be undone.")
     }
 
     @Test func thePatchAddsANewContact() throws {
@@ -478,5 +503,54 @@ private func adaDraft() throws -> ContactDraft {
         #expect(editor.savedKey == id)
         #expect(model.directory.person(id)?.displayName == "Grace Hopper")
         #expect(model.directory.page(for: id) != nil)
+    }
+
+    @Test func deleteChecksTheServerCopyThenDeletesAndTakesTheContactOffThePage() async throws {
+        let server = ContactServer(contacts: [ada()])
+        let model = await signedIn(server)
+        let editor = try #require(model.editor(EditTarget<ContactResource>.existing(adaID)))
+        await editor.open()
+        #expect(editor.canDelete)
+        #expect(editor.record?.displayName == "Ada \"Countess\" Lovelace")
+        let start = server.requests.count
+
+        await editor.delete()
+
+        #expect(editor.phase == .finished)
+        #expect(editor.alert == nil)
+        #expect(methods(server, after: start) == ["GET /api/v1/contacts/3", "DELETE /api/v1/contacts/3"])
+        #expect(server.contact(3) == nil)
+        #expect(model.directory.page(for: adaID) == nil)
+        #expect(model.snapshot?.reminderAgenda(today: CalendarDay(2026, 12, 1)).isEmpty == true)
+    }
+
+    @Test func aContactChangedSinceItOpenedIsNotDeleted() async throws {
+        let server = ContactServer(contacts: [ada()])
+        let model = await signedIn(server)
+        let editor = try #require(model.editor(EditTarget<ContactResource>.existing(adaID)))
+        await editor.open()
+        server.edit(3) { $0["lastname"] = .string("King") }
+
+        await editor.delete()
+
+        #expect(editor.alert == .changed)
+        #expect(editor.phase == .editing)
+        #expect(server.writes.isEmpty)
+        #expect(model.directory.person(adaID) != nil)
+    }
+
+    @Test func aContactAlreadyGoneLandsAsDeleted() async throws {
+        let server = ContactServer(contacts: [ada()])
+        let model = await signedIn(server)
+        let editor = try #require(model.editor(EditTarget<ContactResource>.existing(adaID)))
+        await editor.open()
+        server.remove(3)
+
+        await editor.delete()
+
+        #expect(editor.phase == .finished)
+        #expect(editor.alert == nil)
+        #expect(server.writes.isEmpty)
+        #expect(model.directory.person(adaID) == nil)
     }
 }

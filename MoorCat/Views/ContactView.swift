@@ -4,6 +4,7 @@ import SwiftUI
 struct ContactView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.installedMaps) private var installedMaps
+    @Environment(\.dismiss) private var dismiss
     @AppStorage() private var mapsChoice: MapsApp
     @AppStorage() private var historyLayout: ContactHistoryLayout
     @State private var noteEditor: RecordEditor<NoteResource>?
@@ -18,6 +19,14 @@ struct ContactView: View {
     let id: ContactID
 
     var body: some View {
+        content
+            // Outside `content`, so the sheet stays up while a delete lands, then the page closes.
+            .sheet(item: $contactEditor, onDismiss: { if model.directory.person(id) == nil { dismiss() } }) {
+                ContactEditorSheet(editor: $0)
+            }
+    }
+
+    @ViewBuilder private var content: some View {
         if let page = model.directory.page(for: id) {
             let settings = model.snapshot?.fieldSettings ?? .default
             let sections = detailSections(for: page.person, settings: settings,
@@ -86,7 +95,6 @@ struct ContactView: View {
                         .accessibilityIdentifier("contact-edit")
                 }
             }
-            .sheet(item: $contactEditor) { ContactEditorSheet(editor: $0) }
             .sheet(item: $noteEditor) { NoteEditorSheet(editor: $0) }
             .sheet(item: $reminderEditor) { ReminderEditorSheet(editor: $0) }
             .sheet(item: $activityEditor) { ActivityEditorSheet(editor: $0) }
