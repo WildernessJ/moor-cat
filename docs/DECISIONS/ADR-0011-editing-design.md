@@ -1,5 +1,5 @@
 ---
-status: Accepted
+status: Accepted (2026-12-18: its "no contact delete" part is superseded by ADR-0016)
 date: 2026-12-09
 deciders: Jason (accepted 2026-12-09, issue #76); Claude (read Meerkat 1.5.0 and 1.8.0 write handlers)
 phase: —

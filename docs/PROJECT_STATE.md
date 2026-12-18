@@ -5,7 +5,7 @@ _Last updated: 2026-12-18_
 ## Live now
 - Nothing is released; the GitHub repo is private. Goals: `docs/GOALS.md`.
 - Editable, each checked by Jason on the phone in Moor Cat Dev: notes (#77), reminders (#78),
-  activities (#79), contacts with create but no delete (#80, ADR-0011), relationships (outgoing
+  activities (#79), contacts with create but no delete yet (#80; #122 adds delete), relationships (outgoing
   ties only, #81), jobs (#82; a save patches the contact's four job fields with a port of
   Meerkat's `MostRecentOpenEntry`), profile photo change (#83).
 - Photo crop (#113, PR #115, merged 2026-12-13): after `PhotosPicker`, a "Move and Scale" screen
@@ -28,7 +28,7 @@ _Last updated: 2026-12-18_
 - Debug builds are a separate app, Moor Cat Dev (`org.holdy.moorcat.dev`, PR #95).
 - TestFlight (#18): build `20261218.2150` (commit `bc88d49`) is on the phone, with #118. Jason
   checked it on 2026-12-18 against his own 1.8.0 server: thumbnails, the update kept him signed
-  in, and an edit (a note). This is the 1.0 candidate.
+  in, and an edit (a note).
 - App Store paperwork is ready: export compliance (ADR-0006), privacy manifest and "Data Not
   Collected" (ADR-0010), the icon (`design/README.md`) and `PRIVACY.md`. The listing draft is on
   #28. Screenshots (6.9-inch, dev data, retaken 2026-12-13 with the badge) are only on Jason's
@@ -39,14 +39,18 @@ _Last updated: 2026-12-18_
 ## Next up
 Jason, 2026-12-18: march to the public 1.0 release, whatever upstream does (meerkat-crm#256
 now names the app). Do the groups in order.
-1. Go public: `[session]` #29 make the repo public (the Support purge is done); `[session]` #119
+1. Parity for 1.0 (ADR-0016, group A): `[pstack]` #122 delete a contact, with a confirmation;
+   `[pstack]` #123 birthday reminders follow a birthday edit (a bug) and an on/off switch;
+   `[pstack]` #124 archive and unarchive; `[pstack]` #125 skip a recurring reminder. Then a
+   TestFlight build and Jason's phone check.
+2. Go public: `[session]` #29 make the repo public (the Support purge is done); `[session]` #119
    CI on every pull request (free once public); then Jason turns on branch protection for
    `main`: pull request and passing CI required, admin bypass for checkpoint commits.
-2. Submit: `[session]` #28 enter the listing and screenshots in App Store Connect (Jason; the
-   privacy URL needs the public repo), submit build `20261218.2150` to App Review; `[session]` #120 tag
+3. Submit: `[session]` #28 enter the listing and screenshots in App Store Connect (Jason; the
+   privacy URL needs the public repo), submit the 1.0 build to App Review; `[session]` #120 tag
    that commit `v1.0.0` and make a GitHub release.
-3. After 1.0: `[session]` #117 commit the App Store screenshot test; `[session]` #85 when Meerkat
-   releases.
+4. After 1.0: `[session]` #126 parity groups B and C; `[session]` #117 commit the App Store
+   screenshot test; `[session]` #85 when Meerkat releases.
 
 ## Holds
 - Fork Meerkat: no (ADR-0014). Waits on an answer in meerkat-crm#256 to Jason's release

@@ -1,8 +1,107 @@
-# Moor Cat
+<p align="center">
+  <img src="docs/images/icon.png" width="128" height="128" alt="Moor Cat app icon">
+</p>
 
-An iPhone client for a self-hosted [Meerkat CRM](https://github.com/meerkatcrm/meerkat-crm) server.
-Not affiliated with the Meerkat project. Early: sign in with a password or an API token, search
-contacts, see each contact's details and relationships, and edit contacts, photos, relationships,
-jobs, notes, reminders and activities.
+<h1 align="center">Moor Cat</h1>
 
-MIT license; see `LICENSE`.
+<p align="center">
+  A native iPhone app for your self-hosted <a href="https://github.com/meerkatcrm/meerkat-crm">Meerkat CRM</a>.<br>
+  Look up people and the people around them: their families, partners, friends and colleagues.
+</p>
+
+Moor Cat is an independent, open-source client. It is not an official Meerkat app, and the
+Meerkat project does not make or support it. It is free, with no ads, no tracking and no account
+other than the one on your own server.
+
+<p align="center">
+  <img src="docs/images/contacts.png" width="260" alt="Contact list">
+  <img src="docs/images/contact.png" width="260" alt="Contact page">
+  <img src="docs/images/relationships.png" width="260" alt="A contact's relationships">
+</p>
+<p align="center">
+  <img src="docs/images/birthdays.png" width="260" alt="Birthdays">
+  <img src="docs/images/reminders.png" width="260" alt="Reminders">
+  <img src="docs/images/edit.png" width="260" alt="Editing a contact">
+</p>
+
+The screenshots show made-up people from a test server.
+
+## What it does
+
+- **Contacts.** Search by name, email, phone number or relative. Filter the list by circle.
+- **Contact pages.** Phone numbers, emails, addresses (opened in the maps app you choose), web
+  links, custom fields, the profile photo, employment history, notes, activities and reminders.
+- **Relationships.** Each contact's family, partners, friends and colleagues, with their gender
+  and birthday. Tap a relative to go to their page.
+- **Birthdays.** Upcoming birthdays and ages, including relatives who are not contacts of their
+  own.
+- **Reminders.** Overdue and upcoming reminders, with a badge for the ones due today or earlier.
+  Mark a reminder done with a swipe.
+- **Journal.** Notes that belong to no contact, with search.
+- **Editing.** Create and edit contacts, profile photos (with a crop step), relationships, jobs,
+  notes, reminders and activities.
+- **Offline.** The app keeps an encrypted copy of your contacts on the phone, so you can look
+  people up with no connection.
+- **Sign-in.** With your Meerkat username and password, or with an API token. With a password,
+  the app creates its own API token and deletes it again when you sign out.
+
+## Requirements
+
+- An iPhone with iOS 26 or later.
+- A Meerkat server, version 1.8.0 or later, at an `https://` address with a valid certificate.
+  The server can be one you reach only at home or through a VPN.
+
+## Limitations
+
+### Limits of the app
+
+- **Some web-app pages are not in the app yet:** a list of all activities (including activities
+  with no contacts), reminder completion history, Meerkat's settings pages, duplicates and
+  merge, and the network graph. They are planned after 1.0.
+- **Editing needs a connection.** Offline, the app shows your saved copy but does not edit.
+- **No notifications.** The app does not send reminder notifications. Meerkat sends reminders
+  by email.
+- **No server administration.** Imports, exports, webhooks, user accounts, and CardDAV and
+  calendar setup stay in Meerkat's web app.
+- **One account at a time.** The app signs in to one server and one account.
+- **iPhone only**, in English.
+
+### Limits that come from Meerkat 1.8.0
+
+- **Relationships are edited from one side.** In Meerkat a relationship belongs to one contact.
+  The other contact's page shows it, but you edit it on the contact that owns it, in the app as
+  in the web app.
+
+- **No way to remove a profile photo.** Meerkat 1.8.0 can replace a photo but not remove it,
+  in its API or its web app. A later Meerkat release adds this.
+- **Single sign-on (OIDC) accounts paste a token.** Meerkat's OIDC sign-in is made for its web
+  app, so an OIDC account signs in to Moor Cat with an API token from Meerkat's settings
+  ([meerkat-crm#348](https://github.com/meerkatcrm/meerkat-crm/issues/348)).
+- **A rate limit.** Meerkat accepts about 100 requests a minute. The first download of a large
+  account, and its photos, takes longer for that reason. When the limit is reached, the app
+  asks you to wait a minute.
+
+## Privacy
+
+Moor Cat talks only to your own Meerkat server. It collects no data, has no analytics and
+uses no third-party services. The server address and the token stay in the iOS Keychain. See
+[PRIVACY.md](PRIVACY.md).
+
+## Build from source
+
+You need Xcode 26.
+
+```sh
+make build   # builds for a generic iOS device, without signing
+make test    # runs the tests on the iPhone 17 simulator
+```
+
+The Xcode project comes from `project.yml`. After you change that file, or add or remove a
+source file, run `xcodegen generate` ([XcodeGen](https://github.com/yonaskolb/XcodeGen)) and
+commit the regenerated project.
+
+Decisions are recorded in [docs/DECISIONS](docs/DECISIONS/README.md).
+
+## License
+
+MIT. See [LICENSE](LICENSE).
