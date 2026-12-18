@@ -257,7 +257,8 @@ final class AppModel {
 
     /// Fetches the pending thumbnails in list order, so the top of the Contacts list fills first, and
     /// lands them in batches. A missing or unreadable one stays pending for the next refresh. A 429
-    /// or a lost connection stops the fill; a sign-out or the next refresh cancels it.
+    /// or a lost connection stops the fill; a sign-out or the next refresh cancels it, and what it
+    /// already fetched still lands unless the account signed out.
     private func fillThumbnails(for account: Account) {
         thumbnailFill?.cancel()
         let pending = directory.pendingThumbnails
@@ -271,7 +272,7 @@ final class AppModel {
             var fetched: [ThumbnailRef: Data] = [:]
             fetching: for (index, ref) in pending.enumerated() {
                 try? await Task.sleep(for: pacing.delay(before: index))
-                if Task.isCancelled { return }
+                if Task.isCancelled { break fetching }
                 do throws(MeerkatError) {
                     fetched[ref] = try await account.client.thumbnail(ref).data
                 } catch .notFound, .unexpectedResponse, .server {
@@ -285,7 +286,7 @@ final class AppModel {
                     fetched = [:]
                 }
             }
-            if Task.isCancelled { return }
+            // Lands even when cancelled: `land` drops it after a sign-out and keeps it through a refresh.
             await landThumbnails(fetched, for: credentials)
         }
     }
