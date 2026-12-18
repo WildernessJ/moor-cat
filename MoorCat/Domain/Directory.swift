@@ -106,6 +106,54 @@ struct PhotoJPEG: Hashable, Sendable {
     }
 }
 
+/// A thumbnail that Meerkat after 1.8.0 serves at a path (#118). The app never follows the path the
+/// server sent: it keeps the version and builds the request itself.
+struct ThumbnailRef: Hashable, Sendable {
+    let contact: ContactID
+    /// Meerkat's `v`: the thumbnail file's unique name, new with each picture.
+    let version: String
+
+    init?(contact: ContactID, version: String) {
+        guard !version.isEmpty else { return nil }
+        self.contact = contact
+        self.version = version
+    }
+
+    /// Nil unless `raw` is exactly `/api/v1/contacts/<contact>/profile_picture?thumbnail=true&v=<version>`
+    /// in any order of the two query items.
+    init?(meerkat raw: String, of contact: ContactID) {
+        guard let parts = URLComponents(string: raw), parts.scheme == nil, parts.host == nil,
+              parts.path == "/api/v1/contacts/\(contact.rawValue)/profile_picture",
+              let items = parts.queryItems, items.count == 2,
+              items.contains(URLQueryItem(name: "thumbnail", value: "true")),
+              let version = items.first(where: { $0.name == "v" })?.value
+        else { return nil }
+        self.init(contact: contact, version: version)
+    }
+}
+
+/// A contact's list thumbnail.
+enum Thumbnail: Hashable, Sendable {
+    case none
+    /// From Meerkat 1.8.0's data URL, or made on the phone for an upload until the next refresh.
+    case inline(Data)
+    case fetched(ThumbnailRef, Data)
+    /// Not fetched yet. `stale` is the picture the row showed before, kept until the fetch lands.
+    case pending(ThumbnailRef, stale: Data?)
+
+    var jpeg: Data? {
+        switch self {
+        case .none: nil
+        case .inline(let data), .fetched(_, let data): data
+        case .pending(_, let stale): stale
+        }
+    }
+
+    var pending: ThumbnailRef? {
+        if case .pending(let ref, _) = self { ref } else { nil }
+    }
+}
+
 struct Person: Identifiable, Hashable, Sendable {
     let id: ContactID
     let firstName: String
@@ -113,7 +161,7 @@ struct Person: Identifiable, Hashable, Sendable {
     let nickname: String
     let birthday: PartialDate?
     let isArchived: Bool
-    var thumbnailJPEG: Data?
+    var thumbnail: Thumbnail
     var photo: PhotoRef?
     var details: ContactDetails
     /// In Meerkat's order. Matched exactly, as Meerkat's `circle` filter does.
@@ -339,7 +387,7 @@ struct Directory: Sendable {
     func updatingPhoto(of id: ContactID, to photo: PhotoRef, thumbnail: Data) -> Directory? {
         updating(id) { person in
             person.photo = photo
-            person.thumbnailJPEG = thumbnail
+            person.thumbnail = .inline(thumbnail)
         }
     }
 

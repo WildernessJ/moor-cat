@@ -129,7 +129,7 @@ enum ContactResource: EditableResource {
         details.notes = held.details.notes
         details.reminders = held.details.reminders
         let merged = Person(id: reply.id, firstName: reply.firstName, lastName: reply.lastName, nickname: reply.nickname,
-                            birthday: reply.birthday, isArchived: held.isArchived, thumbnailJPEG: held.thumbnailJPEG,
+                            birthday: reply.birthday, isArchived: held.isArchived, thumbnail: held.thumbnail,
                             photo: held.photo, details: details, circles: reply.circles)
         return snapshot.replacing(directory: snapshot.directory.upserting(merged))
     }

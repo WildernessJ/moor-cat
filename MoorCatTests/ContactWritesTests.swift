@@ -207,8 +207,8 @@ private func adaDraft() throws -> ContactDraft {
             #expect(person.details.notes == held.details.notes)
             #expect(person.details.reminders == held.details.reminders)
             #expect(person.details.employment == held.details.employment)
-            #expect(person.thumbnailJPEG == held.thumbnailJPEG)
-            #expect(person.thumbnailJPEG != nil)
+            #expect(person.thumbnail == held.thumbnail)
+            #expect(person.thumbnail != .none)
             #expect(person.photo == held.photo)
             #expect(person.isArchived)
             #expect(patched.directory.page(for: adaID)?.outgoing.map(\.rowID) == [30])
@@ -439,7 +439,7 @@ private func adaDraft() throws -> ContactDraft {
         let server = ContactServer(contacts: [ada()], customFieldNames: ["Pet"])
         let model = await signedIn(server)
         let before = try #require(model.directory.person(adaID))
-        #expect(before.thumbnailJPEG != nil)
+        #expect(before.thumbnail != .none)
         #expect(!before.details.notes.notes.isEmpty)
         let editor = try #require(model.editor(EditTarget<ContactResource>.existing(adaID)))
         await editor.open()
@@ -456,7 +456,7 @@ private func adaDraft() throws -> ContactDraft {
         #expect(after.details.notes == before.details.notes)
         #expect(after.details.reminders == before.details.reminders)
         #expect(after.details.employment == before.details.employment)
-        #expect(after.thumbnailJPEG == before.thumbnailJPEG)
+        #expect(after.thumbnail == before.thumbnail)
         #expect(after.photo == before.photo)
     }
 

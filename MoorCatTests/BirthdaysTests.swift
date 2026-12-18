@@ -221,7 +221,7 @@ private func id(_ raw: UInt) -> ContactID { ContactID(rawValue: raw) }
 private func person(_ raw: UInt, _ first: String, birthday: String = "", archived: Bool = false,
                     deceased: Bool = false) -> Person {
     Person(id: id(raw), firstName: first, lastName: "Smith", nickname: "", birthday: PartialDate(meerkat: birthday),
-           isArchived: archived, thumbnailJPEG: nil, photo: nil, details: ContactDetails(isDeceased: deceased))
+           isArchived: archived, thumbnail: .none, photo: nil, details: ContactDetails(isDeceased: deceased))
 }
 
 private func row(_ rowID: UInt, owner: UInt, _ label: String, linked: UInt? = nil, name: String,

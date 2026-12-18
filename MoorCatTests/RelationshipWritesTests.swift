@@ -30,7 +30,7 @@ private func key(_ id: UInt, of owner: ContactID = alice) -> RelationshipKey { R
 
 private func person(_ id: Int, nickname: String = "") -> Person {
     Person(id: ContactID(rawValue: UInt(id)), firstName: people[id]!, lastName: "Smith", nickname: nickname, birthday: nil,
-           isArchived: false, thumbnailJPEG: nil, photo: nil, details: ContactDetails())
+           isArchived: false, thumbnail: .none, photo: nil, details: ContactDetails())
 }
 
 private func methods(_ server: RelationshipServer, after start: Int = 0) -> [String] {

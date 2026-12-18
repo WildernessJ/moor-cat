@@ -33,7 +33,7 @@ import Testing
 
         let alice = try #require(restored.page(for: ContactID(rawValue: 1)))
         #expect(alice.person.birthday == PartialDate(meerkat: "1990-04-17"))
-        #expect(alice.person.thumbnailJPEG == Data([0xFF, 0xD8, 0xFF, 0x00, 0x01]))
+        #expect(alice.person.thumbnail == .inline(Data([0xFF, 0xD8, 0xFF, 0x00, 0x01])))
         #expect(alice.incoming.map(\.rowID) == [20, 21])
         #expect(alice.outgoing.map(\.other) == [
             .unlinked(name: "Theodore", birthday: PartialDate(meerkat: "--03-04"), gender: "male"),
@@ -43,9 +43,33 @@ import Testing
         #expect(restored.page(for: ContactID(rawValue: 2))?.person.birthday == PartialDate(meerkat: "--12-31"))
     }
 
+    @Test func roundTripKeepsEveryKindOfThumbnail() throws {
+        func ref(_ id: UInt) throws -> ThumbnailRef {
+            try #require(ThumbnailRef(contact: ContactID(rawValue: id), version: "v\(id)"))
+        }
+        let thumbnails: [UInt: Thumbnail] = [
+            1: .none, 2: .inline(Fixture.jpeg(2)), 3: .fetched(try ref(3), Fixture.jpeg(3)),
+            4: .pending(try ref(4), stale: nil), 5: .pending(try ref(5), stale: Fixture.jpeg(5)),
+        ]
+        let people = thumbnails.map { id, thumbnail in
+            var person = Sample.person(id, "P\(id)")
+            person.thumbnail = thumbnail
+            return person
+        }
+        let key = SnapshotKey(Sample.credentials)
+
+        let restored = try SnapshotFile.open(
+            try SnapshotFile.seal(Sample.snapshot(Directory(people: people, rows: [])), key: key), key: key
+        ).directory
+
+        for (id, thumbnail) in thumbnails {
+            #expect(restored.person(ContactID(rawValue: id))?.thumbnail == thumbnail)
+        }
+    }
+
     @Test func roundTripKeepsContactDetailsAndFieldSettings() throws {
         let ada = Person(id: ContactID(rawValue: 7), firstName: "Ada", lastName: "Lovelace", nickname: "",
-                         birthday: nil, isArchived: false, thumbnailJPEG: nil, photo: nil,
+                         birthday: nil, isArchived: false, thumbnail: .none, photo: nil,
                          details: Sample.fullDetails)
         let settings = FieldSettings(enabled: [.phones, .role, .isDeceased],
                                      customFieldNames: ["Shirt size", "Allergies"])
@@ -255,7 +279,7 @@ enum Sample {
         phones: [String] = [], gender: String = "", circles: [String] = []
     ) -> Person {
         Person(id: ContactID(rawValue: raw), firstName: first, lastName: "Smith", nickname: nickname,
-               birthday: PartialDate(meerkat: birthday), isArchived: archived, thumbnailJPEG: thumbnail,
+               birthday: PartialDate(meerkat: birthday), isArchived: archived, thumbnail: thumbnail.map(Thumbnail.inline) ?? .none,
                photo: PhotoRef(meerkat: photo),
                details: ContactDetails(emails: emails.map { LabeledValue(label: "", value: $0) },
                                        phones: phones.map { LabeledValue(label: "", value: $0) }, gender: gender),

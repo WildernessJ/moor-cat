@@ -53,7 +53,7 @@ struct SnapshotFile: Sendable {
     // The header is the authenticated data, so an edited header fails like any other damage.
     // Bump the version when a Stored type changes shape (convention, not enforced: a new optional
     // field would read old files without complaint).
-    private static let formatVersion: UInt16 = 12
+    private static let formatVersion: UInt16 = 13
     private static let header = Data("MCSNAP".utf8) + withUnsafeBytes(of: formatVersion.bigEndian) { Data($0) }
 
     static func seal(_ snapshot: Snapshot, key: SnapshotKey) throws -> Data {
@@ -115,7 +115,7 @@ private struct StoredPerson: Codable {
     let nickname: String
     let birthday: String?
     let isArchived: Bool
-    let thumbnailJPEG: Data?
+    let thumbnail: StoredThumbnail
     let photo: String?
     let details: StoredDetails
     let circles: [String]
@@ -127,7 +127,7 @@ private struct StoredPerson: Codable {
         nickname = person.nickname
         birthday = person.birthday?.meerkatString
         isArchived = person.isArchived
-        thumbnailJPEG = person.thumbnailJPEG
+        thumbnail = StoredThumbnail(person.thumbnail)
         photo = person.photo?.serverName
         details = StoredDetails(person.details)
         circles = person.circles
@@ -138,9 +138,40 @@ private struct StoredPerson: Codable {
             guard let ref = PhotoRef(meerkat: stored) else { throw SnapshotFormatError() }
             return ref
         }
-        return Person(id: ContactID(rawValue: id), firstName: firstName, lastName: lastName, nickname: nickname,
-                      birthday: try parse(birthday), isArchived: isArchived, thumbnailJPEG: thumbnailJPEG,
+        let contact = ContactID(rawValue: id)
+        return Person(id: contact, firstName: firstName, lastName: lastName, nickname: nickname,
+                      birthday: try parse(birthday), isArchived: isArchived, thumbnail: try thumbnail.thumbnail(of: contact),
                       photo: photo, details: try details.details(), circles: circles)
+    }
+}
+
+/// A remote thumbnail keeps only its version: the contact is the person's own id.
+private enum StoredThumbnail: Codable {
+    case none
+    case inline(Data)
+    case fetched(version: String, jpeg: Data)
+    case pending(version: String, stale: Data?)
+
+    init(_ thumbnail: Thumbnail) {
+        self = switch thumbnail {
+        case .none: .none
+        case .inline(let data): .inline(data)
+        case .fetched(let ref, let data): .fetched(version: ref.version, jpeg: data)
+        case .pending(let ref, let stale): .pending(version: ref.version, stale: stale)
+        }
+    }
+
+    func thumbnail(of contact: ContactID) throws -> Thumbnail {
+        func ref(_ version: String) throws -> ThumbnailRef {
+            guard let ref = ThumbnailRef(contact: contact, version: version) else { throw SnapshotFormatError() }
+            return ref
+        }
+        return switch self {
+        case .none: Thumbnail.none
+        case .inline(let data): .inline(data)
+        case .fetched(let version, let data): .fetched(try ref(version), data)
+        case .pending(let version, let stale): .pending(try ref(version), stale: stale)
+        }
     }
 }
 

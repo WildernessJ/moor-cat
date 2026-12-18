@@ -273,6 +273,16 @@ struct MeerkatClient: Sendable {
         return jpeg
     }
 
+    /// `GET /contacts/:id/profile_picture?thumbnail=true&v=`, built from the ref, never from the
+    /// path the server sent, so the token goes only to the signed-in server.
+    func thumbnail(_ ref: ThumbnailRef) async throws(MeerkatError) -> PhotoJPEG {
+        let (data, _) = try await send("contacts/\(ref.contact.rawValue)/profile_picture", query: [
+            URLQueryItem(name: "thumbnail", value: "true"), URLQueryItem(name: "v", value: ref.version),
+        ], accept: "image/jpeg")
+        guard let jpeg = PhotoJPEG(data) else { throw .unexpectedResponse(context: "thumbnail") }
+        return jpeg
+    }
+
     func get<T: Decodable>(_ path: String, query: [URLQueryItem], as _: T.Type)
         async throws(MeerkatError) -> T {
         let (data, status) = try await send(path, query: query, accept: "application/json")
@@ -650,9 +660,7 @@ private extension Person {
             nickname: wire.nickname,
             birthday: PartialDate(meerkat: wire.birthday),
             isArchived: wire.archived,
-            thumbnailJPEG: wire.photo_thumbnail.flatMap { dataURL in
-                dataURL.split(separator: ",", maxSplits: 1).last.flatMap { Data(base64Encoded: String($0)) }
-            },
+            thumbnail: Thumbnail(meerkat: wire.photo_thumbnail ?? "", of: ContactID(rawValue: wire.ID)),
             photo: wire.photo.flatMap(PhotoRef.init(meerkat:)),
             details: ContactDetails(
                 emails: (wire.emails ?? []).map(LabeledValue.init(wire:)),
@@ -689,6 +697,21 @@ private extension Person {
             ),
             circles: wire.circles ?? []
         )
+    }
+}
+
+private extension Thumbnail {
+    /// Meerkat 1.8.0 sends a data URL, later releases a path (#118). Anything else, or a thumbnail
+    /// of another contact, is no thumbnail: it never fails the refresh.
+    init(meerkat raw: String, of contact: ContactID) {
+        if raw.hasPrefix("data:") {
+            let base64 = raw.split(separator: ",", maxSplits: 1).dropFirst().first
+            self = base64.flatMap { Data(base64Encoded: String($0)) }.map(Thumbnail.inline) ?? .none
+        } else if let ref = ThumbnailRef(meerkat: raw, of: contact) {
+            self = .pending(ref, stale: nil)
+        } else {
+            self = .none
+        }
     }
 }
 

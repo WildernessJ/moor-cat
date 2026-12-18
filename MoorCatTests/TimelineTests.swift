@@ -97,6 +97,6 @@ import Testing
 
     private func person(_ raw: UInt, _ first: String) -> Person {
         Person(id: ContactID(rawValue: raw), firstName: first, lastName: "Smith", nickname: "", birthday: nil,
-               isArchived: false, thumbnailJPEG: nil, photo: nil, details: ContactDetails())
+               isArchived: false, thumbnail: .none, photo: nil, details: ContactDetails())
     }
 }

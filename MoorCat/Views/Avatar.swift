@@ -19,7 +19,7 @@ struct Avatar: View {
                     .scaledToFill()
                     .accessibilityLabel("Photo of \(person.displayName)")
                     .accessibilityIdentifier("contact-photo-full")
-            } else if let data = person.thumbnailJPEG, let image = UIImage(data: data) {
+            } else if let data = person.thumbnail.jpeg, let image = UIImage(data: data) {
                 Image(uiImage: image)
                     .resizable()
                     .scaledToFill()

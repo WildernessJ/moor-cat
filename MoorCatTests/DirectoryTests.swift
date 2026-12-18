@@ -307,7 +307,7 @@ private func person(
     gender: String = "", circles: [String] = []
 ) -> Person {
     Person(id: id(raw), firstName: first, lastName: last, nickname: nickname,
-           birthday: PartialDate(meerkat: birthday), isArchived: archived, thumbnailJPEG: nil, photo: nil,
+           birthday: PartialDate(meerkat: birthday), isArchived: archived, thumbnail: .none, photo: nil,
            details: ContactDetails(emails: emails.map { LabeledValue(label: "", value: $0) },
                                    phones: phones.map { LabeledValue(label: "", value: $0) }, gender: gender),
            circles: circles)

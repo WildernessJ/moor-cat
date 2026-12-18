@@ -350,10 +350,10 @@ extension PhotoUploader {
         #expect(try Decoded(expected.photo.data).color(x: 100, y: 100).near(.red), "the left stripe was chosen")
         let person = try #require(model.directory.person(alice))
         #expect(person.photo == PhotoRef(meerkat: "1_photo.jpg"))
-        #expect(person.thumbnailJPEG == expected.thumbnailJPEG)
+        #expect(person.thumbnail == .inline(expected.thumbnailJPEG))
         let saved = await SnapshotFile(folder: folder).load(key: SnapshotKey(server.credentials))
         #expect(saved?.directory.person(alice)?.photo == PhotoRef(meerkat: "1_photo.jpg"))
-        #expect(saved?.directory.person(alice)?.thumbnailJPEG == expected.thumbnailJPEG)
+        #expect(saved?.directory.person(alice)?.thumbnail == .inline(expected.thumbnailJPEG))
         #expect(await model.fullPhoto(for: person) == expected.photo)
         #expect(!server.requests.contains { $0.httpMethod == "GET" && StubServer.path($0).hasSuffix("/profile_picture") })
     }
