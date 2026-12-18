@@ -75,6 +75,17 @@ final class PhotoStore: Sendable {
         }
     }
 
+    /// Removes these people's saved photos, as the next `retain` would once they leave the
+    /// directory. Unlike `retain`, it touches no other file, so it is safe while other writes land.
+    func forget(_ people: [Person]) {
+        let names = people.compactMap { person in person.photo.map { fileName(person.id, $0) } }
+        guard !names.isEmpty else { return }
+        state.withLock { state in
+            guard !state.isClosed else { return }
+            for name in names { try? FileManager.default.removeItem(at: folder.appending(path: name)) }
+        }
+    }
+
     /// No file is written by this store after this returns. Synchronous so `AppModel` can call it
     /// from its synchronous sign-out. Idempotent.
     func close() {

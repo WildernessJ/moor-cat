@@ -77,6 +77,21 @@ import Testing
         #expect(server.requests.count == 2)
     }
 
+    @Test func forgetRemovesOnlyThosePeoplesPhotos() async {
+        let server = StubServer { request in .jpeg(Fixture.jpeg(contactID(request))) }
+        let folder = Sample.temporaryFolder()
+        let store = makeStore(server.credentials, folder: folder)
+        let bob = Sample.person(2, "Bob", photo: "b1_photo.jpg")
+        for person in [alice, bob] { _ = await store.photo(for: person) }
+        #expect(savedFiles(folder).count == 2)
+
+        store.forget([alice, Sample.person(3, "Carol")])
+
+        #expect(savedFiles(folder).count == 1)
+        #expect(await store.photo(for: bob)?.data == Fixture.jpeg(2))
+        #expect(server.requests.count == 2, "Bob's photo came from disk")
+    }
+
     @Test func retainRemovesStaleAndUnknownFiles() async throws {
         let server = StubServer { request in .jpeg(Fixture.jpeg(contactID(request))) }
         let folder = Sample.temporaryFolder()
