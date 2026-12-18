@@ -33,8 +33,8 @@ thumbnail and its version.
 
 - **A: fetch on demand as rows appear.** Fewer requests for a user who never scrolls, but fast
   scrolling sends bursts, and the offline list keeps only the rows that were seen.
-- **B: build the thumbnail from the full photo.** One request per contact as well, each much
-  times larger, and it mixes the thumbnail into `PhotoStore` (ADR-0005).
+- **B: build the thumbnail from the full photo.** One request per contact as well, each a
+  400×400 photo, and it mixes the thumbnail into `PhotoStore` (ADR-0005).
 - **C: fetch every thumbnail inside the refresh.** About 1,000 requests before the list updates,
   and a 429 fails the whole refresh.
 - **D: follow the path the server sends.** Simpler, but the token would go to any URL in a reply.
