@@ -83,11 +83,7 @@ final class PhotoUploader {
             await land(ref, upload)
             phase = .idle
         } catch {
-            let retry: PhotoUpload? = switch error {
-            case .gone, .rejected: nil
-            case .notSaved, .outcomeUnknown: upload
-            }
-            phase = .failed(.upload(error), retry: retry)
+            phase = .failed(.upload(error), retry: error.canResend ? upload : nil)
         }
     }
 

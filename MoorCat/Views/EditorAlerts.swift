@@ -11,6 +11,11 @@ extension View {
         modifier(PhotoAlertModifier(uploader: uploader))
     }
 
+    /// The alert after an archive or unarchive that didn't land. `closed` runs when it goes away.
+    func archiveAlert(_ archiver: ContactArchiver?, closed: @escaping () -> Void) -> some View {
+        modifier(ArchiveAlertModifier(archiver: archiver, closed: closed))
+    }
+
     /// The alert after a birthday reminder change that didn't land.
     func birthdayReminderAlert(_ writer: BirthdayReminderWriter?) -> some View {
         modifier(BirthdayReminderAlertModifier(writer: writer))
@@ -190,6 +195,65 @@ private struct PhotoAlertModifier: ViewModifier {
             AppModel.message(for: error)
         case .upload(.outcomeUnknown(let error)):
             "Moor Cat can't tell whether the server changed the photo. Try Again sends it again. "
+                + AppModel.message(for: error)
+        }
+    }
+}
+
+private struct ArchiveAlertModifier: ViewModifier {
+    let archiver: ContactArchiver?
+    let closed: () -> Void
+
+    func body(content: Content) -> some View {
+        let failure: ArchiveFailure? = if case .failed(let failure, let archived)? = archiver?.phase {
+            ArchiveFailure(failure: failure, archived: archived)
+        } else {
+            nil
+        }
+        content.alert(failure?.title ?? "", isPresented: shown, presenting: failure) { failure in
+            if failure.failure.canResend, let archiver {
+                Button("Try Again") { Task { await archiver.set(failure.archived) } }
+                Button("Cancel", role: .cancel) {}
+            } else {
+                Button("OK", role: .cancel) {}
+            }
+        } message: { failure in
+            Text(failure.message)
+        }
+    }
+
+    private var shown: Binding<Bool> {
+        Binding(get: { if case .failed? = archiver?.phase { true } else { false } },
+                set: { if !$0 { archiver?.dismiss(); closed() } })
+    }
+}
+
+/// What `ArchiveAlertModifier` shows for one failure.
+@MainActor private struct ArchiveFailure {
+    let failure: SendFailure
+    /// The value that was sent.
+    let archived: Bool
+
+    private var done: String { archived ? "Archived" : "Unarchived" }
+
+    var title: String {
+        switch failure {
+        case .gone: "Not Found"
+        case .rejected, .notSaved: "Not \(done)"
+        case .outcomeUnknown: "Maybe Not \(done)"
+        }
+    }
+
+    var message: String {
+        switch failure {
+        case .gone:
+            "This contact was deleted on the server."
+        case .rejected(let reason):
+            "The server refused: \(reason)"
+        case .notSaved(let error):
+            AppModel.message(for: error)
+        case .outcomeUnknown(let error):
+            "Moor Cat can't tell whether the server \(done.lowercased()) the contact. Try Again sends it again. "
                 + AppModel.message(for: error)
         }
     }

@@ -256,7 +256,7 @@ final class LiveUITests: XCTestCase {
         }
 
         // #22: the circle filter narrows the list to one circle, and the title says which.
-        let filter = app.buttons["circle-filter"]
+        let filter = app.buttons["contact-filter"]
         XCTAssertTrue(filter.waitForExistence(timeout: 5), "circle filter on a directory with circles")
         if filter.exists {
             filter.tap()

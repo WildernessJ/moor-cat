@@ -168,7 +168,7 @@ struct Person: Identifiable, Hashable, Sendable {
     let lastName: String
     let nickname: String
     let birthday: PartialDate?
-    let isArchived: Bool
+    var isArchived: Bool
     var thumbnail: Thumbnail
     var photo: PhotoRef?
     var details: ContactDetails
@@ -352,11 +352,12 @@ struct Directory: Sendable {
     /// Every person once, in display order.
     var people: [Person] { sortedIDs.compactMap { peopleByID[$0] } }
 
-    /// With a circle, only its members; the circle name must match exactly.
-    func search(_ query: String, circle: String? = nil) -> [Person] {
+    /// With a circle, only its members; the circle name must match exactly. An empty query lists
+    /// archived contacts only with `includeArchived`, in their place; a search lists them after the others.
+    func search(_ query: String, circle: String? = nil, includeArchived: Bool = false) -> [Person] {
         let tokens = Self.fold(query).split(whereSeparator: \.isWhitespace)
         let people = circle.map { circle in self.people.filter { $0.circles.contains(circle) } } ?? self.people
-        guard !tokens.isEmpty else { return people.filter { !$0.isArchived } }
+        guard !tokens.isEmpty else { return includeArchived ? people : people.filter { !$0.isArchived } }
         let hits = people.filter { person in
             let key = searchKeys[person.id] ?? ""
             return tokens.allSatisfy { key.contains($0) }
@@ -396,6 +397,15 @@ struct Directory: Sendable {
         updating(id) { person in
             person.photo = photo
             person.thumbnail = .inline(thumbnail)
+        }
+    }
+
+    /// The directory after Meerkat 1.8.0 archives or unarchives the contact: archiving deletes
+    /// their reminders, and unarchiving brings none back. Idempotent; nil for an unknown id.
+    func settingArchived(_ id: ContactID, _ archived: Bool) -> Directory? {
+        updating(id) { person in
+            person.isArchived = archived
+            if archived { person.details.reminders = .empty }
         }
     }
 

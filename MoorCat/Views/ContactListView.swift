@@ -4,6 +4,7 @@ struct ContactListView: View {
     @Environment(AppModel.self) private var model
     @State private var query = ""
     @State private var chosenCircle: String?
+    @State private var showArchived = false
     @State private var newContact: RecordEditor<ContactResource>?
     /// A contact the sheet saved; its page opens once the sheet is gone.
     @State private var created: ContactID?
@@ -16,7 +17,10 @@ struct ContactListView: View {
         let circles = model.directory.circles
         // A circle that a refresh removed no longer filters.
         let circle = chosenCircle.flatMap { circles.contains($0) ? $0 : nil }
-        let people = model.directory.search(query, circle: circle)
+        let anyArchived = model.directory.people.contains(where: \.isArchived)
+        // Like the circle: once no contact is archived, the switch no longer filters.
+        let includeArchived = showArchived && anyArchived
+        let people = model.directory.search(query, circle: circle, includeArchived: includeArchived)
         List {
             StaleSnapshotBanner()
             ForEach(people) { person in
@@ -32,17 +36,22 @@ struct ContactListView: View {
         .navigationTitle("Contacts")
         .navigationSubtitle(circle ?? "")
         .toolbar {
-            if !circles.isEmpty {
+            if !circles.isEmpty || anyArchived {
                 Menu {
-                    Picker("Circle", selection: $chosenCircle) {
-                        Text("All Contacts").tag(String?.none)
-                        ForEach(circles, id: \.self) { Text($0).tag(Optional($0)) }
+                    if !circles.isEmpty {
+                        Picker("Circle", selection: $chosenCircle) {
+                            Text("All Contacts").tag(String?.none)
+                            ForEach(circles, id: \.self) { Text($0).tag(Optional($0)) }
+                        }
+                    }
+                    if anyArchived {
+                        Toggle("Show Archived", systemImage: "archivebox", isOn: $showArchived)
                     }
                 } label: {
-                    Label("Filter by Circle", systemImage: circle == nil
+                    Label("Filter", systemImage: circle == nil && !includeArchived
                         ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill")
                 }
-                .accessibilityIdentifier("circle-filter")
+                .accessibilityIdentifier("contact-filter")
             }
             SettingsButton()
             if model.canEdit {
