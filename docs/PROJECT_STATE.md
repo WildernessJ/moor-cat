@@ -44,8 +44,12 @@ _Last updated: 2026-12-19_
   the Contacts filter menu lists archived contacts in A–Z order. live-check writes passed on the
   dev server. Jason checked the confirmation, the Reminders tab and the switch on the phone in
   Moor Cat Dev (2026-12-19).
-- TestFlight (#18): build `20261218.2150` (commit `bc88d49`) is on the phone, with #118 and without #122, #123 or #124. Jason
-  checked it on 2026-12-18 against his own 1.8.0 server: thumbnails, the update kept him signed
+- Skip (#125, PR #131, merged 2026-12-19): Skip beside Complete (swipe, menu, accessibility
+  actions) on recurring reminders only, sent as `POST /reminders/:id/complete?skip=true`
+  (`CompletionAction`). live-check writes passed on the dev server, with no completion record
+  for a skip. Jason checked it on the phone in Moor Cat Dev (2026-12-19).
+- TestFlight (#18): build `20261218.2150` (commit `bc88d49`) is on the phone, with #118 and
+  without #122 to #125. Jason checked it on 2026-12-18 against his own 1.8.0 server: thumbnails, the update kept him signed
   in, and an edit (a note).
 - App Store paperwork is ready: export compliance (ADR-0006), privacy manifest and "Data Not
   Collected" (ADR-0010), the icon (`design/README.md`) and `PRIVACY.md`. The listing draft is on
@@ -57,8 +61,8 @@ _Last updated: 2026-12-19_
 ## Next up
 Jason, 2026-12-18: march to the public 1.0 release, whatever upstream does (meerkat-crm#256
 now names the app). Do the groups in order.
-1. Parity for 1.0 (ADR-0016, group A): `[pstack]` #125 skip a recurring reminder. Then a
-   TestFlight build and Jason's phone check.
+1. Group A is done (#122 to #125). `[session]` a TestFlight build from `main` (`make
+   testflight`; no open issue), then Jason's phone check against his own server.
 2. Go public: `[session]` #29 make the repo public (the Support purge is done); `[session]` #119
    CI on every pull request (free once public); then Jason turns on branch protection for
    `main`: pull request and passing CI required, admin bypass for checkpoint commits.
@@ -107,3 +111,5 @@ now names the app). Do the groups in order.
   The live UI test now uses the filter identifier `contact-filter` and has not run since.
 - Contacts list: with Show Archived on, the subtitle does not say so (only the filled icon does),
   and archived contacts' thumbnails still download last. Not filed.
+- Live-check writes leave 2 reminder completion records on the dev server's first unarchived
+  contact each run: Meerkat 1.8.0's `DeleteReminder` keeps them. Not filed.
