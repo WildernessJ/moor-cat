@@ -60,9 +60,9 @@ _Last updated: 2026-12-19_
 ## Next up
 Jason, 2026-12-18: march to the public 1.0 release, whatever upstream does (meerkat-crm#256
 now names the app). Do the groups in order.
-1. Go public, **Decide first** (the old logo in PR refs #3 to #87, under Unverified):
-   `[session]` #29 make the repo public (the Support purge is done); `[session]` #119
-   CI on every pull request (free once public); then Jason turns on branch protection for
+1. Go public: `[session]` #29 make the repo public (the Support purge is done; Jason,
+   2026-12-19: the old logo in PR refs #3 to #87 needs no second ticket); `[session]` #119 CI
+   on every pull request (free once public); then Jason turns on branch protection for
    `main`: pull request and passing CI required, admin bypass for checkpoint commits.
 2. Submit: `[session]` #28 enter the listing and screenshots in App Store Connect (Jason; the
    privacy URL needs the public repo), submit the 1.0 build to App Review; `[session]` #120 tag
@@ -82,9 +82,6 @@ now names the app). Do the groups in order.
 - Jason's own Meerkat use is on trial; it waits on meerkat-crm#345.
 
 ## Unverified
-- PR refs #3 to #87 on GitHub still serve the original `design/logo-source.jpg`. Its C2PA data
-  says only "Created by Google Generative AI", with no personal data. The 2026-12-12 Support
-  ticket did not cover these refs. Jason has not decided whether that matters before #29.
 - The Reminders badge (#61) changing at local midnight in a running app.
 - Live UI test flakes, not filed: the Maps step fails (`Failed to tap "detail-map"`) and stops
   the run; likely fix is `swipeDown()` before `scrollTo(address, app)`. The Settings Timeline
