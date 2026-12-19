@@ -29,6 +29,7 @@ The screenshots show made-up people from a test server.
 ## What it does
 
 - **Contacts.** Search by name, email, phone number or relative. Filter the list by circle.
+  Archive and unarchive a contact. A filter shows archived contacts.
 - **Contact pages.** Phone numbers, emails, addresses (opened in the maps app you choose), web
   links, custom fields, the profile photo, employment history, notes, activities and reminders.
 - **Relationships.** Each contact's family, partners, friends and colleagues, with their gender
@@ -36,7 +37,7 @@ The screenshots show made-up people from a test server.
 - **Birthdays.** Upcoming birthdays and ages, including relatives who are not contacts of their
   own. A contact's yearly birthday reminder follows a birthday edit, and a switch turns it on or off.
 - **Reminders.** Overdue and upcoming reminders, with a badge for the ones due today or earlier.
-  Mark a reminder done with a swipe.
+  Swipe to mark a reminder done, or to skip a recurring reminder to its next date.
 - **Journal.** Notes that belong to no contact, with search.
 - **Editing.** Create, edit and delete contacts, relationships, jobs, notes, reminders and
   activities, and change profile photos (with a crop step). Deleting a contact asks first.
@@ -48,8 +49,13 @@ The screenshots show made-up people from a test server.
 ## Requirements
 
 - An iPhone with iOS 26 or later.
-- A Meerkat server, version 1.8.0 or later, at an `https://` address with a valid certificate.
-  The server can be one you reach only at home or through a VPN.
+- A Meerkat server, version 1.8.0 or later, at an `https://` address with a valid certificate,
+  or an `http://` address on your own network (see below).
+- A way to reach the server. The app connects directly to your Meerkat server, with no relay
+  service in between. If the server is only on your home network, the app connects only when
+  the iPhone is on that network, or away from home through a VPN such as Tailscale or WireGuard.
+  To connect from anywhere without a VPN, the server must be on the public internet. With no
+  connection, the app shows its saved copy of your contacts.
 - An `http://` address works only for a server on your local network or your Tailscale
   network: a private IP address such as `192.168.1.20`, a Tailscale address such as
   `100.101.102.103`, a `.local` name, or a name with no dot. The app warns before it signs in,
