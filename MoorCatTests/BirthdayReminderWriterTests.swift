@@ -196,3 +196,50 @@ private func annServer(_ reminders: ReminderServer, holding held: [[String: Any]
         #expect(reminders(of: alice, in: model).map(\.id) == [8])
     }
 }
+
+@Suite @MainActor struct BirthdayFollowTests {
+    @Test func aBirthdayWithNoReminderSendsNoWrite() async throws {
+        let server = ReminderServer(reminders: [other()], contacts: [3])
+        let model = await signedIn(server.stub)
+        let writer = try #require(model.birthdayReminderWriter(for: alice))
+        let before = server.requests.count
+
+        await writer.follow(try #require(BirthdayChange(from: july4, to: nil)))
+
+        #expect(writer.alert == nil)
+        #expect(server.requests.dropFirst(before).map { StubServer.path($0) } == ["/api/v1/contacts/3/reminders"])
+        #expect(server.reminder(8) != nil)
+    }
+
+    @Test func aMoveReadsTheListAndTheReminderBeforeItsPUT() async throws {
+        let server = ReminderServer(reminders: [birthdayReminder()], contacts: [3])
+        let model = await signedIn(server.stub)
+        let writer = try #require(model.birthdayReminderWriter(for: alice))
+        let before = server.requests.count
+
+        await writer.follow(try #require(BirthdayChange(from: july4, to: PartialDate(meerkat: "--09-01"))))
+
+        #expect(server.requests.dropFirst(before).map { "\($0.httpMethod ?? "") \(StubServer.path($0))" } == [
+            "GET /api/v1/contacts/3/reminders", "GET /api/v1/reminders/7", "PUT /api/v1/reminders/7",
+        ])
+    }
+
+    @Test func aMoveChangedOnTheServerIsLeftAloneWithTheFollowsText() async throws {
+        let server = ReminderServer(reminders: [birthdayReminder()], contacts: [3]) { request, meerkat in
+            let reply = try meerkat(request)
+            guard StubServer.path(request) == "/api/v1/reminders/7", request.httpMethod == "GET" else { return reply }
+            var record = try JSONDecoder().decode(JSONObject.self, from: reply.body)
+            record["by_mail"] = .bool(false)
+            return .init(status: 200, body: encode(record))
+        }
+        let model = await signedIn(server.stub)
+        let writer = try #require(model.birthdayReminderWriter(for: alice))
+        let change = try #require(BirthdayChange(from: july4, to: PartialDate(meerkat: "1990-09-01")))
+
+        await writer.follow(change)
+
+        #expect(writer.alert == .changed(.follow(change)))
+        #expect(writes(server.requests).isEmpty)
+        #expect(writer.alert?.message.hasPrefix("The birthday was saved, but its reminder was not moved.") == true)
+    }
+}

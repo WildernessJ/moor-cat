@@ -93,16 +93,25 @@ final class BirthdayReminderWriter {
         let today = CalendarDay(.now, in: .current)
         do throws(Failure) {
             let copies = try await reminders()
-            let held = { (birthday: PartialDate) in
-                BirthdayReminder.find(in: copies.map(\.value.reminder), for: birthday)
-                    .flatMap { found in copies.first { $0.key == found.id } }
-            }
+            let held = copies.map(\.value.reminder)
+            let copy = { (reminder: Reminder?) in reminder.flatMap { found in copies.first { $0.key == found.id } } }
             switch action {
-            case .follow:
-                break
+            case .follow(let change):
+                switch change.step(for: held, today: today) {
+                case .move(let reminder, let day)?:
+                    guard let base = copy(reminder) else { break }
+                    var draft = ReminderResource.draft(of: base.value)
+                    draft.day = day
+                    let saved = try await client.update(base, to: draft)
+                    await land(.saved(saved.value))
+                case .delete(let reminder)?:
+                    if let base = copy(reminder) { try await delete(base) }
+                case nil:
+                    break
+                }
             case .add(let birthday, let name):
-                if let copy = held(birthday) {
-                    await land(.saved(copy.value))
+                if let found = copy(BirthdayReminder.find(in: held, for: birthday)) {
+                    await land(.saved(found.value))
                 } else {
                     let draft = BirthdayReminder.newDraft(for: birthday, name: name, today: today)
                     let created = try await client.create(ReminderResource.self, draft, in: contact,
@@ -110,7 +119,7 @@ final class BirthdayReminderWriter {
                     await land(.saved(created.value))
                 }
             case .remove(let birthday):
-                if let copy = held(birthday) { try await delete(copy) }
+                if let found = copy(BirthdayReminder.find(in: held, for: birthday)) { try await delete(found) }
             }
         } catch {
             await show(error, after: action)
