@@ -641,11 +641,13 @@ import Testing
         #expect(!ServerURL.isLocal(host: host))
     }
 
-    /// ADR-0017: the only App Transport Security exception is the local-network one.
-    @Test func appTransportSecurityAllowsOnlyLocalNetworking() throws {
-        let ats = try #require(Bundle.main.object(forInfoDictionaryKey: "NSAppTransportSecurity") as? [String: Any])
-        #expect(ats.keys.sorted() == ["NSAllowsLocalNetworking"])
-        #expect(ats["NSAllowsLocalNetworking"] as? Bool == true)
+    /// ADR-0017: the only App Transport Security exceptions are the local network and Tailscale.
+    @Test func appTransportSecurityAllowsOnlyLocalNetworkingAndTailscale() throws {
+        let ats = try #require(Bundle.main.object(forInfoDictionaryKey: "NSAppTransportSecurity") as? NSDictionary)
+        #expect(ats == [
+            "NSAllowsLocalNetworking": true,
+            "NSExceptionDomains": ["100.64.0.0/10": ["NSExceptionAllowsInsecureHTTPLoads": true]],
+        ] as NSDictionary)
     }
 
     @Test func storedCredentialsWithALocalHttpServerRoundTrip() throws {
