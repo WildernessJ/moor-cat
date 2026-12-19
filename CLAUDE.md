@@ -71,8 +71,8 @@ WildernessJ/moor-cat (private until release); MIT license (ADR-0001). Meant for 
   is what the app's archive patch predicts and that the contact's reminders are gone (#124).
   Then it links a test relationship of the first unarchived contact to it and makes a test
   activity with both, deletes the test contact through the write layer, and checks that the
-  contact answers 404, the relationship stays unlinked and the activity stays without it, as the app's delete patch predicts. Last it deletes
-  the relationship and the activity. After a failed step it deletes what it made, the contact with
+  contact answers 404, the relationship stays unlinked and the activity stays without it, as the
+  app's delete patch predicts. Last it deletes the relationship and the activity. After a failed step it deletes what it made, the contact with
   a plain `DELETE /contacts/:id`; `MEERKAT_WRITES_ONLY=1` stops after that. The same
   flag makes the live UI test add a reminder and complete it with a swipe, and add an activity and
   delete it. Writes are off by default because live-check is sometimes pointed at a server with

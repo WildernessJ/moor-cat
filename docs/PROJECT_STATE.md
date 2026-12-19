@@ -38,7 +38,13 @@ _Last updated: 2026-12-19_
   the same switch, all as Meerkat's web app does (`BirthdayReminder`, a port of its
   `birthdayReminder.ts`). live-check writes passed on the dev server. Jason checked each on the
   phone in Moor Cat Dev (2026-12-18 and 2026-12-19).
-- TestFlight (#18): build `20261218.2150` (commit `bc88d49`) is on the phone, with #118 and without #122 or #123. Jason
+- Archive (#124, PR #130, merged 2026-12-19): Archive Contact and Unarchive Contact on the contact
+  page (`ContactArchiver`, `MeerkatClient.setArchived`). Archive asks first, because Meerkat 1.8.0
+  deletes the contact's reminders and Unarchive does not restore them. A Show Archived switch in
+  the Contacts filter menu lists archived contacts in A–Z order. live-check writes passed on the
+  dev server. Jason checked the confirmation, the Reminders tab and the switch on the phone in
+  Moor Cat Dev (2026-12-19).
+- TestFlight (#18): build `20261218.2150` (commit `bc88d49`) is on the phone, with #118 and without #122, #123 or #124. Jason
   checked it on 2026-12-18 against his own 1.8.0 server: thumbnails, the update kept him signed
   in, and an edit (a note).
 - App Store paperwork is ready: export compliance (ADR-0006), privacy manifest and "Data Not
@@ -51,8 +57,8 @@ _Last updated: 2026-12-19_
 ## Next up
 Jason, 2026-12-18: march to the public 1.0 release, whatever upstream does (meerkat-crm#256
 now names the app). Do the groups in order.
-1. Parity for 1.0 (ADR-0016, group A): `[pstack]` #124 archive and unarchive; `[pstack]` #125
-   skip a recurring reminder. Then a TestFlight build and Jason's phone check.
+1. Parity for 1.0 (ADR-0016, group A): `[pstack]` #125 skip a recurring reminder. Then a
+   TestFlight build and Jason's phone check.
 2. Go public: `[session]` #29 make the repo public (the Support purge is done); `[session]` #119
    CI on every pull request (free once public); then Jason turns on branch protection for
    `main`: pull request and passing CI required, admin bypass for checkpoint commits.
@@ -97,3 +103,7 @@ now names the app). Do the groups in order.
   Reminders tabs after a delete were not looked at on the phone; unit tests cover the tabs' data.
 - Live UI test: the Birthdays step expects a "Relationships" heading, so it fails on a day whose
   first birthday contact has none (2026-12-18). Not filed.
+- Archive (#124): the failure alerts and the page closing after a 404 were not tried on the phone.
+  The live UI test now uses the filter identifier `contact-filter` and has not run since.
+- Contacts list: with Show Archived on, the subtitle does not say so (only the filled icon does),
+  and archived contacts' thumbnails still download last. Not filed.
