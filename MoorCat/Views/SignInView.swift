@@ -13,6 +13,7 @@ struct SignInView: View {
     @State private var token = ""
     @State private var error: String?
     @State private var isBusy = false
+    @State private var confirmingUnencrypted = false
     @FocusState private var focus: Field?
 
     init(prefill: ServerURL?, notice: String?) {
@@ -87,6 +88,12 @@ struct SignInView: View {
                 }
             }
             .navigationTitle("Moor Cat")
+            .alert(unencryptedConfirmation.title, isPresented: $confirmingUnencrypted) {
+                Button("Cancel", role: .cancel) {}
+                Button("Sign In Anyway") { signIn() }
+            } message: {
+                Text(unencryptedConfirmation.message)
+            }
             .onSubmit {
                 if focus == .username {
                     focus = .password
@@ -116,7 +123,27 @@ struct SignInView: View {
         }
     }
 
+    static func unencryptedConfirmation(secret: String) -> (title: String, message: String) {
+        ("Sign in without encryption?",
+         "This address starts with http://, so your \(secret) and your contacts cross the network "
+             + "unencrypted. Another device on the same network can read them. "
+             + "Use an https:// address if your server has one.")
+    }
+
+    private var unencryptedConfirmation: (title: String, message: String) {
+        Self.unencryptedConfirmation(secret: method == .password ? "password" : "API token")
+    }
+
     private func submit() {
+        guard !isBusy else { return }
+        if ServerURL(userInput: server)?.isEncrypted == false {
+            confirmingUnencrypted = true
+        } else {
+            signIn()
+        }
+    }
+
+    private func signIn() {
         guard !isBusy else { return }
         isBusy = true
         error = nil
