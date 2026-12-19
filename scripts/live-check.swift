@@ -1003,7 +1003,7 @@ struct LiveCheck {
     /// Creates a test contact through the app's write layer and runs the failed-POST check on it,
     /// then edits a name, empties its emails, changes a custom field and moves it between circles,
     /// checking each step with a GET. Then it uploads a photo twice (#83), checking the name, the
-    /// 400×400 photo and the 48×48 thumbnail each time. Last it links a relationship of the first
+    /// 400×400 photo and the 48×48 thumbnail each time, and archives and unarchives it (#124). Last it links a relationship of the first
     /// unarchived contact to it, makes an activity with both, and deletes the test contact through the
     /// write layer (#122). GETs must then match the app's delete patch. When a step fails, it deletes
     /// the relationship and the activity through the write layer and the test contact with a plain
@@ -1014,7 +1014,8 @@ struct LiveCheck {
             try await contactRoundTrip(client, snapshot) { made.append($0) }
             print("contact writes: created (found again by the failed-POST check), edited the last name, emptied "
                 + "the emails (legacy email cleared), changed a custom field, changed circles, uploaded a photo "
-                + "twice (a new name each time, 400x400 photo, 48x48 thumbnail), deleted through the write layer "
+                + "twice (a new name each time, 400x400 photo, 48x48 thumbnail), archived with a reminder (reminder "
+                + "deleted) and unarchived (none restored) as the app's patch predicts, deleted through the write layer "
                 + "with a relationship and an activity of another contact pointing at it, each checked with a GET "
                 + "(after the delete: contact 404, relationship kept unlinked, activity kept without it, as the "
                 + "app's patch predicts): ok")
@@ -1131,7 +1132,43 @@ struct LiveCheck {
             throw WriteCheckFailed(description: "the second upload kept the name \(first.serverName)")
         }
 
+        try await checkArchive(client, id)
         try await checkContactDelete(client, snapshot, id, made: made)
+    }
+
+    /// Puts a test reminder on the test contact, archives it and unarchives it through the app's write
+    /// layer (#124). After each step a GET of the contact must equal what `Directory.settingArchived`
+    /// predicts from the contact before it, and `GET /contacts/:id/reminders` must be empty.
+    private static func checkArchive(_ client: MeerkatClient, _ id: ContactID) async throws {
+        let draft = ReminderDraft(message: "Moor Cat live-check archive", day: CalendarDay(.now, in: .current),
+                                  recurrence: .once, byMail: false, countsFromCompletion: true)
+        try? await Task.sleep(for: pause)
+        _ = try await client.create(ReminderResource.self, draft, in: id, knownKeys: [])
+        try? await Task.sleep(for: pause)
+        var before = try await client.fetch(ContactResource.self, id).value
+        guard before.details.reminders.reminders.count == 1, !before.isArchived else {
+            throw WriteCheckFailed(description: "before archiving, contacts/\(id.rawValue) is \(before), "
+                + "expected one reminder and not archived")
+        }
+        for archived in [true, false] {
+            let step = archived ? "archiving" : "unarchiving"
+            try? await Task.sleep(for: pause)
+            try await client.setArchived(archived, of: id)
+            try? await Task.sleep(for: pause)
+            let after = try await client.fetch(ContactResource.self, id).value
+            let predicted = Directory(people: [before], rows: []).settingArchived(id, archived)?.person(id)
+            guard after == predicted, after.isArchived == archived else {
+                throw WriteCheckFailed(description: "after \(step), GET contacts/\(id.rawValue) holds \(after), "
+                    + "the app's patch predicts \(predicted.map { "\($0)" } ?? "nothing")")
+            }
+            try? await Task.sleep(for: pause)
+            let reminders = try await client.copies(ReminderResource.self, in: ReminderResource.list(for: draft, in: id))
+            guard reminders.isEmpty else {
+                throw WriteCheckFailed(description: "after \(step), GET contacts/\(id.rawValue)/reminders holds "
+                    + "\(reminders.map(\.value))")
+            }
+            before = after
+        }
     }
 
     /// Points a new relationship of the first unarchived contact and a new activity with both at the
