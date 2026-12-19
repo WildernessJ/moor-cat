@@ -54,8 +54,8 @@ _Last updated: 2026-12-19_
   `NSExceptionDomains` entry for `100.64.0.0/10`. Jason checked on the phone in Moor Cat Dev
   (2026-12-19) against `http://<Unraid LAN IP>:7301`: the warning, sign-in, the list, Settings,
   and a public `http://` address refused.
-- TestFlight (#18): build `20261219.2200` (commit `e37dfac`) has all of group A (#122 to #125).
-  Jason checked it on the phone against his own 1.8.0 server (2026-12-19).
+- TestFlight (#18): build `20261219.2313` (commit `1e02018`) has group A (#122 to #125) and
+  local HTTP (#132). Jason checked it on the phone against his own 1.8.0 server (2026-12-19).
 - App Store paperwork is ready: export compliance (ADR-0006), privacy manifest and "Data Not
   Collected" (ADR-0010), the icon (`design/README.md`) and `PRIVACY.md`. The listing draft is on
   #28. Screenshots (6.9-inch, dev data, retaken 2026-12-13 with the badge) are only on Jason's
@@ -66,17 +66,16 @@ _Last updated: 2026-12-19_
 ## Next up
 Jason, 2026-12-18: march to the public 1.0 release, whatever upstream does (meerkat-crm#256
 now names the app). Do the groups in order.
-1. Local HTTP for 1.0 is merged (#132). `[session]` a TestFlight build from `main` (`make
-   testflight`; no open issue), then Jason's phone check against his own server.
-2. Go public: `[session]` #29 make the repo public (the Support purge is done; Jason,
+1. Go public: `[session]` #29 make the repo public (the Support purge is done; Jason,
    2026-12-19: the old logo in PR refs #3 to #87 needs no second ticket); `[session]` #119 CI
    on every pull request (free once public); then Jason turns on branch protection for
    `main`: pull request and passing CI required, admin bypass for checkpoint commits.
-3. Submit: `[session]` #28 enter the listing and screenshots in App Store Connect (Jason; the
+2. Submit: `[session]` #28 enter the listing and screenshots in App Store Connect (Jason; the
    privacy URL needs the public repo), submit the 1.0 build to App Review; `[session]` #120 tag
    that commit `v1.0.0` and make a GitHub release.
-4. After 1.0: `[session]` #126 parity groups B and C; `[session]` #117 commit the App Store
-   screenshot test; `[session]` #85 when Meerkat releases.
+3. After 1.0: `[session]` #126 parity groups B and C; `[session]` #117 commit the App Store
+   screenshot test; `[session]` #85 when Meerkat releases; `[session]` #134 Settings last in
+   the Contacts toolbar (low priority).
 
 ## Holds
 - Fork Meerkat: no (ADR-0014). Waits on an answer in meerkat-crm#256 to Jason's release
