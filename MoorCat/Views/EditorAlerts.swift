@@ -229,10 +229,16 @@ private struct BirthdayReminderAlertModifier: ViewModifier {
         }
     }
 
+    /// After a save that landed, the message says so first.
     var message: String {
-        guard case .follow = action else { return problem }
-        if case .outcomeUnknown = self { return "The birthday was saved. " + problem }
-        return "The birthday was saved, but its reminder was not \(action.done). " + problem
+        let saved: (what: String, reminder: String)
+        switch action {
+        case .follow: saved = ("The birthday was saved", "its reminder")
+        case .addAfterCreate: saved = ("The contact was created", "its birthday reminder")
+        case .add, .remove: return problem
+        }
+        if case .outcomeUnknown = self { return "\(saved.what). " + problem }
+        return "\(saved.what), but \(saved.reminder) was not \(action.done). " + problem
     }
 
     private var problem: String {
@@ -255,7 +261,7 @@ extension BirthdayReminderAction {
     fileprivate var done: String {
         switch self {
         case .follow(let change): change.new == nil ? "deleted" : "moved"
-        case .add: "added"
+        case .add, .addAfterCreate: "added"
         case .remove: "removed"
         }
     }

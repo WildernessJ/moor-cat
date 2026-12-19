@@ -5,11 +5,14 @@ import SwiftUI
 /// `NoteEditorSheet`, the editor owns every request, and Save and Delete run in their own `Task`.
 struct ContactEditorSheet: View {
     @Bindable var editor: RecordEditor<ContactResource>
-    /// Gets the saved contact's id before the sheet closes.
-    var onSaved: (ContactID) -> Void = { _ in }
+    /// Gets the saved contact's id before the sheet closes, and whether a new contact's birthday
+    /// reminder switch was on.
+    var onSaved: (ContactID, _ addsBirthdayReminder: Bool) -> Void = { _, _ in }
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @State private var confirmingDelete = false
+    /// The web app's "Create birthday reminder" switch, off until the user turns it on.
+    @State private var addsBirthdayReminder = false
 
     var body: some View {
         NavigationStack {
@@ -48,7 +51,7 @@ struct ContactEditorSheet: View {
         .task { await editor.open() }
         .onChange(of: editor.phase) { _, phase in
             guard phase == .finished else { return }
-            if let key = editor.savedKey { onSaved(key) }
+            if let key = editor.savedKey { onSaved(key, addsBirthdayReminder && editor.draft.birthday != nil) }
             dismiss()
         }
     }
@@ -84,7 +87,13 @@ struct ContactEditorSheet: View {
                 Section("Personal") { GenderPicker(gender: $editor.draft.gender) }
             }
             if shows(.birthday) {
-                Section("Birthday") { PartialDateRows(title: "Birthday", date: $editor.draft.birthday, id: "birthday") }
+                Section("Birthday") {
+                    PartialDateRows(title: "Birthday", date: $editor.draft.birthday, id: "birthday")
+                    if editor.isNew, editor.draft.birthday != nil {
+                        Toggle("Birthday Reminder", isOn: $addsBirthdayReminder)
+                            .accessibilityIdentifier("contact-editor-birthday-reminder")
+                    }
+                }
             }
             if shows(.anniversary) {
                 Section("Anniversary") {

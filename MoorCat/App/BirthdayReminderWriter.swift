@@ -7,6 +7,8 @@ enum BirthdayReminderAction: Equatable, Sendable {
     case follow(BirthdayChange)
     /// The switch turned on: make the birthday's reminder, unless the server already holds one.
     case add(birthday: PartialDate, name: String)
+    /// The new-contact form's switch was on: `add`, for the contact just created.
+    case addAfterCreate(birthday: PartialDate, name: String)
     /// The switch turned off: delete the birthday's reminder.
     case remove(birthday: PartialDate)
 }
@@ -68,6 +70,11 @@ final class BirthdayReminderWriter {
         await run(on ? .add(birthday: birthday, name: name) : .remove(birthday: birthday))
     }
 
+    /// After a new contact was created with the form's switch on, as the web app does after its own.
+    func addAfterCreate(birthday: PartialDate, name: String) async {
+        await run(.addAfterCreate(birthday: birthday, name: name))
+    }
+
     func retry() async {
         guard let action = alert?.action else { return }
         await run(action)
@@ -109,7 +116,7 @@ final class BirthdayReminderWriter {
                 case nil:
                     break
                 }
-            case .add(let birthday, let name):
+            case .add(let birthday, let name), .addAfterCreate(let birthday, let name):
                 if let found = copy(BirthdayReminder.find(in: held, for: birthday)) {
                     await land(.saved(found.value))
                 } else {
