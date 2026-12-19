@@ -21,7 +21,7 @@ final class LiveUITests: XCTestCase {
         let tokenField = app.secureTextFields["token-field"]
         paste(token, into: tokenField, app)
         attach("1 sign-in form")
-        app.buttons["sign-in-button"].tap()
+        tapSignIn(server: url, app)
 
         let rows = app.descendants(matching: .any).matching(identifier: "contact-row")
         let signInError = app.staticTexts["sign-in-error"]
@@ -294,6 +294,8 @@ final class LiveUITests: XCTestCase {
         app.buttons["settings-button"].tap()
         let mapsPicker = detail("maps-app-picker", app)
         XCTAssertTrue(mapsPicker.waitForExistence(timeout: 3), "Settings shows the maps picker")
+        XCTAssertEqual(app.descendants(matching: .any)["server-not-encrypted"].exists, url.lowercased().hasPrefix("http://"),
+                       "Settings says Not encrypted only for an http:// server")
         XCTAssertTrue(mapsPicker.label.contains("Apple Maps") || (mapsPicker.value as? String) == "Apple Maps",
                       "Apple Maps chosen: \(mapsPicker.label)")
         XCTAssertTrue(app.staticTexts["Install Google Maps or Waze to open addresses there."].exists,
@@ -308,7 +310,7 @@ final class LiveUITests: XCTestCase {
         // A failed sign-in gives the token back to the field, which sign-in empties (#6).
         method.tap()
         paste("meerkat_moorcat-live-ui-invalid", into: tokenField, app)
-        app.buttons["sign-in-button"].tap()
+        tapSignIn(server: url, app)
         XCTAssertTrue(signInError.waitForExistence(timeout: 30), "rejected token shows an error")
         let restored = (tokenField.value as? String) ?? ""
         XCTAssertFalse(restored.isEmpty || restored == tokenField.placeholderValue, "token restored after a failed sign-in")
@@ -336,7 +338,7 @@ final class LiveUITests: XCTestCase {
         replaceText(in: serverField, with: url)
         app.buttons["sign-in-method-button"].tap()
         paste(token, into: app.secureTextFields["token-field"], app)
-        app.buttons["sign-in-button"].tap()
+        tapSignIn(server: url, app)
         let rows = app.descendants(matching: .any).matching(identifier: "contact-row")
         XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 60), "contact list loaded")
         guard rows.firstMatch.exists else { return }
@@ -399,7 +401,7 @@ final class LiveUITests: XCTestCase {
         replaceText(in: serverField, with: url)
         app.buttons["sign-in-method-button"].tap()
         paste(token, into: app.secureTextFields["token-field"], app)
-        app.buttons["sign-in-button"].tap()
+        tapSignIn(server: url, app)
         let rows = app.descendants(matching: .any).matching(identifier: "contact-row")
         XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 60), "contact list loaded")
         guard rows.firstMatch.exists else { return }
@@ -459,7 +461,7 @@ final class LiveUITests: XCTestCase {
         replaceText(in: app.textFields["username-field"], with: username)
         paste(password, into: app.secureTextFields["password-field"], app)
         attach("p1 password form")
-        app.buttons["sign-in-button"].tap()
+        tapSignIn(server: url, app)
 
         // The password account may hold no contacts, so wait for the list screen, not a row.
         let contacts = app.navigationBars["Contacts"]
@@ -492,6 +494,17 @@ final class LiveUITests: XCTestCase {
         XCTAssertFalse(detail("sign-in-notice", app).waitForExistence(timeout: 5),
                        "the token was revoked: no notice to delete it by hand")
         attach("p4 signed out")
+    }
+
+    /// Taps Sign In. For an http:// server, the app first asks to confirm (#132).
+    @MainActor
+    private func tapSignIn(server url: String, _ app: XCUIApplication) {
+        app.buttons["sign-in-button"].tap()
+        guard url.lowercased().hasPrefix("http://") else { return }
+        let alert = app.alerts["Sign in without encryption?"]
+        XCTAssertTrue(alert.waitForExistence(timeout: 3), "warning before an http:// sign-in")
+        attach("sign-in warning")
+        alert.buttons["Sign In Anyway"].tap()
     }
 
     /// Pastes text into a field. Never type a token: the result bundle logs the first characters
