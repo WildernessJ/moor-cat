@@ -48,6 +48,12 @@ _Last updated: 2026-12-19_
   actions) on recurring reminders only, sent as `POST /reminders/:id/complete?skip=true`
   (`CompletionAction`). live-check writes passed on the dev server, with no completion record
   for a skip. Jason checked it on the phone in Moor Cat Dev (2026-12-19).
+- Local HTTP (#132, PR #133, merged 2026-12-19; ADR-0017): `http://` only to a local-network
+  or Tailscale host (`ServerURL.isLocal(host:)`), after a "Sign in without encryption?"
+  warning; Settings shows "Not encrypted". ATS: `NSAllowsLocalNetworking` and one
+  `NSExceptionDomains` entry for `100.64.0.0/10`. Jason checked on the phone in Moor Cat Dev
+  (2026-12-19) against `http://<Unraid LAN IP>:7301`: the warning, sign-in, the list, Settings,
+  and a public `http://` address refused.
 - TestFlight (#18): build `20261219.2200` (commit `e37dfac`) has all of group A (#122 to #125).
   Jason checked it on the phone against his own 1.8.0 server (2026-12-19).
 - App Store paperwork is ready: export compliance (ADR-0006), privacy manifest and "Data Not
@@ -60,8 +66,8 @@ _Last updated: 2026-12-19_
 ## Next up
 Jason, 2026-12-18: march to the public 1.0 release, whatever upstream does (meerkat-crm#256
 now names the app). Do the groups in order.
-1. Local HTTP for 1.0: `[pstack]` #132 allow `http://` to a local-network server, with a
-   warning (Jason, 2026-12-19). Then a TestFlight build and Jason's phone check.
+1. Local HTTP for 1.0 is merged (#132). `[session]` a TestFlight build from `main` (`make
+   testflight`; no open issue), then Jason's phone check against his own server.
 2. Go public: `[session]` #29 make the repo public (the Support purge is done; Jason,
    2026-12-19: the old logo in PR refs #3 to #87 needs no second ticket); `[session]` #119 CI
    on every pull request (free once public); then Jason turns on branch protection for
@@ -110,3 +116,5 @@ now names the app). Do the groups in order.
   and archived contacts' thumbnails still download last. Not filed.
 - Live-check writes leave 2 reminder completion records on the dev server's first unarchived
   contact each run: Meerkat 1.8.0's `DeleteReminder` keeps them. Not filed.
+- Local HTTP (#132): no sign-in over Tailscale was tried, on the phone or the simulator; the
+  ATS exception for `100.64.0.0/10` was measured only on the simulator.
