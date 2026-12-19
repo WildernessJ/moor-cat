@@ -641,6 +641,13 @@ import Testing
         #expect(!ServerURL.isLocal(host: host))
     }
 
+    /// ADR-0017: the only App Transport Security exception is the local-network one.
+    @Test func appTransportSecurityAllowsOnlyLocalNetworking() throws {
+        let ats = try #require(Bundle.main.object(forInfoDictionaryKey: "NSAppTransportSecurity") as? [String: Any])
+        #expect(ats.keys.sorted() == ["NSAllowsLocalNetworking"])
+        #expect(ats["NSAllowsLocalNetworking"] as? Bool == true)
+    }
+
     @Test func storedCredentialsWithALocalHttpServerRoundTrip() throws {
         let credentials = Credentials(server: try #require(ServerURL(userInput: "http://192.168.1.20:8080")),
                                       token: try #require(APIToken(userInput: "meerkat_abc")))
