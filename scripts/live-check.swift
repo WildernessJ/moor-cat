@@ -1003,8 +1003,8 @@ struct LiveCheck {
     /// Creates a test contact through the app's write layer and runs the failed-POST check on it,
     /// then edits a name, empties its emails, changes a custom field and moves it between circles,
     /// checking each step with a GET. Then it uploads a photo twice (#83), checking the name, the
-    /// 400×400 photo and the 48×48 thumbnail each time, and archives and unarchives it (#124). Last it links a relationship of the first
-    /// unarchived contact to it, makes an activity with both, and deletes the test contact through the
+    /// 400×400 photo and the 48×48 thumbnail each time, and archives and unarchives it (#124). Last
+    /// it links a relationship of the first unarchived contact to it, makes an activity with both, and deletes the test contact through the
     /// write layer (#122). GETs must then match the app's delete patch. When a step fails, it deletes
     /// the relationship and the activity through the write layer and the test contact with a plain
     /// `DELETE /contacts/:id`.
