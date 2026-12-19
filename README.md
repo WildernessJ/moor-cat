@@ -34,7 +34,7 @@ The screenshots show made-up people from a test server.
 - **Relationships.** Each contact's family, partners, friends and colleagues, with their gender
   and birthday. Tap a relative to go to their page.
 - **Birthdays.** Upcoming birthdays and ages, including relatives who are not contacts of their
-  own.
+  own. A contact's yearly birthday reminder follows a birthday edit, and a switch turns it on or off.
 - **Reminders.** Overdue and upcoming reminders, with a badge for the ones due today or earlier.
   Mark a reminder done with a swipe.
 - **Journal.** Notes that belong to no contact, with search.

@@ -1,6 +1,6 @@
 # Project State — Moor Cat
 
-_Last updated: 2026-12-18_
+_Last updated: 2026-12-19_
 
 ## Live now
 - Nothing is released; the GitHub repo is private. Goals: `docs/GOALS.md`.
@@ -32,7 +32,13 @@ _Last updated: 2026-12-18_
   and a relaunch sent no thumbnail requests.
 - Supported Meerkat: 1.8.0 and later (ADR-0012). Snapshot format is 13.
 - Debug builds are a separate app, Moor Cat Dev (`org.holdy.moorcat.dev`, PR #95).
-- TestFlight (#18): build `20261218.2150` (commit `bc88d49`) is on the phone, with #118 and without #122. Jason
+- Birthday reminders (#123, PRs #128 and #129, merged 2026-12-18 and 2026-12-19): a birthday edit,
+  the year alone included, moves the yearly birthday reminder, a cleared birthday deletes it, a
+  Birthday Reminder switch on the contact page makes or deletes it, and the new-contact form has
+  the same switch, all as Meerkat's web app does (`BirthdayReminder`, a port of its
+  `birthdayReminder.ts`). live-check writes passed on the dev server. Jason checked each on the
+  phone in Moor Cat Dev (2026-12-18 and 2026-12-19).
+- TestFlight (#18): build `20261218.2150` (commit `bc88d49`) is on the phone, with #118 and without #122 or #123. Jason
   checked it on 2026-12-18 against his own 1.8.0 server: thumbnails, the update kept him signed
   in, and an edit (a note).
 - App Store paperwork is ready: export compliance (ADR-0006), privacy manifest and "Data Not
@@ -45,9 +51,8 @@ _Last updated: 2026-12-18_
 ## Next up
 Jason, 2026-12-18: march to the public 1.0 release, whatever upstream does (meerkat-crm#256
 now names the app). Do the groups in order.
-1. Parity for 1.0 (ADR-0016, group A): `[pstack]` #123 birthday reminders follow a birthday
-   edit (a bug) and an on/off switch; `[pstack]` #124 archive and unarchive; `[pstack]` #125 skip a recurring reminder. Then a
-   TestFlight build and Jason's phone check.
+1. Parity for 1.0 (ADR-0016, group A): `[pstack]` #124 archive and unarchive; `[pstack]` #125
+   skip a recurring reminder. Then a TestFlight build and Jason's phone check.
 2. Go public: `[session]` #29 make the repo public (the Support purge is done); `[session]` #119
    CI on every pull request (free once public); then Jason turns on branch protection for
    `main`: pull request and passing CI required, admin bypass for checkpoint commits.
