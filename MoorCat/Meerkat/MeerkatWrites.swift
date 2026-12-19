@@ -386,6 +386,17 @@ extension MeerkatClient {
         }
     }
 
+    /// Every record of `list` that parses, page by page: a fresh read to pick a record to write
+    /// from, such as a contact's birthday reminder (ADR-0004).
+    func copies<R: EditableResource>(_: R.Type, in list: Locator.List) async throws(MeerkatError) -> [ServerCopy<R>] {
+        var copies: [ServerCopy<R>] = []
+        _ = try await first(R.self, in: list) { copy in
+            copies.append(copy)
+            return false
+        }
+        return copies
+    }
+
     private func created<R: EditableResource>(_: R.Type, _ draft: R.Draft, in parent: R.Parent, knownKeys: Set<R.Key>)
         async throws(MeerkatError) -> ServerCopy<R>? {
         try await first(R.self, in: R.list(for: draft, in: parent)) { copy in
