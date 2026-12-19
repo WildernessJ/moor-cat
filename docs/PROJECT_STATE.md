@@ -48,9 +48,8 @@ _Last updated: 2026-12-19_
   actions) on recurring reminders only, sent as `POST /reminders/:id/complete?skip=true`
   (`CompletionAction`). live-check writes passed on the dev server, with no completion record
   for a skip. Jason checked it on the phone in Moor Cat Dev (2026-12-19).
-- TestFlight (#18): build `20261218.2150` (commit `bc88d49`) is on the phone, with #118 and
-  without #122 to #125. Jason checked it on 2026-12-18 against his own 1.8.0 server: thumbnails, the update kept him signed
-  in, and an edit (a note).
+- TestFlight (#18): build `20261219.2200` (commit `e37dfac`) has all of group A (#122 to #125).
+  Jason checked it on the phone against his own 1.8.0 server (2026-12-19).
 - App Store paperwork is ready: export compliance (ADR-0006), privacy manifest and "Data Not
   Collected" (ADR-0010), the icon (`design/README.md`) and `PRIVACY.md`. The listing draft is on
   #28. Screenshots (6.9-inch, dev data, retaken 2026-12-13 with the badge) are only on Jason's
@@ -61,15 +60,14 @@ _Last updated: 2026-12-19_
 ## Next up
 Jason, 2026-12-18: march to the public 1.0 release, whatever upstream does (meerkat-crm#256
 now names the app). Do the groups in order.
-1. Group A is done (#122 to #125). `[session]` a TestFlight build from `main` (`make
-   testflight`; no open issue), then Jason's phone check against his own server.
-2. Go public: `[session]` #29 make the repo public (the Support purge is done); `[session]` #119
+1. Go public, **Decide first** (the old logo in PR refs #3 to #87, under Unverified):
+   `[session]` #29 make the repo public (the Support purge is done); `[session]` #119
    CI on every pull request (free once public); then Jason turns on branch protection for
    `main`: pull request and passing CI required, admin bypass for checkpoint commits.
-3. Submit: `[session]` #28 enter the listing and screenshots in App Store Connect (Jason; the
+2. Submit: `[session]` #28 enter the listing and screenshots in App Store Connect (Jason; the
    privacy URL needs the public repo), submit the 1.0 build to App Review; `[session]` #120 tag
    that commit `v1.0.0` and make a GitHub release.
-4. After 1.0: `[session]` #126 parity groups B and C; `[session]` #117 commit the App Store
+3. After 1.0: `[session]` #126 parity groups B and C; `[session]` #117 commit the App Store
    screenshot test; `[session]` #85 when Meerkat releases.
 
 ## Holds
