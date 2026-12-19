@@ -8,8 +8,9 @@ struct ServerURL: Hashable, Sendable {
         var text = userInput.trimmingCharacters(in: .whitespacesAndNewlines)
         if !text.contains("://") { text = "https://" + text }
         guard var parts = URLComponents(string: text),
-              parts.scheme?.lowercased() == "https",
+              let scheme = parts.scheme?.lowercased(),
               let host = parts.host, !host.isEmpty,
+              scheme == "https" || (scheme == "http" && Self.isLocal(host: host)),
               parts.user == nil, parts.password == nil,
               parts.query == nil, parts.fragment == nil
         else { return nil }
@@ -17,10 +18,51 @@ struct ServerURL: Hashable, Sendable {
         while path.hasSuffix("/") { path.removeLast() }
         if path.lowercased().hasSuffix("/api/v1") { path.removeLast("/api/v1".count) }
         while path.hasSuffix("/") { path.removeLast() }
-        parts.scheme = "https"
+        parts.scheme = scheme
         parts.path = path
         guard let url = parts.url else { return nil }
         self.url = url
+    }
+
+    var isEncrypted: Bool { url.scheme == "https" }
+
+    /// Whether plain HTTP to `host` (as `URLComponents.host` gives it) stays on the local network,
+    /// and App Transport Security lets it through with `NSAllowsLocalNetworking` (ADR-0017).
+    static func isLocal(host: String) -> Bool {
+        let host = host.lowercased()
+        if host.hasPrefix("["), host.hasSuffix("]") {
+            let literal = host.dropFirst().dropLast().prefix { $0 != "%" }
+            var address = in6_addr()
+            guard inet_pton(AF_INET6, String(literal), &address) == 1 else { return false }
+            let (first, second) = (address.__u6_addr.__u6_addr8.0, address.__u6_addr.__u6_addr8.1)
+            return first & 0xFE == 0xFC || (first == 0xFE && second & 0xC0 == 0x80)
+        }
+        if let octets = ipv4Octets(host) {
+            switch (octets[0], octets[1]) {
+            case (10, _), (172, 16...31), (192, 168), (169, 254): return true
+            default: return false
+            }
+        }
+        let labels = host.split(separator: ".", omittingEmptySubsequences: false)
+        guard labels.allSatisfy(isHostLabel) else { return false }
+        return labels.count == 1 ? labels[0].first?.isLetter == true : labels.last == "local"
+    }
+
+    /// Four dotted decimal octets, without leading zeros: no shorthand or octal forms.
+    private static func ipv4Octets(_ host: String) -> [Int]? {
+        let parts = host.split(separator: ".", omittingEmptySubsequences: false)
+        guard parts.count == 4 else { return nil }
+        let octets = parts.compactMap { part -> Int? in
+            guard (1...3).contains(part.count), part.allSatisfy(\.isASCII), part.allSatisfy(\.isNumber),
+                  part == "0" || !part.hasPrefix("0") else { return nil }
+            return Int(part).flatMap { $0 <= 255 ? $0 : nil }
+        }
+        return octets.count == 4 ? octets : nil
+    }
+
+    private static func isHostLabel(_ label: Substring) -> Bool {
+        (1...63).contains(label.count) && label.first != "-" && label.last != "-"
+            && label.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-") }
     }
 }
 
