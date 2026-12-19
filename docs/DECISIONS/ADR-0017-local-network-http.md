@@ -35,7 +35,7 @@ timeout, -1003 no such host, -1009 no route) come after ATS let the load through
 
 | Host | No exception | `NSAllowsLocalNetworking` | `NSAllowsArbitraryLoads` |
 | --- | --- | --- | --- |
-| `192.168.81.186` (this Mac) | loaded | loaded | loaded |
+| this Mac's LAN address | loaded | loaded | loaded |
 | `10.255.255.1`, `172.16.0.1`, `172.31.255.1`, `169.254.10.10` | -1001 | -1001 | not run |
 | `172.32.0.1`, `192.169.0.1`, `1.1.1.1` | -1022 | -1022 | not run |
 | `100.64.0.1`, `100.127.255.1` (Tailscale range) | -1022 | -1022 | -1001 |
@@ -61,7 +61,7 @@ one `NSExceptionDomains` entry, `100.64.0.0/10` with `NSExceptionAllowsInsecureH
 | --- | --- |
 | `100.64.0.1`, `100.127.255.1` (both ends of `100.64/10`) | -1001 (ATS let it through) |
 | `100.128.0.1` (just outside) | -1022 |
-| `192.168.81.186` (this Mac) | loaded |
+| this Mac's LAN address | loaded |
 | `example.com` | -1022 |
 
 ## Decision
