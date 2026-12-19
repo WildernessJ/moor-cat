@@ -60,14 +60,16 @@ _Last updated: 2026-12-19_
 ## Next up
 Jason, 2026-12-18: march to the public 1.0 release, whatever upstream does (meerkat-crm#256
 now names the app). Do the groups in order.
-1. Go public: `[session]` #29 make the repo public (the Support purge is done; Jason,
+1. Local HTTP for 1.0: `[pstack]` #132 allow `http://` to a local-network server, with a
+   warning (Jason, 2026-12-19). Then a TestFlight build and Jason's phone check.
+2. Go public: `[session]` #29 make the repo public (the Support purge is done; Jason,
    2026-12-19: the old logo in PR refs #3 to #87 needs no second ticket); `[session]` #119 CI
    on every pull request (free once public); then Jason turns on branch protection for
    `main`: pull request and passing CI required, admin bypass for checkpoint commits.
-2. Submit: `[session]` #28 enter the listing and screenshots in App Store Connect (Jason; the
+3. Submit: `[session]` #28 enter the listing and screenshots in App Store Connect (Jason; the
    privacy URL needs the public repo), submit the 1.0 build to App Review; `[session]` #120 tag
    that commit `v1.0.0` and make a GitHub release.
-3. After 1.0: `[session]` #126 parity groups B and C; `[session]` #117 commit the App Store
+4. After 1.0: `[session]` #126 parity groups B and C; `[session]` #117 commit the App Store
    screenshot test; `[session]` #85 when Meerkat releases.
 
 ## Holds
