@@ -23,7 +23,7 @@ struct ContactView: View {
         content
             // Outside `content`, so the sheet stays up while a delete lands, then the page closes.
             .sheet(item: $contactEditor, onDismiss: { if model.directory.person(id) == nil { dismiss() } }) {
-                ContactEditorSheet(editor: $0)
+                editor in ContactEditorSheet(editor: editor) { _ in followBirthday(after: editor) }
             }
     }
 
@@ -168,7 +168,7 @@ struct ContactView: View {
             switch birthdayReminder?.current {
             case .add?: true
             case .remove?: false
-            case nil: held
+            case .follow?, nil: held
             }
         }, set: { on in
             guard let writer = birthdayReminderWriter() else { return }
@@ -182,6 +182,13 @@ struct ContactView: View {
         }
         .disabled(busy)
         .accessibilityIdentifier("contact-birthday-reminder")
+    }
+
+    /// Keeps the birthday reminder in step with a saved birthday, in its own task, so it lands even
+    /// if the page goes away.
+    private func followBirthday(after editor: RecordEditor<ContactResource>) {
+        guard let change = editor.birthdayChange, let writer = birthdayReminderWriter() else { return }
+        Task { await writer.follow(change) }
     }
 
     /// The busy writer, so a new action waits for it, or a new one for the account signed in now.

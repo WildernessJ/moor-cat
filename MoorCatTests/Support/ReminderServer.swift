@@ -32,6 +32,8 @@ final class ReminderServer: Sendable {
     /// Changes a stored reminder the way another client's write would.
     func edit(_ id: UInt, _ change: (inout JSONObject) -> Void) { table.edit(id, change) }
     func remove(_ id: UInt) { table.remove(id) }
+    /// For another stub that hands this one its reminder routes.
+    func respond(_ request: URLRequest) throws -> StubServer.Reply { try table.respond(request) }
 
     var posts: [String] {
         requests.filter { $0.httpMethod == "POST" }.map { StubServer.path($0) }

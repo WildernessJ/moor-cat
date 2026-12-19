@@ -139,3 +139,60 @@ private final class Failing: Sendable {
     private let armed = Mutex(true)
     func take() -> Bool { armed.withLock { armed in defer { armed = false }; return armed } }
 }
+
+/// Contact 3, Ann Smith, born on July 4, holding `reminders`: Meerkat's contact endpoints, with the
+/// reminder routes handed to `reminders`.
+private func annServer(_ reminders: ReminderServer, holding held: [[String: Any]]) -> ContactServer {
+    ContactServer(contacts: [Fixture.contact(3, "Ann", birthday: "1990-07-04", details: ["reminders": held])]) {
+        request, meerkat in
+        StubServer.path(request).contains("reminders") ? try reminders.respond(request) : try meerkat(request)
+    }
+}
+
+/// Saves `birthday` through the contact editor, then does what the contact page does when its
+/// editor sheet finishes a save.
+@MainActor private func saveBirthday(_ birthday: PartialDate?, in model: AppModel) async throws {
+    let editor = try #require(model.editor(EditTarget<ContactResource>.existing(alice)))
+    await editor.open()
+    editor.draft.birthday = birthday
+    await editor.save()
+    try #require(editor.phase == .finished)
+    let change = try #require(editor.birthdayChange)
+    let writer = try #require(model.birthdayReminderWriter(for: alice))
+    await writer.follow(change)
+    #expect(writer.alert == nil)
+}
+
+@Suite @MainActor struct BirthdayEditTests {
+    @Test func aChangedBirthdayMovesItsReminderAndNothingElse() async throws {
+        let table = ReminderServer(reminders: [birthdayReminder(), other()])
+        let server = annServer(table, holding: [birthdayReminder(), other()])
+        let model = await signedIn(server.stub)
+        let before = try #require(table.reminder(7))
+        let sept1 = PartialDate(meerkat: "1990-09-01")!
+        let today = CalendarDay(.now, in: .current)
+        let nextSept1 = CalendarDay((today.month, today.day) < (9, 1) ? today.year : today.year + 1, 9, 1)
+
+        try await saveBirthday(sept1, in: model)
+
+        var expected = before
+        expected["remind_at"] = .string(nextSept1.wireMidnight)
+        var after = try #require(table.reminder(7))
+        after["UpdatedAt"] = before["UpdatedAt"]
+        #expect(after == expected, "only the day moved")
+        #expect(table.reminder(8)?["remind_at"] == .string("2027-07-04T00:00:00Z"), "not a birthday reminder")
+        #expect(reminders(of: alice, in: model).first { $0.id == 7 }?.day == nextSept1)
+    }
+
+    @Test func aClearedBirthdayDeletesItsReminder() async throws {
+        let table = ReminderServer(reminders: [birthdayReminder(), other()])
+        let server = annServer(table, holding: [birthdayReminder(), other()])
+        let model = await signedIn(server.stub)
+
+        try await saveBirthday(nil, in: model)
+
+        #expect(table.reminder(7) == nil)
+        #expect(table.reminder(8) != nil)
+        #expect(reminders(of: alice, in: model).map(\.id) == [8])
+    }
+}

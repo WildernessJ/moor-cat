@@ -230,6 +230,12 @@ private struct BirthdayReminderAlertModifier: ViewModifier {
     }
 
     var message: String {
+        guard case .follow = action else { return problem }
+        if case .outcomeUnknown = self { return "The birthday was saved. " + problem }
+        return "The birthday was saved, but its reminder was not \(action.done). " + problem
+    }
+
+    private var problem: String {
         switch self {
         case .changed:
             "The birthday reminder changed on the server, so Moor Cat left it alone. The page shows the server's version."
@@ -248,6 +254,7 @@ extension BirthdayReminderAction {
     /// What the action does to the reminder, as a past participle.
     fileprivate var done: String {
         switch self {
+        case .follow(let change): change.new == nil ? "deleted" : "moved"
         case .add: "added"
         case .remove: "removed"
         }

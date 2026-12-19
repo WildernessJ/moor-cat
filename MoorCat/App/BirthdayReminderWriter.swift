@@ -3,6 +3,8 @@ import Observation
 
 /// What a contact page asks of its birthday reminder.
 enum BirthdayReminderAction: Equatable, Sendable {
+    /// A birthday edit was saved: move the old birthday's reminder, or delete it when cleared.
+    case follow(BirthdayChange)
     /// The switch turned on: make the birthday's reminder, unless the server already holds one.
     case add(birthday: PartialDate, name: String)
     /// The switch turned off: delete the birthday's reminder.
@@ -56,6 +58,11 @@ final class BirthdayReminderWriter {
         self.land = land
     }
 
+    /// After a saved birthday edit, as the web app does after its own.
+    func follow(_ change: BirthdayChange) async {
+        await run(.follow(change))
+    }
+
     /// The switch. `name` is the contact's first and last name, for the new reminder's message.
     func setReminder(_ on: Bool, birthday: PartialDate, name: String) async {
         await run(on ? .add(birthday: birthday, name: name) : .remove(birthday: birthday))
@@ -91,6 +98,8 @@ final class BirthdayReminderWriter {
                     .flatMap { found in copies.first { $0.key == found.id } }
             }
             switch action {
+            case .follow:
+                break
             case .add(let birthday, let name):
                 if let copy = held(birthday) {
                     await land(.saved(copy.value))
@@ -137,5 +146,13 @@ final class BirthdayReminderWriter {
         case .outcomeUnknown(let error):
             alert = .outcomeUnknown(error, action)
         }
+    }
+}
+
+extension RecordEditor where R == ContactResource {
+    /// After a save of an existing contact: from the server's copy the form opened to the birthday
+    /// it saved. Nil when no reminder can follow.
+    var birthdayChange: BirthdayChange? {
+        record.flatMap { BirthdayChange(from: $0.birthday, to: draft.birthday) }
     }
 }
