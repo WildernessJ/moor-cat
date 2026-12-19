@@ -157,11 +157,3 @@ final class BirthdayReminderWriter {
         }
     }
 }
-
-extension RecordEditor where R == ContactResource {
-    /// After a save of an existing contact: from the server's copy the form opened to the birthday
-    /// it saved. Nil when no reminder can follow.
-    var birthdayChange: BirthdayChange? {
-        record.flatMap { BirthdayChange(from: $0.birthday, to: draft.birthday) }
-    }
-}
