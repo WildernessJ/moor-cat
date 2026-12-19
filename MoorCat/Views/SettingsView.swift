@@ -52,6 +52,11 @@ struct SettingsView: View {
             Form {
                 Section("Account") {
                     LabeledContent("Server") { HostNameText(server.url.host() ?? server.url.absoluteString) }
+                    if !server.isEncrypted {
+                        Label("Not encrypted", systemImage: "lock.open")
+                            .foregroundStyle(.orange)
+                            .accessibilityIdentifier("server-not-encrypted")
+                    }
                     LabeledContent("Last updated", value: model.snapshot?.fetchedAt
                         .formatted(date: .abbreviated, time: .shortened) ?? "Not yet")
                     // No dismiss: signing out removes the tab view that presents this sheet.
