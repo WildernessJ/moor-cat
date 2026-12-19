@@ -184,6 +184,38 @@ private func annServer(_ reminders: ReminderServer, holding held: [[String: Any]
         #expect(reminders(of: alice, in: model).first { $0.id == 7 }?.day == nextSept1)
     }
 
+    @Test func aYearOnlyChangeMovesAReminderToTheNextOccurrence() async throws {
+        let later = CalendarDay(nextJuly4().year + 2, 7, 4).wireMidnight
+        let table = ReminderServer(reminders: [birthdayReminder(on: later), other()])
+        let server = annServer(table, holding: [birthdayReminder(on: later), other()])
+        let model = await signedIn(server.stub)
+        let before = try #require(table.reminder(7))
+        let start = server.requests.count
+
+        try await saveBirthday(PartialDate(meerkat: "1991-07-04")!, in: model)
+
+        #expect(server.requests.dropFirst(start).map { "\($0.httpMethod ?? "") \(StubServer.path($0))" }
+            .filter { $0.contains("reminders") } == [
+                "GET /api/v1/contacts/3/reminders", "GET /api/v1/reminders/7", "PUT /api/v1/reminders/7",
+            ])
+        var expected = before
+        expected["remind_at"] = .string(nextJuly4().wireMidnight)
+        var after = try #require(table.reminder(7))
+        after["UpdatedAt"] = before["UpdatedAt"]
+        #expect(after == expected, "only the day moved")
+        #expect(reminders(of: alice, in: model).first { $0.id == 7 }?.day == nextJuly4())
+    }
+
+    @Test func aYearOnlyChangeLeavesAReminderOnTheNextOccurrence() async throws {
+        let table = ReminderServer(reminders: [birthdayReminder(on: nextJuly4().wireMidnight)])
+        let server = annServer(table, holding: [birthdayReminder(on: nextJuly4().wireMidnight)])
+        let model = await signedIn(server.stub)
+
+        try await saveBirthday(PartialDate(meerkat: "--07-04")!, in: model)
+
+        #expect(writes(server.requests) == ["PUT /api/v1/contacts/3"])
+    }
+
     @Test func aClearedBirthdayDeletesItsReminder() async throws {
         let table = ReminderServer(reminders: [birthdayReminder(), other()])
         let server = annServer(table, holding: [birthdayReminder(), other()])

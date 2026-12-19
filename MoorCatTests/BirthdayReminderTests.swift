@@ -79,11 +79,28 @@ private func reminder(_ id: UInt, _ remindAt: String, _ recurrence: Recurrence =
                 "no birthday reminder, nothing to do")
     }
 
-    @Test func nothingFollowsWithoutAnOldBirthdayOrWhenOnlyTheYearChanged() {
+    @Test func nothingFollowsWithoutAnOldBirthdayOrAChange() {
         #expect(BirthdayChange(from: nil, to: date("1990-07-04")) == nil)
         #expect(BirthdayChange(from: nil, to: nil) == nil)
-        #expect(BirthdayChange(from: date("1990-07-04"), to: date("1991-07-04")) == nil)
-        #expect(BirthdayChange(from: date("1990-07-04"), to: date("--07-04")) == nil)
+        #expect(BirthdayChange(from: date("1990-07-04"), to: date("1990-07-04")) == nil)
         #expect(BirthdayChange(from: date("1990-07-04"), to: date("1990-07-05")) != nil)
+    }
+
+    @Test func aYearOnlyChangeMovesAReminderOffTheNextOccurrence() throws {
+        let today = CalendarDay(2026, 12, 18)
+        let later = reminder(7, "2029-07-04T00:00:00Z")
+        let change = try #require(BirthdayChange(from: date("1990-07-04"), to: date("1991-07-04")))
+        #expect(change.step(for: [later], today: today) == .move(later, to: CalendarDay(2027, 7, 4)))
+
+        let yearless = try #require(BirthdayChange(from: date("1990-07-04"), to: date("--07-04")))
+        #expect(yearless.step(for: [later], today: today) == .move(later, to: CalendarDay(2027, 7, 4)))
+    }
+
+    @Test func aReminderAlreadyOnTheNextOccurrenceStays() throws {
+        let today = CalendarDay(2026, 12, 18)
+        let change = try #require(BirthdayChange(from: date("1990-07-04"), to: date("1991-07-04")))
+        #expect(change.step(for: [reminder(7, "2027-07-04T00:00:00Z")], today: today) == nil)
+        #expect(change.step(for: [reminder(7, "2027-07-05T00:30:00+02:00")], today: today) == nil,
+                "July 4 in UTC")
     }
 }
