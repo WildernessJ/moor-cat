@@ -59,10 +59,11 @@ WildernessJ/moor-cat (private until release); MIT license (ADR-0001). Meant for 
   failed-POST check, edits the later job, ends it and deletes both, checking after each step that
   the contact's organization, department, job title and role are what the app's patch predicts,
   all through the app's write layer, and deletes that contact with a plain `DELETE`. Then on another
-  test contact with a birthday it switches the birthday reminder on, changes the birthday and clears
-  it through the app's `BirthdayReminderWriter`, checks with a GET of the contact's reminders that
-  the reminder is made as Meerkat's web app makes it, moves to the new birthday's next occurrence
-  and then goes (#123), and deletes that contact with a plain `DELETE`. Last it creates a test
+  test contact with a birthday it switches the birthday reminder on, puts the reminder a year
+  later, changes only the birthday's year, changes the birthday and clears it through the app's
+  `BirthdayReminderWriter`, checks with a GET of the contact's reminders that the reminder is made
+  as Meerkat's web app makes it, comes back to the next occurrence, moves to the new birthday's
+  next occurrence and then goes (#123), and deletes that contact with a plain `DELETE`. Last it creates a test
   contact, runs the failed-POST check on it and edits it (last name, emptied emails, a custom
   field, circles) through the write layer, uploads a photo to it twice (a new `photo` name each
   time, a 400×400 photo and a 48×48 thumbnail served). Then it links a test relationship of the
