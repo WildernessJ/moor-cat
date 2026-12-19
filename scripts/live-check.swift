@@ -441,8 +441,8 @@ struct LiveCheck {
         }
     }
 
-    /// Creates, edits, completes and deletes test reminders on one contact through the app's write
-    /// layer, checking each step with a GET. Deletes what it made if a step fails.
+    /// Creates, edits, completes, skips and deletes test reminders on one contact through the app's
+    /// write layer, checking each step with a GET. Deletes what it made if a step fails.
     static func checkReminderWrites(_ client: MeerkatClient, _ snapshot: Snapshot) async {
         let people = snapshot.directory.people
         // Archiving a contact deletes its reminders.
@@ -481,9 +481,17 @@ struct LiveCheck {
                 throw WriteCheckFailed(description: "after \(step), GET reminders/\(id) holds \(value), expected \(draft)")
             }
         }
-        func complete(_ seen: OwnedReminder) async throws -> RecordChange<OwnedReminder> {
+        func complete(_ seen: OwnedReminder, as action: CompletionAction = .complete) async throws
+            -> RecordChange<OwnedReminder> {
             try? await Task.sleep(for: pause)
-            return try await client.complete(ReminderResource.self, seen, mayHaveLanded: false)
+            return try await client.complete(ReminderResource.self, seen, as: action, mayHaveLanded: false)
+        }
+        /// How many completion records the contact's timeline holds for reminder `id`.
+        func logged(_ id: UInt) async throws -> Int {
+            try? await Task.sleep(for: pause)
+            let reply = try await client.get("contacts/\(contact.rawValue)/reminder-completions", query: [],
+                                             as: EndpointCompletions.self)
+            return reply.completions.filter { $0.reminder_id == id }.count
         }
         func isGone(_ id: UInt) async throws -> Bool {
             try? await Task.sleep(for: pause)
@@ -530,8 +538,12 @@ struct LiveCheck {
         try await check(weekly, draft, "editing the message, the day and turning both flags off")
 
         let fixed = try await read(weekly)
+        let loggedBefore = try await logged(weekly)
         try await checkMoved(try await complete(fixed), from: draft, "completing on fixed dates")
-        print("reminder writes: completing on fixed dates moved the day")
+        guard try await logged(weekly) == loggedBefore + 1 else {
+            throw WriteCheckFailed(description: "completing reminder \(weekly) logged no completion record")
+        }
+        print("reminder writes: completing on fixed dates moved the day and logged a completion")
 
         try? await Task.sleep(for: pause)
         let reopened = try await client.fetch(ReminderResource.self, weekly)
@@ -541,6 +553,19 @@ struct LiveCheck {
         _ = try await client.update(reopened, to: draft)
         try await check(weekly, draft, "turning counts from completion back on")
         try await checkMoved(try await complete(try await read(weekly)), from: draft, "completing from completion")
+
+        try? await Task.sleep(for: pause)
+        let toSkip = try await client.fetch(ReminderResource.self, weekly)
+        draft = ReminderResource.draft(of: toSkip.value)
+        draft.day = CalendarDay(Date.now.addingTimeInterval(-86_400), in: .current)
+        try? await Task.sleep(for: pause)
+        _ = try await client.update(toSkip, to: draft)
+        try await check(weekly, draft, "moving the day back to yesterday")
+        let loggedBeforeSkip = try await logged(weekly)
+        try await checkMoved(try await complete(try await read(weekly), as: .skip), from: draft, "skipping")
+        guard try await logged(weekly) == loggedBeforeSkip else {
+            throw WriteCheckFailed(description: "skipping reminder \(weekly) logged a completion record")
+        }
 
         let onceDraft = ReminderDraft(message: "Moor Cat live-check \(stamp), once", day: ahead, recurrence: .once,
                                       byMail: false, countsFromCompletion: true)
@@ -559,7 +584,7 @@ struct LiveCheck {
             throw WriteCheckFailed(description: "GET reminders/\(weekly) still answers after the delete")
         }
         print("reminder writes: created, edited with both flags off, completed, completed from completion, "
-            + "completed a once reminder, deleted, each checked with a GET: ok")
+            + "skipped without a completion record, completed a once reminder, deleted, each checked with a GET: ok")
     }
 
     private struct WriteCheckFailed: Error, CustomStringConvertible {
@@ -1364,6 +1389,10 @@ private struct ContactIDsReply: Decodable {
 }
 
 private struct EndpointJob: Decodable { let ID: UInt }
+private struct EndpointCompletions: Decodable {
+    struct Completion: Decodable { let reminder_id: UInt? }
+    let completions: [Completion]
+}
 
 private struct OutgoingReply: Decodable { let relationships: [EndpointRow]? }
 private struct IncomingReply: Decodable { let incoming_relationships: [EndpointRow]? }
