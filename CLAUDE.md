@@ -51,9 +51,10 @@ WildernessJ/moor-cat (private until release); MIT license (ADR-0001). Meant for 
   signs in with the password and signs out. Never run either with a wrong password: Meerkat locks
   the account from the 5th failed sign-in. With `MEERKAT_ALLOW_WRITES=1`, live-check first
   creates, edits and deletes a test note on a contact and one in the journal, then creates, edits,
-  completes and deletes test reminders on a contact, then creates a test activity with two of the
-  first three unarchived contacts, edits it (title only, then each change of participants and a
-  cleared location) and deletes it, then creates an unlinked test relationship on the first
+  completes, skips and deletes test reminders on a contact (a skip must add no record to
+  `GET /contacts/:id/reminder-completions`; a completion must add one), then creates a test
+  activity with two of the first three unarchived contacts, edits it (title only, then each
+  change of participants and a cleared location) and deletes it, then creates an unlinked test relationship on the first
   unarchived contact, runs the failed-POST check on it, edits it, links it to the second contact,
   unlinks it and deletes it, then on a test contact of its own creates two current jobs, runs the
   failed-POST check, edits the later job, ends it and deletes both, checking after each step that

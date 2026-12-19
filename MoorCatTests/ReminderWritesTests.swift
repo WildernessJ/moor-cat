@@ -29,6 +29,11 @@ private func seen(_ id: UInt, on server: ReminderServer) async throws -> OwnedRe
     try #require(ReminderResource.seen(id, in: try await server.client().snapshot()))
 }
 
+/// The query of each complete POST: nil for a completion, `skip=true` for a skip.
+private func completeQueries(_ server: ReminderServer) -> [String?] {
+    server.requests.filter { $0.httpMethod == "POST" }.map { $0.url?.query() }
+}
+
 private func day(_ change: RecordChange<OwnedReminder>) -> CalendarDay? {
     if case .saved(let value) = change { value.reminder.day } else { nil }
 }
@@ -192,6 +197,53 @@ private func day(_ change: RecordChange<OwnedReminder>) -> CalendarDay? {
 
         #expect(day(change) == CalendarDay(2026, 12, 15), "the next fixed date after today")
         #expect(methods(server, after: start) == ["GET /api/v1/reminders/7", "POST /api/v1/reminders/7/complete"])
+        #expect(completeQueries(server) == [nil])
+        #expect(server.completions == [7], "a completion is logged in the contact's timeline")
+    }
+
+    @Test func skippingAWeeklyReminderMovesItAsACompletionWouldWithoutLoggingOne() async throws {
+        let server = ReminderServer(reminders: [weekly()], contacts: [3], today: today)
+        let seen = try await seen(7, on: server)
+        let start = server.requests.count
+
+        let change = try await server.client().complete(ReminderResource.self, seen, as: .skip, mayHaveLanded: false)
+
+        #expect(day(change) == CalendarDay(2026, 12, 15), "the next fixed date after today")
+        #expect(methods(server, after: start) == ["GET /api/v1/reminders/7", "POST /api/v1/reminders/7/complete"])
+        #expect(completeQueries(server) == ["skip=true"])
+        #expect(server.completions.isEmpty)
+    }
+
+    @Test func aReminderCompletedElsewhereIsNotSkipped() async throws {
+        let server = ReminderServer(reminders: [weekly()], contacts: [3], today: today)
+        let client = server.client()
+        let seen = try await seen(7, on: server)
+        server.edit(7) { $0["remind_at"] = .string("2026-12-15T00:00:00Z") }
+        let latest = try await client.fetch(ReminderResource.self, 7)
+
+        await #expect(throws: Failure.changedOnServer(latest)) {
+            try await client.complete(ReminderResource.self, seen, as: .skip, mayHaveLanded: false)
+        }
+        #expect(server.posts.isEmpty)
+    }
+
+    @Test func aSkipThatLandedBeforeATimeOutSucceedsOnTryAgainWithoutPostingAgain() async throws {
+        let server = ReminderServer(reminders: [weekly()], contacts: [3], today: today) { request, meerkat in
+            let reply = try meerkat(request)
+            if request.httpMethod == "POST" { throw URLError(.timedOut) }
+            return reply
+        }
+        let client = server.client()
+        let seen = try await seen(7, on: server)
+
+        await #expect(throws: Failure.outcomeUnknown(.unreachable(.timedOut))) {
+            try await client.complete(ReminderResource.self, seen, as: .skip, mayHaveLanded: false)
+        }
+        let change = try await client.complete(ReminderResource.self, seen, as: .skip, mayHaveLanded: true)
+
+        #expect(day(change) == CalendarDay(2026, 12, 15))
+        #expect(server.posts.count == 1)
+        #expect(server.completions.isEmpty)
     }
 
     @Test func aReminderSentByMailSinceTheRowLoadedStillCompletes() async throws {
@@ -320,6 +372,9 @@ private func day(_ change: RecordChange<OwnedReminder>) -> CalendarDay? {
         let completed = try await complete(7)
         try await check(completed, "complete a weekly reminder")
         try await check(completed, "the same patch again")
+        let toSkip = try #require(ReminderResource.seen(7, in: snapshot))
+        let skipped = try await client.complete(ReminderResource.self, toSkip, as: .skip, mayHaveLanded: false)
+        try await check(skipped, "skip a weekly reminder")
         try await check(try await complete(8), "complete a once reminder")
 
         let doomed = try await client.fetch(ReminderResource.self, created.key)

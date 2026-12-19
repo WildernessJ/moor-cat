@@ -99,6 +99,46 @@ private func once() -> [String: Any] {
         #expect(server.posts.count == 1)
     }
 
+    @Test func skippingAWeeklyReminderMovesItsRowWithoutLoggingACompletion() async throws {
+        let server = ReminderServer(reminders: [weekly()], contacts: [3])
+        let model = await signedIn(server)
+        let completer = try #require(model.completer(ReminderResource.self, 7, .skip))
+
+        await completer.complete()
+
+        #expect(completer.phase == .finished)
+        let moved = try #require(reminders(of: alice, in: model).first)
+        #expect(moved.day > CalendarDay(.now, in: .gmt))
+        #expect(server.reminder(7)?["remind_at"] == .string(moved.day.wireMidnight))
+        #expect(server.completions.isEmpty)
+    }
+
+    @Test func skipIsOfferedOnlyForARepeatingReminder() async throws {
+        let model = await signedIn(ReminderServer(reminders: [weekly(), once()], contacts: [3]))
+        #expect(model.canComplete(ReminderResource.self, 7, .skip))
+        #expect(!model.canComplete(ReminderResource.self, 8, .skip), "skipping a once reminder would delete it")
+        #expect(model.completer(ReminderResource.self, 8, .skip) == nil)
+        #expect(model.canComplete(ReminderResource.self, 8), "a once reminder can still be completed")
+    }
+
+    @Test(arguments: [(CompletionAction.complete, "Completed"), (.skip, "Skipped")])
+    func aFailedPOSTsAlertNamesTheAction(action: CompletionAction, done: String) async throws {
+        let server = ReminderServer(reminders: [weekly()], contacts: [3]) { request, meerkat in
+            if request.httpMethod == "POST" { throw URLError(.networkConnectionLost) }
+            return try meerkat(request)
+        }
+        let model = await signedIn(server)
+        let completer = try #require(model.completer(ReminderResource.self, 7, action))
+
+        await completer.complete()
+
+        let alert = try #require(completer.alert)
+        #expect(alert.title(completer.action) == "Maybe Not \(done)")
+        #expect(alert.message(noun: "reminder", completer.action).hasPrefix(
+            "Moor Cat can't tell whether the server \(done.lowercased()) the reminder."))
+        #expect(CompletionAlert.rejected("no").title(completer.action) == "Not \(done)")
+    }
+
     @Test func completeIsOfferedForWhatTheSnapshotHolds() async throws {
         let model = await signedIn(ReminderServer(reminders: [weekly()], contacts: [3]))
         #expect(model.canComplete(ReminderResource.self, 7))

@@ -21,7 +21,7 @@ extension View {
         modifier(BirthdayReminderAlertModifier(writer: writer))
     }
 
-    /// The alert after a completion from a list. The row already shows the outcome it can.
+    /// The alert after a completion or skip from a list. The row already shows the outcome it can.
     func completionAlert<R: CompletableResource>(_ completion: Binding<RecordCompleter<R>?>, noun: String) -> some View {
         modifier(CompletionAlertModifier(completion: completion, noun: noun))
     }
@@ -102,7 +102,8 @@ private struct CompletionAlertModifier<R: CompletableResource>: ViewModifier {
 
     func body(content: Content) -> some View {
         let alert = completion?.alert
-        content.alert(alert?.title ?? "", isPresented: shown, presenting: alert) { alert in
+        let action = completion?.action ?? .complete
+        content.alert(alert?.title(action) ?? "", isPresented: shown, presenting: alert) { alert in
             switch alert {
             case .failed, .outcomeUnknown:
                 Button("Try Again") {
@@ -113,7 +114,7 @@ private struct CompletionAlertModifier<R: CompletableResource>: ViewModifier {
                 Button("OK", role: .cancel) { completion = nil }
             }
         } message: { alert in
-            Text(alert.message(noun: noun))
+            Text(alert.message(noun: noun, action))
         }
     }
 
@@ -123,28 +124,38 @@ private struct CompletionAlertModifier<R: CompletableResource>: ViewModifier {
 }
 
 @MainActor extension CompletionAlert {
-    var title: String {
+    func title(_ action: CompletionAction) -> String {
         switch self {
         case .changed: "Changed on the Server"
         case .gone: "Not Found"
-        case .rejected, .failed: "Not Completed"
-        case .outcomeUnknown: "Maybe Not Completed"
+        case .rejected, .failed: "Not \(action.done.capitalized)"
+        case .outcomeUnknown: "Maybe Not \(action.done.capitalized)"
         }
     }
 
-    func message(noun: String) -> String {
+    func message(noun: String, _ action: CompletionAction) -> String {
         switch self {
         case .changed:
-            "This \(noun) changed on the server, so nothing was completed. The list shows the server's version."
+            "This \(noun) changed on the server, so nothing was \(action.done). The list shows the server's version."
         case .gone:
             "This \(noun) was deleted on the server."
         case .rejected(let reason):
-            "The \(noun) was not completed: \(reason)"
+            "The \(noun) was not \(action.done): \(reason)"
         case .failed(let error):
             AppModel.message(for: error)
         case .outcomeUnknown(let error):
-            "Moor Cat can't tell whether the server completed the \(noun). Try Again checks first. "
+            "Moor Cat can't tell whether the server \(action.done) the \(noun). Try Again checks first. "
                 + AppModel.message(for: error)
+        }
+    }
+}
+
+extension CompletionAction {
+    /// What the action did, as a past participle.
+    fileprivate var done: String {
+        switch self {
+        case .complete: "completed"
+        case .skip: "skipped"
         }
     }
 }

@@ -410,7 +410,9 @@ private struct ReminderSection: View {
                     }
                     .reminderActions(row, completing: completion?.key == row.id && completion?.isBusy == true,
                                      complete: model.canComplete(ReminderResource.self, row.id)
-                                         ? { completion = model.startCompleting(row.id, after: completion) } : nil)
+                                         ? { completion = model.startCompleting(row.id, after: completion) } : nil,
+                                     skip: model.canComplete(ReminderResource.self, row.id, .skip)
+                                         ? { completion = model.startCompleting(row.id, .skip, after: completion) } : nil)
                     .accessibilityIdentifier(row.isOverdue ? "reminder-overdue" : "reminder-row")
                 }
                 if let open {
