@@ -26,8 +26,8 @@ struct ServerURL: Hashable, Sendable {
 
     var isEncrypted: Bool { url.scheme == "https" }
 
-    /// Whether plain HTTP to `host` (as `URLComponents.host` gives it) stays on the local network,
-    /// and App Transport Security lets it through with `NSAllowsLocalNetworking` (ADR-0017).
+    /// Whether plain HTTP to `host` (as `URLComponents.host` gives it) stays on the local network
+    /// or Tailscale, and App Transport Security lets it through (ADR-0017).
     static func isLocal(host: String) -> Bool {
         let host = host.lowercased()
         if host.hasPrefix("["), host.hasSuffix("]") {
@@ -39,7 +39,7 @@ struct ServerURL: Hashable, Sendable {
         }
         if let octets = ipv4Octets(host) {
             switch (octets[0], octets[1]) {
-            case (10, _), (172, 16...31), (192, 168), (169, 254): return true
+            case (10, _), (172, 16...31), (192, 168), (169, 254), (100, 64...127): return true
             default: return false
             }
         }

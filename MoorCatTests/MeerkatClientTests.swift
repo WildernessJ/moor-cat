@@ -598,6 +598,7 @@ import Testing
         ("https://meerkat.example.org:8443/crm//", "https://meerkat.example.org:8443/crm"),
         ("  HTTP://192.168.1.20:8080/api/v1/ ", "http://192.168.1.20:8080"),
         ("http://meerkat.local:8080/crm/", "http://meerkat.local:8080/crm"),
+        ("http://100.101.102.103:8080", "http://100.101.102.103:8080"),
         ("http://[fd12:3456::20]:8080", "http://[fd12:3456::20]:8080"),
         ("192.168.1.20:8080", "https://192.168.1.20:8080"),
         ("https://192.168.1.20", "https://192.168.1.20"),
@@ -606,7 +607,7 @@ import Testing
         #expect(ServerURL(userInput: input)?.url.absoluteString == expected)
     }
 
-    @Test(arguments: ["", "   ", "http://meerkat.example.org", "http://8.8.8.8", "http://100.64.0.1",
+    @Test(arguments: ["", "   ", "http://meerkat.example.org", "http://8.8.8.8", "http://100.128.0.1",
                       "http://[2606:4700::1111]", "http://meerkat.lan", "ftp://meerkat.example.org", "https://",
                       "https://user:pw@meerkat.example.org", "https://meerkat.example.org/?a=1",
                       "https://meerkat.example.org/#top"])
@@ -624,15 +625,15 @@ import Testing
     }
 
     @Test(arguments: ["10.0.0.1", "10.255.255.255", "172.16.0.1", "172.31.255.254", "192.168.0.1",
-                      "169.254.10.10", "[fc00::1]", "[FD12:3456::20]", "[fe80::1]", "[fe80::1%en0]",
-                      "[febf::1]", "meerkat.local", "Meerkat.LOCAL", "nas.home.local",
+                      "169.254.10.10", "100.64.0.0", "100.127.255.255", "[fc00::1]", "[FD12:3456::20]",
+                      "[fe80::1]", "[fe80::1%en0]", "[febf::1]", "meerkat.local", "Meerkat.LOCAL", "nas.home.local",
                       "nas", "NAS-2"])
     func localHosts(_ host: String) {
         #expect(ServerURL.isLocal(host: host))
     }
 
-    @Test(arguments: ["8.8.8.8", "172.15.0.1", "172.32.0.1", "192.169.0.1", "100.64.0.1", "127.0.0.1",
-                      "0.0.0.0", "256.1.1.1", "192.168.1", "192.168.1.1.1", "010.0.0.1", "192.168.01.1",
+    @Test(arguments: ["8.8.8.8", "172.15.0.1", "172.32.0.1", "192.169.0.1", "100.63.255.255", "100.128.0.0",
+                      "127.0.0.1", "0.0.0.0", "256.1.1.1", "192.168.1", "192.168.1.1.1", "010.0.0.1", "192.168.01.1",
                       "3232235777", "0xc0a80101", "[2606:4700::1111]", "[::1]", "[::ffff:192.168.1.1]",
                       "[fec0::1]", "[fd00::1", "[nas]", "meerkat.example.org", "meerkat.lan", "nas.home.arpa",
                       "nas.internal", "meerkat.local.", "local.example.org", ".local", "-nas", "nas-",
