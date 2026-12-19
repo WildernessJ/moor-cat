@@ -125,8 +125,9 @@ struct SignInView: View {
 
     static func unencryptedConfirmation(secret: String) -> (title: String, message: String) {
         ("Sign in without encryption?",
-         "This address starts with http://, so your \(secret) and your contacts cross the network "
-             + "unencrypted. Another device on the same network can read them. "
+         "This address starts with http://, so Moor Cat sends your \(secret) and your contacts "
+             + "without encryption. A device on a network between this iPhone and the server can read them, "
+             + "unless a VPN such as Tailscale encrypts the connection. "
              + "Use an https:// address if your server has one.")
     }
 

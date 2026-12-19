@@ -731,8 +731,9 @@ final class Counter: Sendable {
     @Test func theUnencryptedWarningNamesTheSecretAndWhoCanReadIt() {
         let confirmation = SignInView.unencryptedConfirmation(secret: "password")
         #expect(confirmation.title == "Sign in without encryption?")
-        #expect(confirmation.message == "This address starts with http://, so your password and your contacts "
-            + "cross the network unencrypted. Another device on the same network can read them. "
+        #expect(confirmation.message == "This address starts with http://, so Moor Cat sends your password "
+            + "and your contacts without encryption. A device on a network between this iPhone and the server "
+            + "can read them, unless a VPN such as Tailscale encrypts the connection. "
             + "Use an https:// address if your server has one.")
     }
 }
