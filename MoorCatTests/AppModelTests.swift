@@ -39,7 +39,10 @@ import Testing
     @Test func invalidInputSendsNoRequest() async {
         let server = StubServer { _ in .init(status: 200, body: Fixture.me) }
         let model = makeModel(InMemoryCredentialStore())
-        #expect(await model.signIn(serverInput: "http://\(server.host)", tokenInput: StubServer.token) != nil)
+        #expect(await model.signIn(serverInput: "http://\(server.host)", tokenInput: StubServer.token)
+            == AppModel.serverAddressRule)
+        #expect(await model.signIn(serverInput: "http://\(server.host)", identifier: "jason", password: "secret")
+            == AppModel.serverAddressRule)
         #expect(await model.signIn(serverInput: server.host, tokenInput: "not-a-token") != nil)
         #expect(server.requests.isEmpty)
     }
@@ -716,5 +719,21 @@ final class Counter: Sendable {
             value += 1
             return value
         }
+    }
+}
+
+@Suite @MainActor struct SignInAddressTests {
+    @Test func aRefusedAddressNamesTheRule() {
+        #expect(AppModel.serverAddressRule
+            == "Use an https:// address, or http:// for a server on your local network or Tailscale.")
+    }
+
+    @Test func theUnencryptedWarningNamesTheSecretAndWhoCanReadIt() {
+        let confirmation = SignInView.unencryptedConfirmation(secret: "password")
+        #expect(confirmation.title == "Sign in without encryption?")
+        #expect(confirmation.message == "This address starts with http://, so Moor Cat sends your password "
+            + "and your contacts without encryption. A device on a network between this iPhone and the server "
+            + "can read them, unless a VPN such as Tailscale encrypts the connection. "
+            + "Use an https:// address if your server has one.")
     }
 }

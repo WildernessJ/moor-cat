@@ -51,10 +51,10 @@ final class AppModel {
         }
     }
 
+    static let serverAddressRule = "Use an https:// address, or http:// for a server on your local network or Tailscale."
+
     func signIn(serverInput: String, identifier: String, password: String) async -> String? {
-        guard let server = ServerURL(userInput: serverInput) else {
-            return "Enter the server's https:// address."
-        }
+        guard let server = ServerURL(userInput: serverInput) else { return Self.serverAddressRule }
         guard let login = PasswordLogin(identifier: identifier, password: password) else {
             return "Enter your username or email and your password."
         }
@@ -79,9 +79,7 @@ final class AppModel {
     }
 
     func signIn(serverInput: String, tokenInput: String) async -> String? {
-        guard let server = ServerURL(userInput: serverInput) else {
-            return "Enter the server's https:// address."
-        }
+        guard let server = ServerURL(userInput: serverInput) else { return Self.serverAddressRule }
         guard let token = APIToken(userInput: tokenInput) else {
             return "Paste an API token. It starts with meerkat_."
         }
