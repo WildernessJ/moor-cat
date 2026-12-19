@@ -16,6 +16,7 @@ struct ContactView: View {
     @State private var completion: RecordCompleter<ReminderResource>?
     @State private var pickedPhoto: PhotosPickerItem?
     @State private var photoUpload: PhotoUploader?
+    @State private var birthdayReminder: BirthdayReminderWriter?
     let id: ContactID
 
     var body: some View {
@@ -40,9 +41,13 @@ struct ContactView: View {
             let openRelationship: ((EditTarget<RelationshipResource>) -> Void)? =
                 model.canEdit ? { relationshipEditor = model.editor($0) } : nil
             let openJob: ((EditTarget<JobResource>) -> Void)? = model.canEdit ? { jobEditor = model.editor($0) } : nil
+            let birthday = settings.shownBirthday(page.person.birthday)
             List {
                 Section {
-                    header(page.person, birthday: settings.shownBirthday(page.person.birthday))
+                    header(page.person, birthday: birthday)
+                    if model.canEdit, let birthday {
+                        birthdayReminderToggle(page.person, birthday: birthday)
+                    }
                 }
                 ForEach(sections.filter { $0.group == .communication }, id: \.group, content: DetailSectionView.init)
                 Section("Relationships") {
@@ -101,6 +106,7 @@ struct ContactView: View {
             .sheet(item: $relationshipEditor) { RelationshipEditorSheet(editor: $0, owner: id) }
             .sheet(item: $jobEditor) { JobEditorSheet(editor: $0) }
             .completionAlert($completion, noun: "reminder")
+            .birthdayReminderAlert(birthdayReminder)
             .photoAlert(photoUpload)
             .onChange(of: pickedPhoto) { _, item in
                 guard let item else { return }
@@ -151,6 +157,38 @@ struct ContactView: View {
             }
         }
         .padding(.vertical, 4)
+    }
+
+    /// Meerkat's web app switch: on when the snapshot holds the birthday's reminder. While a change
+    /// is sent, it shows where it is going.
+    private func birthdayReminderToggle(_ person: Person, birthday: PartialDate) -> some View {
+        let busy = birthdayReminder?.isBusy == true
+        let held = BirthdayReminder.find(in: person.details.reminders.reminders, for: birthday) != nil
+        let isOn = Binding(get: {
+            switch birthdayReminder?.current {
+            case .add?: true
+            case .remove?: false
+            case nil: held
+            }
+        }, set: { on in
+            guard let writer = birthdayReminderWriter() else { return }
+            Task { await writer.setReminder(on, birthday: birthday, name: person.firstLastName) }
+        })
+        return Toggle(isOn: isOn) {
+            HStack {
+                Label("Birthday Reminder", systemImage: "bell")
+                if busy { ProgressView() }
+            }
+        }
+        .disabled(busy)
+        .accessibilityIdentifier("contact-birthday-reminder")
+    }
+
+    /// The busy writer, so a new action waits for it, or a new one for the account signed in now.
+    private func birthdayReminderWriter() -> BirthdayReminderWriter? {
+        if let current = birthdayReminder, current.isBusy { return current }
+        birthdayReminder = model.birthdayReminderWriter(for: id)
+        return birthdayReminder
     }
 
     /// The picked photo while the crop screen waits for the user. Choose and Cancel move the
