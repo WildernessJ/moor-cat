@@ -47,7 +47,7 @@ timeout, -1003 no such host, -1009 no route) come after ATS let the load through
 | `mac-mini-m4.lan` | -1022 | -1022 | loaded |
 | `meerkat.home.arpa`, `meerkat.internal` | -1022 | -1022 | -1003 |
 | `example.com` | -1022 | -1022 | loaded |
-| `192.168.81` (shorthand), `0300.0250.0121.0272` (octal) | -1022 | -1022 | not run |
+| this Mac's address in three-part shorthand and in octal | -1022 | -1022 | not run |
 
 ATS treats private IPv4, link-local, unique-local IPv6, `.local` and dotless names as local, with
 or without the key. It refuses `.lan`, `.home.arpa`, `.internal` and `100.64/10` unless the app
