@@ -153,28 +153,32 @@ final class AppModel {
         }
     }
 
-    /// The one gate for every Complete action: signed in and the value in the snapshot.
-    func canComplete<R: CompletableResource>(_: R.Type, _ key: R.Key) -> Bool {
-        guard account != nil, let snapshot else { return false }
-        return R.seen(key, in: snapshot) != nil
+    /// The one gate for every Complete and Skip action: signed in and the value in the snapshot.
+    /// Skip only where completing keeps the record: skipping a record that completing deletes is a
+    /// delete by another name.
+    func canComplete<R: CompletableResource>(_: R.Type, _ key: R.Key, _ action: CompletionAction = .complete) -> Bool {
+        guard account != nil, let snapshot, let seen = R.seen(key, in: snapshot) else { return false }
+        return action == .complete || !R.vanishesOnCompletion(seen)
     }
 
     /// Nil exactly when `canComplete` is false. Lands like an editor, so a completion that finishes
     /// after a sign-out changes nothing.
-    func completer<R: CompletableResource>(_: R.Type, _ key: R.Key) -> RecordCompleter<R>? {
-        guard canComplete(R.self, key), let account, let snapshot, let seen = R.seen(key, in: snapshot) else {
+    func completer<R: CompletableResource>(_: R.Type, _ key: R.Key, _ action: CompletionAction = .complete)
+        -> RecordCompleter<R>? {
+        guard canComplete(R.self, key, action), let account, let snapshot, let seen = R.seen(key, in: snapshot) else {
             return nil
         }
         let credentials = account.client.credentials
-        return RecordCompleter(seen: seen, client: account.client) { [weak self] change in
+        return RecordCompleter(seen: seen, action: action, client: account.client) { [weak self] change in
             await self?.land(change, R.self, for: credentials)
         }
     }
 
-    /// For a list's Complete action: one completion at a time per list, which keeps the completer
+    /// For a list's Complete and Skip actions: one at a time per list, which keeps the completer
     /// for its alert. The completion runs in its own task, so it lands even if the list goes away.
-    func startCompleting<R: CompletableResource>(_ key: R.Key, after current: RecordCompleter<R>?) -> RecordCompleter<R>? {
-        guard current?.isBusy != true, let completer = completer(R.self, key) else { return current }
+    func startCompleting<R: CompletableResource>(_ key: R.Key, _ action: CompletionAction = .complete,
+                                                 after current: RecordCompleter<R>?) -> RecordCompleter<R>? {
+        guard current?.isBusy != true, let completer = completer(R.self, key, action) else { return current }
         Task { await completer.complete() }
         return completer
     }
