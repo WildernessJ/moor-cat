@@ -175,6 +175,14 @@ enum SendFailure: Error, Equatable {
         default: self = .notSaved(error)
         }
     }
+
+    /// For a write that is a plain resend: true when nothing was written or the outcome is unknown.
+    var canResend: Bool {
+        switch self {
+        case .gone, .rejected: false
+        case .notSaved, .outcomeUnknown: true
+        }
+    }
 }
 
 /// Each case is one thing the editor tells the user, with its own button.
@@ -232,6 +240,25 @@ extension MeerkatClient {
                   case .string(let name)? = reply["photo"], let ref = PhotoRef(meerkat: name)
             else { throw .unexpectedResponse(context: "\(path).photo") }
             return ref
+        } catch {
+            throw SendFailure(error)
+        }
+    }
+
+    /// `POST /contacts/:id/archive` or `/unarchive`. Archiving also deletes the contact's
+    /// reminders, in the same transaction; unarchiving brings none back.
+    ///
+    /// Not an `EditableResource`, and no fresh GET first: ADR-0004 governs writes that send a body
+    /// built from a record. These send none, so there is no field to clobber, and each sets the
+    /// flag whatever it was: Try Again after any failure, `.outcomeUnknown` too, is a plain resend.
+    func setArchived(_ archived: Bool, of id: ContactID) async throws(SendFailure) {
+        let path = "contacts/\(id.rawValue)/\(archived ? "archive" : "unarchive")"
+        do throws(MeerkatError) {
+            let (data, _) = try await send(path, method: "POST", query: [], accept: "application/json")
+            // The bare contact.
+            guard let reply = try? JSONDecoder().decode(JSONObject.self, from: data),
+                  reply["archived"] == .bool(archived)
+            else { throw .unexpectedResponse(context: "\(path).archived") }
         } catch {
             throw SendFailure(error)
         }

@@ -199,6 +199,18 @@ final class AppModel {
         }
     }
 
+    /// Nil when the app can't edit or the snapshot doesn't hold the contact. Lands like an editor,
+    /// so a write that finishes after a sign-out changes nothing.
+    func contactArchiver(for id: ContactID) -> ContactArchiver? {
+        guard let account, snapshot?.directory.person(id) != nil else { return nil }
+        let credentials = account.client.credentials
+        return ContactArchiver(contact: id, client: account.client) { [weak self] patch in
+            await self?.land(for: credentials) { snapshot in
+                patch(snapshot.directory).map { snapshot.replacing(directory: $0) }
+            }
+        }
+    }
+
     /// The local thumbnail stands until the next refresh brings Meerkat's own. The uploaded photo
     /// goes into the photo store under its new name first, so the page shows it without a download.
     private func landPhoto(_ ref: PhotoRef, _ upload: PhotoUpload, of id: ContactID, for credentials: Credentials) async {

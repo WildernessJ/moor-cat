@@ -147,6 +147,12 @@ enum ContactResource: EditableResource {
              + "This can't be undone.")
     }
 
+    /// The question before Archive Contact, with what Meerkat's web app says it deletes.
+    static func archiveConfirmation(name: String) -> (title: String, message: String) {
+        ("Archive \(name)?",
+         "Meerkat deletes all reminders of \(name). You can unarchive \(name) later, but the reminders won't be restored.")
+    }
+
     /// The label choices for one row: the standard ones, and the row's own when it is another.
     static func labelChoices(keeping label: String) -> [String] {
         standardLabels.contains(label) ? standardLabels : standardLabels + [label]

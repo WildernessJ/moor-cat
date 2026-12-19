@@ -19,6 +19,8 @@ import Synchronization
 ///   contact, which has no `photo_thumbnail`. Without that part it replies with the contact
 ///   unchanged, as Meerkat does.
 /// - `DELETE /contacts/:id` removes the contact and replies `{"message": "Contact deleted"}`.
+/// - `POST /contacts/:id/archive` deletes the contact's reminders and sets `archived`; `/unarchive`
+///   clears it. Both reply with the bare contact, as the update does.
 final class ContactServer: Sendable {
     typealias Middleware = @Sendable (URLRequest, _ meerkat: (URLRequest) throws -> StubServer.Reply) throws
         -> StubServer.Reply
@@ -173,6 +175,19 @@ private final class ContactTable: Sendable {
                     state.contacts[id] = contact
                     state.touch(id)
                 }
+                var reply = (state.contacts[id] ?? [:]).filter { !Self.preloads.contains($0.key) }
+                reply["photo_thumbnail"] = nil
+                reply["relationships"] = .null
+                return .init(status: 200, body: encode(reply))
+            }
+            if let match = route.wholeMatch(of: /POST contacts\/(\d+)\/(archive|unarchive)/), let id = Int(match.1) {
+                guard state.contacts[id] != nil else {
+                    return .init(status: 404, body: Fixture.error("NOT_FOUND", "Contact not found"))
+                }
+                let archived = match.2 == "archive"
+                if archived { state.contacts[id]?["reminders"] = .array([]) }
+                state.contacts[id]?["archived"] = .bool(archived)
+                state.touch(id)
                 var reply = (state.contacts[id] ?? [:]).filter { !Self.preloads.contains($0.key) }
                 reply["photo_thumbnail"] = nil
                 reply["relationships"] = .null
