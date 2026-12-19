@@ -184,6 +184,38 @@ private func annServer(_ reminders: ReminderServer, holding held: [[String: Any]
         #expect(reminders(of: alice, in: model).first { $0.id == 7 }?.day == nextSept1)
     }
 
+    @Test func aYearOnlyChangeMovesAReminderToTheNextOccurrence() async throws {
+        let later = CalendarDay(nextJuly4().year + 2, 7, 4).wireMidnight
+        let table = ReminderServer(reminders: [birthdayReminder(on: later), other()])
+        let server = annServer(table, holding: [birthdayReminder(on: later), other()])
+        let model = await signedIn(server.stub)
+        let before = try #require(table.reminder(7))
+        let start = server.requests.count
+
+        try await saveBirthday(PartialDate(meerkat: "1991-07-04")!, in: model)
+
+        #expect(server.requests.dropFirst(start).map { "\($0.httpMethod ?? "") \(StubServer.path($0))" }
+            .filter { $0.contains("reminders") } == [
+                "GET /api/v1/contacts/3/reminders", "GET /api/v1/reminders/7", "PUT /api/v1/reminders/7",
+            ])
+        var expected = before
+        expected["remind_at"] = .string(nextJuly4().wireMidnight)
+        var after = try #require(table.reminder(7))
+        after["UpdatedAt"] = before["UpdatedAt"]
+        #expect(after == expected, "only the day moved")
+        #expect(reminders(of: alice, in: model).first { $0.id == 7 }?.day == nextJuly4())
+    }
+
+    @Test func aYearOnlyChangeLeavesAReminderOnTheNextOccurrence() async throws {
+        let table = ReminderServer(reminders: [birthdayReminder(on: nextJuly4().wireMidnight)])
+        let server = annServer(table, holding: [birthdayReminder(on: nextJuly4().wireMidnight)])
+        let model = await signedIn(server.stub)
+
+        try await saveBirthday(PartialDate(meerkat: "--07-04")!, in: model)
+
+        #expect(writes(server.requests) == ["PUT /api/v1/contacts/3"])
+    }
+
     @Test func aClearedBirthdayDeletesItsReminder() async throws {
         let table = ReminderServer(reminders: [birthdayReminder(), other()])
         let server = annServer(table, holding: [birthdayReminder(), other()])
@@ -241,5 +273,100 @@ private func annServer(_ reminders: ReminderServer, holding held: [[String: Any]
         #expect(writer.alert == .changed(.follow(change)))
         #expect(writes(server.requests).isEmpty)
         #expect(writer.alert?.message.hasPrefix("The birthday was saved, but its reminder was not moved.") == true)
+    }
+}
+
+/// Contact 3, Ann Smith, and a new contact's reminder routes, with `middleware` in front of them.
+private func newContactServer(_ middleware: ReminderServer.Middleware? = nil) -> ContactServer {
+    let table = ReminderServer(reminders: [])
+    return ContactServer(contacts: [Fixture.contact(3, "Ann")]) { request, meerkat in
+        guard StubServer.path(request).contains("reminders") else { return try meerkat(request) }
+        return try middleware?(request, table.respond) ?? table.respond(request)
+    }
+}
+
+/// Creates Grace Hopper, born on July 4, through the contact editor, then does what the contact list
+/// does when the sheet finishes with the birthday reminder switch on. Returns the writer at work.
+@MainActor private func createGrace(in model: AppModel, addsReminder: Bool) async throws -> BirthdayReminderWriter? {
+    let editor = try #require(model.editor(EditTarget<ContactResource>.new(in: NoParent())))
+    editor.draft.firstName = "Grace"
+    editor.draft.lastName = "Hopper"
+    editor.draft.birthday = july4
+    await editor.save()
+    let id = try #require(editor.savedKey)
+    guard addsReminder else { return nil }
+    let person = try #require(model.directory.person(id))
+    let birthday = try #require(person.birthday)
+    let writer = try #require(model.birthdayReminderWriter(for: id))
+    await writer.addAfterCreate(birthday: birthday, name: person.firstLastName)
+    return writer
+}
+
+private let grace = ContactID(rawValue: 4)
+
+@Suite @MainActor struct NewContactBirthdayReminderTests {
+    @Test func theSwitchOnPostsTheWebAppsReminderAfterTheContact() async throws {
+        let server = newContactServer()
+        let model = await signedIn(server.stub)
+
+        let writer = try await createGrace(in: model, addsReminder: true)
+
+        #expect(writer?.alert == nil)
+        #expect(server.writes == ["POST /api/v1/contacts", "POST /api/v1/contacts/4/reminders"])
+        let post = try #require(server.requests.last { $0.httpMethod == "POST" })
+        #expect(ReminderServer.body(post) == [
+            "message": .string("Birthday of Grace Hopper"), "remind_at": .string(nextJuly4().wireMidnight),
+            "recurrence": .string("yearly"), "by_mail": .bool(true), "reoccur_from_completion": .bool(false),
+            "contact_id": .integer(4),
+        ])
+        #expect(BirthdayReminder.find(in: reminders(of: grace, in: model), for: july4)?.day == nextJuly4(),
+                "the new contact's page reads it")
+    }
+
+    @Test func theSwitchOffSendsNoReminderRequest() async throws {
+        let server = newContactServer()
+        let model = await signedIn(server.stub)
+
+        _ = try await createGrace(in: model, addsReminder: false)
+
+        #expect(server.writes == ["POST /api/v1/contacts"])
+        #expect(!server.requests.contains { StubServer.path($0).contains("reminders") })
+    }
+
+    @Test func aFailedReminderLeavesTheContactCreatedAndSaysSo() async throws {
+        let failing = Failing()
+        let server = newContactServer { request, meerkat in
+            if request.httpMethod == "POST", failing.take() { throw URLError(.notConnectedToInternet) }
+            return try meerkat(request)
+        }
+        let model = await signedIn(server.stub)
+
+        let writer = try #require(try await createGrace(in: model, addsReminder: true))
+
+        let action = BirthdayReminderAction.addAfterCreate(birthday: july4, name: "Grace Hopper")
+        #expect(writer.alert == .failed(.unreachable(.notConnectedToInternet), action))
+        #expect(writer.alert?.title == "Birthday Reminder Not Added")
+        #expect(writer.alert?.message.hasPrefix("The contact was created, but its birthday reminder was not added.")
+            == true)
+        #expect(server.contact(4) != nil && model.directory.person(grace) != nil)
+        #expect(server.writes == ["POST /api/v1/contacts", "POST /api/v1/contacts/4/reminders"])
+
+        await writer.retry()
+
+        #expect(writer.alert == nil)
+        #expect(reminders(of: grace, in: model).count == 1)
+        #expect(server.writes.filter { $0 == "POST /api/v1/contacts" }.count == 1, "the contact is not created again")
+    }
+
+    @Test func everyAlertAfterTheCreateSaysTheContactWasCreated() {
+        let action = BirthdayReminderAction.addAfterCreate(birthday: july4, name: "Grace Hopper")
+        let rejected = BirthdayReminderAlert.rejected("remind_at is invalid", action)
+        #expect(rejected.title == "Birthday Reminder Not Added")
+        #expect(rejected.message == "The contact was created, but its birthday reminder was not added. "
+            + "The server refused the birthday reminder: remind_at is invalid")
+        let unknown = BirthdayReminderAlert.outcomeUnknown(.unreachable(.timedOut), action)
+        #expect(unknown.title == "Birthday Reminder Maybe Not Added")
+        #expect(unknown.message.hasPrefix("The contact was created. Moor Cat can't tell whether the server added "
+            + "the birthday reminder. Try Again checks first."))
     }
 }

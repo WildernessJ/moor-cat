@@ -867,9 +867,10 @@ struct LiveCheck {
     }
 
     /// On a test contact of its own with a birthday, drives the app's `BirthdayReminderWriter`: the
-    /// switch on, then a birthday change and a cleared birthday saved through the write layer, each
-    /// followed as the contact page follows it (#123). After each step a GET of the contact's
-    /// reminders must hold what Meerkat's web app would: the reminder it makes, moved to the new
+    /// switch on, then a change of the year alone (with the reminder first put a year later), a
+    /// birthday change and a cleared birthday saved through the write layer, each followed as the
+    /// contact page follows it (#123). After each step a GET of the contact's reminders must hold what
+    /// Meerkat's web app would: the reminder it makes, back on the next occurrence, moved to the new
     /// birthday's next occurrence, then gone. Deletes the contact with a plain `DELETE`, also when a
     /// step fails.
     @MainActor static func checkBirthdayReminderWrites(_ client: MeerkatClient) async {
@@ -878,7 +879,8 @@ struct LiveCheck {
         do {
             try await birthdayReminderRoundTrip(client) { made = $0 }
             print("birthday reminder writes: on a test contact, the switch made the web app's yearly reminder, a "
-                + "birthday change moved only its date to the next occurrence, a cleared birthday deleted it, each "
+                + "change of the year alone moved it from a later year back to the next occurrence, a birthday "
+                + "change moved only its date to the next occurrence, a cleared birthday deleted it, each "
                 + "checked with a GET of the contact's reminders and matching what the app landed: ok")
         } catch {
             print("MISMATCH birthday reminder writes: \(error)")
@@ -963,6 +965,24 @@ struct LiveCheck {
               BirthdayReminder.find(in: switchedOn, for: first) == reminder
         else {
             throw WriteCheckFailed(description: "after switching on, GET \(path) holds \(switchedOn), expected one \(expected)")
+        }
+
+        // A reminder a year further on, as an older one may sit, then a change of the year alone.
+        try? await Task.sleep(for: pause)
+        let list = ReminderResource.list(for: ReminderResource.newDraft(today: .now), in: person.id)
+        guard let copy = try await client.copies(ReminderResource.self, in: list).first(where: { $0.key == reminder.id })
+        else { throw WriteCheckFailed(description: "GET \(path) lost reminder \(reminder.id)") }
+        var later = ReminderResource.draft(of: copy.value)
+        later.day = CalendarDay(later.day.year + 1, later.day.month, later.day.day)
+        try? await Task.sleep(for: pause)
+        _ = try await client.update(copy, to: later)
+        try await saveBirthday(PartialDate(meerkat: "1985-07-04")!, "changing only the birthday's year")
+        let yearOnly = try await held(after: "changing only the birthday's year")
+        guard yearOnly.map(\.id) == [reminder.id],
+              ReminderResource.draft(of: OwnedReminder(reminder: yearOnly[0], contact: person.id)) == expected
+        else {
+            throw WriteCheckFailed(description: "after the year-only change, GET \(path) holds \(yearOnly), expected "
+                + "reminder \(reminder.id) back on \(expected.day)")
         }
 
         try await saveBirthday(second, "changing the birthday")

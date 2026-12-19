@@ -7,6 +7,9 @@ struct ContactListView: View {
     @State private var newContact: RecordEditor<ContactResource>?
     /// A contact the sheet saved; its page opens once the sheet is gone.
     @State private var created: ContactID?
+    /// The new contact's birthday reminder being made, handed to its page, which shows its progress
+    /// and alert.
+    @State private var createdReminder: BirthdayReminderWriter?
     @State private var openedContact: ContactID?
 
     var body: some View {
@@ -50,8 +53,22 @@ struct ContactListView: View {
         .sheet(item: $newContact, onDismiss: {
             openedContact = created
             created = nil
-        }) { ContactEditorSheet(editor: $0) { created = $0 } }
-        .navigationDestination(item: $openedContact) { ContactView(id: $0) }
+        }) { editor in
+            ContactEditorSheet(editor: editor) { id, addsReminder in
+                created = id
+                createdReminder = addsReminder ? addBirthdayReminder(to: id) : nil
+            }
+        }
+        .navigationDestination(item: $openedContact) { ContactView(id: $0, birthdayReminder: createdReminder) }
+    }
+
+    /// Makes the new contact's birthday reminder in its own task, as the web app does after the
+    /// create: a failure leaves the contact created.
+    private func addBirthdayReminder(to id: ContactID) -> BirthdayReminderWriter? {
+        guard let person = model.directory.person(id), let birthday = person.birthday,
+              let writer = model.birthdayReminderWriter(for: id) else { return nil }
+        Task { await writer.addAfterCreate(birthday: birthday, name: person.firstLastName) }
+        return writer
     }
 
     @ViewBuilder private func emptyState(noMatches: Bool, circle: String?) -> some View {

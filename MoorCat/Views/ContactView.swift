@@ -19,11 +19,17 @@ struct ContactView: View {
     @State private var birthdayReminder: BirthdayReminderWriter?
     let id: ContactID
 
+    /// `birthdayReminder`: a writer already at work for this contact, such as a new contact's.
+    init(id: ContactID, birthdayReminder: BirthdayReminderWriter? = nil) {
+        self.id = id
+        _birthdayReminder = State(initialValue: birthdayReminder)
+    }
+
     var body: some View {
         content
             // Outside `content`, so the sheet stays up while a delete lands, then the page closes.
             .sheet(item: $contactEditor, onDismiss: { if model.directory.person(id) == nil { dismiss() } }) {
-                editor in ContactEditorSheet(editor: editor) { _ in followBirthday(after: editor) }
+                editor in ContactEditorSheet(editor: editor) { _, _ in followBirthday(after: editor) }
             }
     }
 
@@ -166,7 +172,7 @@ struct ContactView: View {
         let held = BirthdayReminder.find(in: person.details.reminders.reminders, for: birthday) != nil
         let isOn = Binding(get: {
             switch birthdayReminder?.current {
-            case .add?: true
+            case .add?, .addAfterCreate?: true
             case .remove?: false
             case .follow?, nil: held
             }

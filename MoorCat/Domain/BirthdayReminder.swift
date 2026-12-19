@@ -44,7 +44,8 @@ enum BirthdayReminder {
 }
 
 /// A saved birthday edit that can move a reminder: the old birthday, and the new one or nil when
-/// cleared.
+/// cleared. A change of the year alone counts, as in the web app, which moves the reminder to the
+/// next occurrence whenever a previous birthday was saved over.
 struct BirthdayChange: Equatable, Sendable {
     enum Step: Equatable, Sendable {
         /// Only the day changes; message, mail and recurrence stay.
@@ -55,18 +56,20 @@ struct BirthdayChange: Equatable, Sendable {
     let old: PartialDate
     let new: PartialDate?
 
-    /// Nil when no reminder can follow: there was no birthday, or the month and day stayed.
+    /// Nil when no reminder can follow: there was no birthday, or it stayed the same.
     init?(from old: PartialDate?, to new: PartialDate?) {
-        guard let old, new.map({ ($0.month, $0.day) != (old.month, old.day) }) ?? true else { return nil }
+        guard let old, new != old else { return nil }
         self.old = old
         self.new = new
     }
 
     /// The old birthday's reminder moves to the new birthday's next occurrence, or is deleted when
-    /// the birthday was cleared. Nil when the old birthday has no reminder.
+    /// the birthday was cleared. Nil when the old birthday has no reminder, or it already sits on
+    /// that day.
     func step(for reminders: [Reminder], today: CalendarDay) -> Step? {
         guard let reminder = BirthdayReminder.find(in: reminders, for: old) else { return nil }
         guard let new else { return .delete(reminder) }
-        return .move(reminder, to: BirthdayReminder.nextOccurrence(of: new, after: today))
+        let day = BirthdayReminder.nextOccurrence(of: new, after: today)
+        return reminder.day == day ? nil : .move(reminder, to: day)
     }
 }
