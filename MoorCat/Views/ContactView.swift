@@ -17,6 +17,8 @@ struct ContactView: View {
     @State private var pickedPhoto: PhotosPickerItem?
     @State private var photoUpload: PhotoUploader?
     @State private var birthdayReminder: BirthdayReminderWriter?
+    @State private var archiver: ContactArchiver?
+    @State private var confirmingArchive = false
     let id: ContactID
 
     /// `birthdayReminder`: a writer already at work for this contact, such as a new contact's.
@@ -31,6 +33,9 @@ struct ContactView: View {
             .sheet(item: $contactEditor, onDismiss: { if model.directory.person(id) == nil { dismiss() } }) {
                 editor in ContactEditorSheet(editor: editor) { _, _ in followBirthday(after: editor) }
             }
+            // Outside `content` too: after a 404 the contact leaves the snapshot, and the page closes
+            // when the alert does.
+            .archiveAlert(archiver) { if model.directory.person(id) == nil { dismiss() } }
     }
 
     @ViewBuilder private var content: some View {
@@ -97,6 +102,9 @@ struct ContactView: View {
                         }
                     }
                 }
+                if model.canEdit {
+                    Section { archiveButton(page.person) }
+                }
             }
             .navigationTitle(page.person.displayName)
             .navigationBarTitleDisplayMode(.inline)
@@ -111,6 +119,12 @@ struct ContactView: View {
             .sheet(item: $activityEditor) { ActivityEditorSheet(editor: $0) }
             .sheet(item: $relationshipEditor) { RelationshipEditorSheet(editor: $0, owner: id) }
             .sheet(item: $jobEditor) { JobEditorSheet(editor: $0) }
+            .confirmationDialog(archiveConfirmation(page.person).title, isPresented: $confirmingArchive,
+                                titleVisibility: .visible) {
+                Button("Archive Contact", role: .destructive) { setArchived(true) }
+            } message: {
+                Text(archiveConfirmation(page.person).message)
+            }
             .completionAlert($completion, noun: "reminder")
             .birthdayReminderAlert(birthdayReminder)
             .photoAlert(photoUpload)
@@ -188,6 +202,37 @@ struct ContactView: View {
         }
         .disabled(busy)
         .accessibilityIdentifier("contact-birthday-reminder")
+    }
+
+    /// Archive asks first, as Meerkat's web app does: it deletes the reminders. Unarchive doesn't.
+    /// While a change is sent, the button shows where it is going.
+    private func archiveButton(_ person: Person) -> some View {
+        let archiving = if case .sending(let archived)? = archiver?.phase { archived } else { !person.isArchived }
+        let busy = archiver?.isBusy == true
+        return Button {
+            if person.isArchived { setArchived(false) } else { confirmingArchive = true }
+        } label: {
+            HStack {
+                Label(archiving ? "Archive Contact" : "Unarchive Contact", systemImage: "archivebox")
+                if busy {
+                    Spacer()
+                    ProgressView()
+                }
+            }
+        }
+        .disabled(busy)
+        .accessibilityIdentifier(archiving ? "contact-archive" : "contact-unarchive")
+    }
+
+    private func archiveConfirmation(_ person: Person) -> (title: String, message: String) {
+        ContactResource.archiveConfirmation(name: person.displayName)
+    }
+
+    /// In its own task, so it lands even if the page goes away.
+    private func setArchived(_ archived: Bool) {
+        guard archiver?.isBusy != true, let writer = model.contactArchiver(for: id) else { return }
+        archiver = writer
+        Task { await writer.set(archived) }
     }
 
     /// Keeps the birthday reminder in step with a saved birthday, in its own task, so it lands even
