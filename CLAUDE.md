@@ -58,7 +58,7 @@ WildernessJ/moor-cat (private until release); MIT license (ADR-0001). Meant for 
   unlinks it and deletes it, then on a test contact of its own creates two current jobs, runs the
   failed-POST check, edits the later job, ends it and deletes both, checking after each step that
   the contact's organization, department, job title and role are what the app's patch predicts,
-  and deletes that contact, all through the app's write layer. Last it creates a test
+  all through the app's write layer, and deletes that contact with a plain `DELETE`. Last it creates a test
   contact, runs the failed-POST check on it and edits it (last name, emptied emails, a custom
   field, circles) through the write layer, uploads a photo to it twice (a new `photo` name each
   time, a 400×400 photo and a 48×48 thumbnail served). Then it links a test relationship of the

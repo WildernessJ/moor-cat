@@ -5,9 +5,15 @@ _Last updated: 2026-12-18_
 ## Live now
 - Nothing is released; the GitHub repo is private. Goals: `docs/GOALS.md`.
 - Editable, each checked by Jason on the phone in Moor Cat Dev: notes (#77), reminders (#78),
-  activities (#79), contacts with create but no delete yet (#80; #122 adds delete), relationships (outgoing
-  ties only, #81), jobs (#82; a save patches the contact's four job fields with a port of
-  Meerkat's `MostRecentOpenEntry`), profile photo change (#83).
+  activities (#79), contacts (#80), relationships (outgoing ties only, #81), jobs (#82; a save
+  patches the contact's four job fields with a port of Meerkat's `MostRecentOpenEntry`), profile
+  photo change (#83).
+- Contact delete (#122, PR #127, merged 2026-12-18): Delete Contact in the contact editor, behind
+  a confirmation built from Meerkat 1.8.0's `DeleteContactCascade`. `Directory.removingPerson`
+  patches the snapshot: other contacts' relationships stay unlinked, activities stay without the
+  contact, and its saved photo goes at once (`PhotoStore.forget`). live-check writes passed on the
+  dev server. Jason checked it on the phone in Moor Cat Dev (2026-12-18, Aiko Müller, contact 105):
+  the page closed, search showed 2 of 3 Aiko Müllers, and Bjørn Lefèvre's Partner row was unlinked.
 - Photo crop (#113, PR #115, merged 2026-12-13): after `PhotosPicker`, a "Move and Scale" screen
   (pan, pinch-zoom, circle mask) picks the square; `PhotoCrop` keeps it inside the picture and
   holds at least 400 source pixels. live-check writes passed on the dev server; Jason checked it
@@ -26,7 +32,7 @@ _Last updated: 2026-12-18_
   and a relaunch sent no thumbnail requests.
 - Supported Meerkat: 1.8.0 and later (ADR-0012). Snapshot format is 13.
 - Debug builds are a separate app, Moor Cat Dev (`org.holdy.moorcat.dev`, PR #95).
-- TestFlight (#18): build `20261218.2150` (commit `bc88d49`) is on the phone, with #118. Jason
+- TestFlight (#18): build `20261218.2150` (commit `bc88d49`) is on the phone, with #118 and without #122. Jason
   checked it on 2026-12-18 against his own 1.8.0 server: thumbnails, the update kept him signed
   in, and an edit (a note).
 - App Store paperwork is ready: export compliance (ADR-0006), privacy manifest and "Data Not
@@ -39,9 +45,8 @@ _Last updated: 2026-12-18_
 ## Next up
 Jason, 2026-12-18: march to the public 1.0 release, whatever upstream does (meerkat-crm#256
 now names the app). Do the groups in order.
-1. Parity for 1.0 (ADR-0016, group A): `[pstack]` #122 delete a contact, with a confirmation;
-   `[pstack]` #123 birthday reminders follow a birthday edit (a bug) and an on/off switch;
-   `[pstack]` #124 archive and unarchive; `[pstack]` #125 skip a recurring reminder. Then a
+1. Parity for 1.0 (ADR-0016, group A): `[pstack]` #123 birthday reminders follow a birthday
+   edit (a bug) and an on/off switch; `[pstack]` #124 archive and unarchive; `[pstack]` #125 skip a recurring reminder. Then a
    TestFlight build and Jason's phone check.
 2. Go public: `[session]` #29 make the repo public (the Support purge is done); `[session]` #119
    CI on every pull request (free once public); then Jason turns on branch protection for
@@ -83,5 +88,7 @@ now names the app). Do the groups in order.
 - Whether Jason's servers set `TRUSTED_PROXIES` (`docs/meerkat-api-1.8.0.md` §7). The image's own
   nginx sends every request to the backend from `127.0.0.1` (seen on the `main` build, 2026-12-18),
   so all clients of one server may share one rate-limit bucket.
+- Contact delete (#122): no live UI test drives it, and the "Deleting…" row and the Birthdays and
+  Reminders tabs after a delete were not looked at on the phone; unit tests cover the tabs' data.
 - Live UI test: the Birthdays step expects a "Relationships" heading, so it fails on a day whose
   first birthday contact has none (2026-12-18). Not filed.

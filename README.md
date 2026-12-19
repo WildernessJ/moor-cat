@@ -38,8 +38,8 @@ The screenshots show made-up people from a test server.
 - **Reminders.** Overdue and upcoming reminders, with a badge for the ones due today or earlier.
   Mark a reminder done with a swipe.
 - **Journal.** Notes that belong to no contact, with search.
-- **Editing.** Create and edit contacts, profile photos (with a crop step), relationships, jobs,
-  notes, reminders and activities.
+- **Editing.** Create, edit and delete contacts, relationships, jobs, notes, reminders and
+  activities, and change profile photos (with a crop step). Deleting a contact asks first.
 - **Offline.** The app keeps an encrypted copy of your contacts on the phone, so you can look
   people up with no connection.
 - **Sign-in.** With your Meerkat username and password, or with an API token. With a password,
