@@ -59,23 +59,30 @@ struct ReminderRowView: View {
 }
 
 extension View {
-    /// A reminder row's actions. `complete` is nil where the app can't complete it on this server.
+    /// A reminder row's actions. `complete` and `skip` are nil where the app can't do them, and
+    /// `skip` is nil for a `once` reminder (`AppModel.canComplete`).
     /// Not a full swipe: completing a `once` reminder deletes it, and there is no undo.
-    func reminderActions(_ row: ReminderRow, completing: Bool, complete: (() -> Void)?,
+    func reminderActions(_ row: ReminderRow, completing: Bool, complete: (() -> Void)?, skip: (() -> Void)?,
                          edit: (() -> Void)? = nil) -> some View {
         swipeActions(edge: .leading, allowsFullSwipe: false) {
             if let complete {
                 Button("Complete", systemImage: "checkmark", action: complete)
                     .tint(.green)
             }
+            if let skip {
+                Button("Skip", systemImage: "forward.end", action: skip)
+                    .tint(.gray)
+            }
         }
         .contextMenu {
             if let complete { Button("Complete", systemImage: "checkmark", action: complete) }
+            if let skip { Button("Skip", systemImage: "forward.end", action: skip) }
             if let edit { Button("Edit Reminder", systemImage: "pencil", action: edit) }
             Button("Copy", systemImage: "doc.on.doc") { UIPasteboard.general.string = row.message }
         }
         .accessibilityActions {
             if let complete { Button("Complete", action: complete) }
+            if let skip { Button("Skip", action: skip) }
         }
         .overlay(alignment: .trailing) {
             if completing { ProgressView() }

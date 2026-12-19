@@ -27,6 +27,8 @@ struct RemindersView: View {
                                 due.row, completing: completion?.key == due.id && completion?.isBusy == true,
                                 complete: model.canComplete(ReminderResource.self, due.id)
                                     ? { completion = model.startCompleting(due.id, after: completion) } : nil,
+                                skip: model.canComplete(ReminderResource.self, due.id, .skip)
+                                    ? { completion = model.startCompleting(due.id, .skip, after: completion) } : nil,
                                 edit: model.canEdit ? { editor = model.editor(.existing(due.id)) } : nil)
                             .accessibilityIdentifier(due.row.isOverdue ? "agenda-overdue" : "agenda-row")
                         }
