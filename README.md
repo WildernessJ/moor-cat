@@ -50,10 +50,13 @@ The screenshots show made-up people from a test server.
 - An iPhone with iOS 26 or later.
 - A Meerkat server, version 1.8.0 or later, at an `https://` address with a valid certificate.
   The server can be one you reach only at home or through a VPN.
-- An `http://` address works only for a server on your local network: a private IP address
-  such as `192.168.1.20`, a `.local` name, or a name with no dot. The app warns before it signs
-  in, because the password, the token and your contacts cross the network unencrypted. We
-  recommend `https://` through a reverse proxy with a real certificate.
+- An `http://` address works only for a server on your local network or your Tailscale
+  network: a private IP address such as `192.168.1.20`, a Tailscale address such as
+  `100.101.102.103`, a `.local` name, or a name with no dot. The app warns before it signs in,
+  because the app does not encrypt the password, the token or your contacts. We recommend
+  `https://` through a reverse proxy with a real certificate.
+- With Tailscale, `tailscale serve` gives the server an `https://` address with a trusted
+  certificate and no reverse proxy.
 
 ## Limitations
 
