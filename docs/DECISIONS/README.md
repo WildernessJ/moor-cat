@@ -18,3 +18,4 @@
 | [ADR-0014](ADR-0014-stay-on-upstream-meerkat.md) | Stay on upstream Meerkat, and ship 1.0 whatever upstream does | Accepted | 2026-12-18 |
 | [ADR-0015](ADR-0015-paced-thumbnail-fill.md) | Thumbnails sent as paths are fetched after each refresh, paced under the rate limit | Accepted | 2026-12-18 |
 | [ADR-0016](ADR-0016-parity-with-the-web-app.md) | 1.0 matches Meerkat's web app for daily use, contact delete included | Accepted | 2026-12-18 |
+| [ADR-0017](ADR-0017-local-network-http.md) | Plain HTTP only to a server on the local network, after a warning | Accepted | 2026-12-19 |
