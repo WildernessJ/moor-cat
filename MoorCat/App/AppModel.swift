@@ -214,6 +214,8 @@ final class AppModel {
             return
         }
         self.snapshot = patched
+        // A deleted contact's photo leaves the phone now, not at the next refresh.
+        account.photos.forget(snapshot.directory.people.filter { patched.directory.person($0.id) == nil })
         await persist(patched, for: account)
     }
 

@@ -18,6 +18,7 @@ import Synchronization
 ///   stores it under a new `<n>_photo.jpg` name, sets a thumbnail, and replies with the bare
 ///   contact, which has no `photo_thumbnail`. Without that part it replies with the contact
 ///   unchanged, as Meerkat does.
+/// - `DELETE /contacts/:id` removes the contact and replies `{"message": "Contact deleted"}`.
 final class ContactServer: Sendable {
     typealias Middleware = @Sendable (URLRequest, _ meerkat: (URLRequest) throws -> StubServer.Reply) throws
         -> StubServer.Reply
@@ -177,9 +178,13 @@ private final class ContactTable: Sendable {
                 reply["relationships"] = .null
                 return .init(status: 200, body: encode(reply))
             }
-            guard let match = route.wholeMatch(of: /(GET|PUT) contacts\/(\d+)/), let id = Int(match.2),
+            guard let match = route.wholeMatch(of: /(GET|PUT|DELETE) contacts\/(\d+)/), let id = Int(match.2),
                   var contact = state.contacts[id]
             else { return .init(status: 404, body: Fixture.error("NOT_FOUND", "Contact not found")) }
+            if method == "DELETE" {
+                state.contacts[id] = nil
+                return .init(status: 200, body: encode(["message": .string("Contact deleted")]))
+            }
             if method == "GET" {
                 contact["photo_thumbnail"] = nil
                 contact["relationships"] = .array([])

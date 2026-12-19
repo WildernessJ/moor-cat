@@ -118,9 +118,14 @@ enum ContactResource: EditableResource {
     /// A contact the directory holds takes the reply's contact fields and keeps what the reply
     /// lacks or a contact write doesn't change: its notes, reminders, jobs, photo, thumbnail and
     /// archived flag. Its relationship rows and activities live outside `Person` and stay. A
-    /// contact deleted on the server is nil: removing it, with its rows, is the refresh's job.
+    /// deleted contact leaves as `Directory.removingPerson` says. The journal holds only notes with
+    /// no contact, so it never changes.
     static func patch(_ snapshot: Snapshot, _ change: RecordChange<Person>) -> Snapshot? {
-        guard case .saved(let reply) = change else { return nil }
+        let reply: Person
+        switch change {
+        case .saved(let saved): reply = saved
+        case .deleted(let person): return snapshot.replacing(directory: snapshot.directory.removingPerson(person.id))
+        }
         guard let held = snapshot.directory.person(reply.id) else {
             return snapshot.replacing(directory: snapshot.directory.upserting(reply))
         }
@@ -132,6 +137,14 @@ enum ContactResource: EditableResource {
                             birthday: reply.birthday, isArchived: held.isArchived, thumbnail: held.thumbnail,
                             photo: held.photo, details: details, circles: reply.circles)
         return snapshot.replacing(directory: snapshot.directory.upserting(merged))
+    }
+
+    /// The question before Delete Contact, from what Meerkat 1.8.0's delete removes and keeps.
+    static func deleteConfirmation(name: String) -> (title: String, message: String) {
+        ("Delete \(name)?",
+         "Meerkat also deletes the notes, reminders, jobs and relationships of \(name). "
+             + "Activities stay, without \(name). Other contacts keep their relationships to \(name), unlinked. "
+             + "This can't be undone.")
     }
 
     /// The label choices for one row: the standard ones, and the row's own when it is another.

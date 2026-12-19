@@ -868,27 +868,57 @@ struct LiveCheck {
     /// Creates a test contact through the app's write layer and runs the failed-POST check on it,
     /// then edits a name, empties its emails, changes a custom field and moves it between circles,
     /// checking each step with a GET. Then it uploads a photo twice (#83), checking the name, the
-    /// 400×400 photo and the 48×48 thumbnail each time. Deletes it with a plain `DELETE /contacts/:id`, also when a
-    /// step fails: the app itself never deletes a contact (ADR-0011).
+    /// 400×400 photo and the 48×48 thumbnail each time. Last it links a relationship of the first
+    /// unarchived contact to it, makes an activity with both, and deletes the test contact through the
+    /// write layer (#122). GETs must then match the app's delete patch. When a step fails, it deletes
+    /// the relationship and the activity through the write layer and the test contact with a plain
+    /// `DELETE /contacts/:id`.
     static func checkContactWrites(_ client: MeerkatClient, _ snapshot: Snapshot) async {
-        var made: [ContactID] = []
+        var made: [TestRecord] = []
         do {
             try await contactRoundTrip(client, snapshot) { made.append($0) }
             print("contact writes: created (found again by the failed-POST check), edited the last name, emptied "
                 + "the emails (legacy email cleared), changed a custom field, changed circles, uploaded a photo "
-                + "twice (a new name each time, 400x400 photo, 48x48 thumbnail), deleted, each checked with a "
-                + "GET: ok")
+                + "twice (a new name each time, 400x400 photo, 48x48 thumbnail), deleted through the write layer "
+                + "with a relationship and an activity of another contact pointing at it, each checked with a GET "
+                + "(after the delete: contact 404, relationship kept unlinked, activity kept without it, as the "
+                + "app's patch predicts): ok")
         } catch {
             print("MISMATCH contact writes: \(error)")
-            for id in made {
+            for record in made {
                 try? await Task.sleep(for: pause)
-                do throws(MeerkatError) {
-                    try await deleteContact(client, id)
-                } catch {
-                    print("live-check: delete the test contact \(id.rawValue) by hand: \(error)")
-                }
+                await remove(record, client)
             }
             Foundation.exit(1)
+        }
+    }
+
+    /// What `contactRoundTrip` made, for the cleanup after a failed step.
+    private enum TestRecord {
+        case contact(ContactID)
+        case relationship(RelationshipKey)
+        case activity(UInt)
+    }
+
+    /// Deletes one test record if it is still there. Prints what to delete by hand when that fails.
+    private static func remove(_ record: TestRecord, _ client: MeerkatClient) async {
+        do {
+            switch record {
+            case .contact(let id):
+                do throws(MeerkatError) {
+                    try await deleteContact(client, id)
+                } catch .notFound {}
+            case .relationship(let key):
+                guard let copy = try? await client.fetch(RelationshipResource.self, key) else { return }
+                try? await Task.sleep(for: pause)
+                try await client.delete(copy)
+            case .activity(let id):
+                guard let copy = try? await client.fetch(ActivityResource.self, id) else { return }
+                try? await Task.sleep(for: pause)
+                try await client.delete(copy)
+            }
+        } catch {
+            print("live-check: delete the test \(record) by hand: \(error)")
         }
     }
 
@@ -897,7 +927,7 @@ struct LiveCheck {
     }
 
     private static func contactRoundTrip(_ client: MeerkatClient, _ snapshot: Snapshot,
-                                         made: (ContactID) -> Void) async throws {
+                                         made: (TestRecord) -> Void) async throws {
         func read(_ id: ContactID) async throws -> ServerCopy<ContactResource> {
             try? await Task.sleep(for: pause)
             return try await client.fetch(ContactResource.self, id)
@@ -930,7 +960,7 @@ struct LiveCheck {
         draft.circles = [label]
         try? await Task.sleep(for: pause)
         let created = try await client.create(ContactResource.self, draft, in: NoParent(), knownKeys: known)
-        made(created.key)
+        made(.contact(created.key))
         let id = created.key
         guard ContactResource.draft(of: created.value) == draft else {
             throw WriteCheckFailed(description: "the POST reply holds \(created.value), expected \(draft)")
@@ -941,7 +971,7 @@ struct LiveCheck {
         try? await Task.sleep(for: pause)
         let found = try await client.findCreated(ContactResource.self, draft, in: NoParent(), knownKeys: known)
         guard found?.key == id else {
-            if let other = found { made(other.key) }
+            if let other = found { made(.contact(other.key)) }
             throw WriteCheckFailed(description: "the failed-POST check returned "
                 + "\(found.map { "contacts/\($0.key.rawValue)" } ?? "nothing"), not the new contacts/\(id.rawValue)")
         }
@@ -966,8 +996,46 @@ struct LiveCheck {
             throw WriteCheckFailed(description: "the second upload kept the name \(first.serverName)")
         }
 
+        try await checkContactDelete(client, snapshot, id, made: made)
+    }
+
+    /// Points a new relationship of the first unarchived contact and a new activity with both at the
+    /// test contact, deletes the test contact through the write layer, and checks the server against
+    /// `ContactResource.patch(.deleted)`. Then deletes the relationship and the activity.
+    private static func checkContactDelete(_ client: MeerkatClient, _ snapshot: Snapshot, _ id: ContactID,
+                                           made: (TestRecord) -> Void) async throws {
+        guard let other = snapshot.directory.people.first(where: { !$0.isArchived && $0.id != id }) else {
+            throw WriteCheckFailed(description: "the contact delete check needs an unarchived contact")
+        }
         try? await Task.sleep(for: pause)
-        try await deleteContact(client, id)
+        let test = try await client.fetch(ContactResource.self, id).value
+        var rowDraft = RelationshipDraft(label: "Friend", linked: nil, name: "", gender: "other",
+                                         birthday: PartialDate(meerkat: "--02-29"))
+        rowDraft.link(to: test)
+        try? await Task.sleep(for: pause)
+        let row = try await client.create(RelationshipResource.self, rowDraft, in: other.id,
+                                          knownKeys: RelationshipResource.knownKeys(in: other.id, of: snapshot))
+        made(.relationship(row.key))
+        let activityDraft = ActivityDraft(title: "Moor Cat live-check contact delete \(Date.now.formatted(.iso8601))",
+                                          day: CalendarDay(.now, in: .current), location: "",
+                                          description: "Made by live-check", participants: [other.id, id])
+        try? await Task.sleep(for: pause)
+        let activity = try await client.create(ActivityResource.self, activityDraft, in: other.id,
+                                               knownKeys: ActivityResource.knownKeys(in: other.id, of: snapshot))
+        made(.activity(activity.key))
+
+        // As the app's editor does: a fresh GET, then the write layer's check and DELETE.
+        try? await Task.sleep(for: pause)
+        let opened = try await client.fetch(ContactResource.self, id)
+        try? await Task.sleep(for: pause)
+        try await client.delete(opened)
+
+        let held = Snapshot(directory: Directory(people: [other, opened.value], rows: [row.value],
+                                                 activities: [activity.value]),
+                            journal: Journal([]), fieldSettings: .default, fetchedAt: .now)
+        guard let predicted = ContactResource.patch(held, .deleted(opened.value)) else {
+            throw WriteCheckFailed(description: "the contact delete patch placed nothing")
+        }
         try? await Task.sleep(for: pause)
         let gone: Bool
         do throws(MeerkatError) {
@@ -977,6 +1045,27 @@ struct LiveCheck {
             gone = true
         }
         if !gone { throw WriteCheckFailed(description: "GET contacts/\(id.rawValue) still answers after the delete") }
+        if predicted.directory.person(id) != nil {
+            throw WriteCheckFailed(description: "the delete patch kept contacts/\(id.rawValue)")
+        }
+        try? await Task.sleep(for: pause)
+        let rowAfter = try await client.fetch(RelationshipResource.self, row.key).value
+        guard predicted.directory.rows == [rowAfter] else {
+            throw WriteCheckFailed(description: "after the delete, relationship \(row.key.id) of contacts/"
+                + "\(other.id.rawValue) is \(rowAfter), the patch predicts \(predicted.directory.rows)")
+        }
+        try? await Task.sleep(for: pause)
+        let activityAfter = try await client.fetch(ActivityResource.self, activity.key).value
+        let predictedActivity = predicted.directory.activities.map(ActivityResource.draft(of:))
+        guard predictedActivity == [ActivityResource.draft(of: activityAfter)] else {
+            throw WriteCheckFailed(description: "after the delete, activities/\(activity.key) holds \(activityAfter), "
+                + "the patch predicts \(predicted.directory.activities)")
+        }
+
+        try? await Task.sleep(for: pause)
+        try await client.delete(try await client.fetch(RelationshipResource.self, row.key))
+        try? await Task.sleep(for: pause)
+        try await client.delete(try await client.fetch(ActivityResource.self, activity.key))
     }
 
     /// Uploads a made-up wide picture through the app's write layer, then checks that
