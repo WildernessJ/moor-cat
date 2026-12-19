@@ -335,3 +335,27 @@ private func day(_ change: RecordChange<OwnedReminder>) -> CalendarDay? {
         #expect(ReminderResource.patch(snapshot, .saved(moved)) == nil)
     }
 }
+
+@Suite struct ListReadTests {
+    @Test func readsAContactsRemindersAsTheServerHoldsThemNow() async throws {
+        let other = Fixture.reminder(9, owner: 4, message: "Not Ann's", remindAt: "2026-12-03T00:00:00Z")
+        let server = ReminderServer(reminders: [weekly(), once(), other])
+        server.edit(7) { $0["message"] = .string("Call Ann soon") }
+        let list = ReminderResource.list(for: ReminderResource.newDraft(today: .now), in: alice)
+
+        let copies = try await server.client().copies(ReminderResource.self, in: list)
+
+        #expect(copies.map(\.key).sorted() == [7, 8])
+        #expect(copies.first { $0.key == 7 }?.value.reminder.message == "Call Ann soon")
+    }
+
+    @Test func readsEveryPageOfAPagedList() async throws {
+        let notes = (1...130).map { Fixture.note($0, owner: nil, date: "2026-12-01T00:00:00Z", content: "Note \($0)") }
+        let server = NoteServer(notes: notes)
+
+        let copies = try await server.client().copies(NoteResource.self, in: NoteResource.list(for: NoteResource.newDraft(today: .now), in: .journal))
+
+        #expect(Set(copies.map(\.key)) == Set(1...130))
+        #expect(server.requests.count == 2)
+    }
+}

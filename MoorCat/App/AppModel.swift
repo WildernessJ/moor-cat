@@ -180,6 +180,16 @@ final class AppModel {
     }
 
     /// Nil when the app can't edit or the snapshot doesn't hold the contact. Lands like an editor,
+    /// so a write that finishes after a sign-out changes nothing.
+    func birthdayReminderWriter(for id: ContactID) -> BirthdayReminderWriter? {
+        guard let account, snapshot?.directory.person(id) != nil else { return nil }
+        let credentials = account.client.credentials
+        return BirthdayReminderWriter(contact: id, client: account.client) { [weak self] change in
+            await self?.land(change, ReminderResource.self, for: credentials)
+        }
+    }
+
+    /// Nil when the app can't edit or the snapshot doesn't hold the contact. Lands like an editor,
     /// so an upload that finishes after a sign-out changes nothing.
     func photoUploader(for id: ContactID) -> PhotoUploader? {
         guard let account, snapshot?.directory.person(id) != nil else { return nil }

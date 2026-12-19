@@ -11,6 +11,11 @@ extension View {
         modifier(PhotoAlertModifier(uploader: uploader))
     }
 
+    /// The alert after a birthday reminder change that didn't land.
+    func birthdayReminderAlert(_ writer: BirthdayReminderWriter?) -> some View {
+        modifier(BirthdayReminderAlertModifier(writer: writer))
+    }
+
     /// The alert after a completion from a list. The row already shows the outcome it can.
     func completionAlert<R: CompletableResource>(_ completion: Binding<RecordCompleter<R>?>, noun: String) -> some View {
         modifier(CompletionAlertModifier(completion: completion, noun: noun))
@@ -186,6 +191,72 @@ private struct PhotoAlertModifier: ViewModifier {
         case .upload(.outcomeUnknown(let error)):
             "Moor Cat can't tell whether the server changed the photo. Try Again sends it again. "
                 + AppModel.message(for: error)
+        }
+    }
+}
+
+private struct BirthdayReminderAlertModifier: ViewModifier {
+    let writer: BirthdayReminderWriter?
+
+    func body(content: Content) -> some View {
+        let alert = writer?.alert
+        content.alert(alert?.title ?? "", isPresented: shown, presenting: alert) { alert in
+            switch alert {
+            case .failed, .outcomeUnknown:
+                Button("Try Again") {
+                    if let writer { Task { await writer.retry() } }
+                }
+                Button("Cancel", role: .cancel) {}
+            case .changed, .rejected:
+                Button("OK", role: .cancel) {}
+            }
+        } message: { alert in
+            Text(alert.message)
+        }
+    }
+
+    private var shown: Binding<Bool> {
+        Binding(get: { writer?.alert != nil }, set: { if !$0 { writer?.alert = nil } })
+    }
+}
+
+@MainActor extension BirthdayReminderAlert {
+    var title: String {
+        switch self {
+        case .changed: "Changed on the Server"
+        case .rejected, .failed: "Birthday Reminder Not \(action.done.capitalized)"
+        case .outcomeUnknown: "Birthday Reminder Maybe Not \(action.done.capitalized)"
+        }
+    }
+
+    var message: String {
+        guard case .follow = action else { return problem }
+        if case .outcomeUnknown = self { return "The birthday was saved. " + problem }
+        return "The birthday was saved, but its reminder was not \(action.done). " + problem
+    }
+
+    private var problem: String {
+        switch self {
+        case .changed:
+            "The birthday reminder changed on the server, so Moor Cat left it alone. The page shows the server's version."
+        case .rejected(let reason, _):
+            "The server refused the birthday reminder: \(reason)"
+        case .failed(let error, _):
+            AppModel.message(for: error)
+        case .outcomeUnknown(let error, _):
+            "Moor Cat can't tell whether the server \(action.done) the birthday reminder. Try Again checks first. "
+                + AppModel.message(for: error)
+        }
+    }
+}
+
+extension BirthdayReminderAction {
+    /// What the action does to the reminder, as a past participle.
+    fileprivate var done: String {
+        switch self {
+        case .follow(let change): change.new == nil ? "deleted" : "moved"
+        case .add: "added"
+        case .remove: "removed"
         }
     }
 }

@@ -41,11 +41,12 @@ struct LiveCheck {
             await checkActivityWrites(client, snapshot)
             await checkRelationshipWrites(client, snapshot)
             await checkJobWrites(client)
+            await checkBirthdayReminderWrites(client)
             await checkContactWrites(client, snapshot)
         } else {
-            print("note, reminder, activity, relationship, job and contact writes: skipped; MEERKAT_ALLOW_WRITES=1 "
-                + "creates, edits, completes and deletes test notes, reminders, activities, a relationship, jobs "
-                + "and contacts on this server")
+            print("note, reminder, activity, relationship, job, birthday reminder and contact writes: skipped; "
+                + "MEERKAT_ALLOW_WRITES=1 creates, edits, completes and deletes test notes, reminders, activities, "
+                + "a relationship, jobs and contacts on this server")
         }
         if writesOnly { Foundation.exit(0) }
         let directory = snapshot.directory
@@ -863,6 +864,120 @@ struct LiveCheck {
         try await edit(newerKey, newer, "ending the later job")
         try await delete(olderKey, "deleting the only current job")
         try await delete(newerKey, "deleting the ended job")
+    }
+
+    /// On a test contact of its own with a birthday, drives the app's `BirthdayReminderWriter`: the
+    /// switch on, then a birthday change and a cleared birthday saved through the write layer, each
+    /// followed as the contact page follows it (#123). After each step a GET of the contact's
+    /// reminders must hold what Meerkat's web app would: the reminder it makes, moved to the new
+    /// birthday's next occurrence, then gone. Deletes the contact with a plain `DELETE`, also when a
+    /// step fails.
+    @MainActor static func checkBirthdayReminderWrites(_ client: MeerkatClient) async {
+        var made: ContactID?
+        var failed = false
+        do {
+            try await birthdayReminderRoundTrip(client) { made = $0 }
+            print("birthday reminder writes: on a test contact, the switch made the web app's yearly reminder, a "
+                + "birthday change moved only its date to the next occurrence, a cleared birthday deleted it, each "
+                + "checked with a GET of the contact's reminders and matching what the app landed: ok")
+        } catch {
+            print("MISMATCH birthday reminder writes: \(error)")
+            failed = true
+        }
+        if let id = made {
+            try? await Task.sleep(for: pause)
+            do throws(MeerkatError) {
+                try await deleteContact(client, id)
+            } catch {
+                print("live-check: delete the test contact \(id.rawValue) by hand: \(error)")
+                failed = true
+            }
+        }
+        if failed { Foundation.exit(1) }
+    }
+
+    /// What the writer handed the app's snapshot.
+    @MainActor private final class Landed {
+        var changes: [RecordChange<OwnedReminder>] = []
+    }
+
+    @MainActor private static func birthdayReminderRoundTrip(_ client: MeerkatClient, made: (ContactID) -> Void)
+        async throws {
+        let first = PartialDate(meerkat: "1990-07-04")!
+        let second = PartialDate(meerkat: "--09-01")!
+        var contact = ContactDraft()
+        contact.firstName = "Moor Cat live-check birthday"
+        contact.lastName = Date.now.formatted(.iso8601)
+        contact.birthday = first
+        try? await Task.sleep(for: pause)
+        let person = try await client.create(ContactResource.self, contact, in: NoParent(), knownKeys: []).value
+        made(person.id)
+        let path = "contacts/\(person.id.rawValue)/reminders"
+        let landed = Landed()
+        let writer = BirthdayReminderWriter(contact: person.id, client: client) { landed.changes.append($0) }
+
+        /// The contact's reminders now, and the check that the writer landed the last of them.
+        func held(after step: String) async throws -> [Reminder] {
+            try? await Task.sleep(for: pause)
+            let copies = try await client.copies(ReminderResource.self,
+                                                 in: ReminderResource.list(for: ReminderResource.newDraft(today: .now),
+                                                                           in: person.id))
+            let reminders = copies.map(\.value.reminder)
+            if let alert = writer.alert { throw WriteCheckFailed(description: "\(step): the writer says \(alert)") }
+            let last = landed.changes.last
+            let matches = switch last {
+            case .saved(let value)?: reminders == [value.reminder]
+            case .deleted(let value)?: reminders.isEmpty && value.contact == person.id
+            case nil: false
+            }
+            guard matches else {
+                throw WriteCheckFailed(description: "after \(step), GET \(path) holds \(reminders), the app landed "
+                    + "\(last.map { "\($0)" } ?? "nothing")")
+            }
+            return reminders
+        }
+        func saveBirthday(_ birthday: PartialDate?, _ step: String) async throws {
+            try? await Task.sleep(for: pause)
+            let opened = try await client.fetch(ContactResource.self, person.id)
+            var draft = ContactResource.draft(of: opened.value)
+            let old = draft.birthday
+            draft.birthday = birthday
+            try? await Task.sleep(for: pause)
+            _ = try await client.update(opened, to: draft)
+            guard let change = BirthdayChange(from: old, to: birthday) else {
+                throw WriteCheckFailed(description: "\(step): no birthday change to follow")
+            }
+            try? await Task.sleep(for: pause)
+            await writer.follow(change)
+        }
+
+        try? await Task.sleep(for: pause)
+        await writer.setReminder(true, birthday: first, name: person.firstLastName)
+        let today = CalendarDay(.now, in: .current)
+        let expected = ReminderDraft(message: "Birthday of \(person.firstLastName)",
+                                     day: BirthdayReminder.nextOccurrence(of: first, after: today),
+                                     recurrence: .yearly, byMail: true, countsFromCompletion: false)
+        let switchedOn = try await held(after: "switching the birthday reminder on")
+        guard switchedOn.count == 1, let reminder = switchedOn.first,
+              ReminderResource.draft(of: OwnedReminder(reminder: reminder, contact: person.id)) == expected,
+              BirthdayReminder.find(in: switchedOn, for: first) == reminder
+        else {
+            throw WriteCheckFailed(description: "after switching on, GET \(path) holds \(switchedOn), expected one \(expected)")
+        }
+
+        try await saveBirthday(second, "changing the birthday")
+        var moved = expected
+        moved.day = BirthdayReminder.nextOccurrence(of: second, after: CalendarDay(.now, in: .current))
+        let after = try await held(after: "changing the birthday")
+        guard after.map(\.id) == [reminder.id],
+              ReminderResource.draft(of: OwnedReminder(reminder: after[0], contact: person.id)) == moved
+        else {
+            throw WriteCheckFailed(description: "after the birthday change, GET \(path) holds \(after), expected "
+                + "reminder \(reminder.id) as \(moved)")
+        }
+
+        try await saveBirthday(nil, "clearing the birthday")
+        _ = try await held(after: "clearing the birthday")
     }
 
     /// Creates a test contact through the app's write layer and runs the failed-POST check on it,
