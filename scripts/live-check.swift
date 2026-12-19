@@ -16,7 +16,7 @@ struct LiveCheck {
         guard let rawToken = env["MEERKAT_TOKEN"], let rawURL = env["MEERKAT_URL"] else {
             exit("Set MEERKAT_URL and MEERKAT_TOKEN in the environment. The token is never taken as an argument.", 2)
         }
-        guard let server = ServerURL(userInput: rawURL) else { exit("MEERKAT_URL must be an https:// address, or http:// for a server on the local network.", 2) }
+        guard let server = ServerURL(userInput: rawURL) else { exit("MEERKAT_URL must be an https:// address, or http:// for a server on the local network or Tailscale.", 2) }
         guard let token = APIToken(userInput: rawToken) else { exit("MEERKAT_TOKEN must start with meerkat_.", 2) }
         let secret = rawToken.trimmingCharacters(in: .whitespacesAndNewlines)
         // Opt-in, because live-check is sometimes pointed at a server with real data.

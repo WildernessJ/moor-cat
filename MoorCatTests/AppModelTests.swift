@@ -725,7 +725,7 @@ final class Counter: Sendable {
 @Suite @MainActor struct SignInAddressTests {
     @Test func aRefusedAddressNamesTheRule() {
         #expect(AppModel.serverAddressRule
-            == "Use an https:// address, or http:// for a server on your local network.")
+            == "Use an https:// address, or http:// for a server on your local network or Tailscale.")
     }
 
     @Test func theUnencryptedWarningNamesTheSecretAndWhoCanReadIt() {

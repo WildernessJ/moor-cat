@@ -51,7 +51,7 @@ final class AppModel {
         }
     }
 
-    static let serverAddressRule = "Use an https:// address, or http:// for a server on your local network."
+    static let serverAddressRule = "Use an https:// address, or http:// for a server on your local network or Tailscale."
 
     func signIn(serverInput: String, identifier: String, password: String) async -> String? {
         guard let server = ServerURL(userInput: serverInput) else { return Self.serverAddressRule }
