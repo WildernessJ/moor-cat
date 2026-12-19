@@ -7,7 +7,7 @@ import Synchronization
 /// a POST stores the body's fields (`reoccur_from_completion` true and `by_mail` false when left
 /// out); a PUT copies the fields the body has, a flag's false included; every write moves
 /// `UpdatedAt`. Complete deletes a `once` reminder and answers without one. A repeating one moves
-/// past `today`, and the reply carries it.
+/// past `today`, and the reply carries it. Each complete logs a completion, except with `skip=true`.
 final class ReminderServer: Sendable {
     typealias Middleware = @Sendable (URLRequest, _ meerkat: (URLRequest) throws -> StubServer.Reply) throws
         -> StubServer.Reply
@@ -32,6 +32,8 @@ final class ReminderServer: Sendable {
     /// Changes a stored reminder the way another client's write would.
     func edit(_ id: UInt, _ change: (inout JSONObject) -> Void) { table.edit(id, change) }
     func remove(_ id: UInt) { table.remove(id) }
+    /// The reminder of each completion the server logged, oldest first: its timeline.
+    var completions: [UInt] { table.completions }
     /// For another stub that hands this one its reminder routes.
     func respond(_ request: URLRequest) throws -> StubServer.Reply { try table.respond(request) }
 
@@ -45,6 +47,7 @@ private final class ReminderTable: Sendable {
         var reminders: [UInt: JSONObject]
         var nextID: UInt = 100
         var clock = 0
+        var completions: [UInt] = []
 
         mutating func touch(_ reminder: inout JSONObject) {
             clock += 1
@@ -64,6 +67,7 @@ private final class ReminderTable: Sendable {
     }
 
     func reminder(_ id: UInt) -> JSONObject? { state.withLock { $0.reminders[id] } }
+    var completions: [UInt] { state.withLock { $0.completions } }
 
     func edit(_ id: UInt, _ change: (inout JSONObject) -> Void) {
         state.withLock { state in
@@ -97,7 +101,11 @@ private final class ReminderTable: Sendable {
         if let match = route.wholeMatch(of: /POST contacts\/(\d+)\/reminders/) {
             return create(request, owner: Int(match.1) ?? 0)
         }
-        if let match = route.wholeMatch(of: /POST reminders\/(\d+)\/complete/) { return complete(UInt(match.1) ?? 0) }
+        if let match = route.wholeMatch(of: /POST reminders\/(\d+)\/complete/) {
+            let skip = request.url.flatMap { URLComponents(url: $0, resolvingAgainstBaseURL: false) }?
+                .queryItems?.contains(URLQueryItem(name: "skip", value: "true")) == true
+            return complete(UInt(match.1) ?? 0, skip: skip)
+        }
         guard let match = route.wholeMatch(of: /(GET|PUT|DELETE) reminders\/(\d+)/) else {
             return .init(status: 404, body: Fixture.error("NOT_FOUND"))
         }
@@ -136,12 +144,14 @@ private final class ReminderTable: Sendable {
         return .init(status: 201, body: encode(["message": .string("Reminder created"), "reminder": .object(reminder)]))
     }
 
-    private func complete(_ id: UInt) -> StubServer.Reply {
+    private func complete(_ id: UInt, skip: Bool) -> StubServer.Reply {
         state.withLock { state in
             guard var reminder = state.reminders[id] else { return .init(status: 404, body: Fixture.error("NOT_FOUND")) }
+            if !skip { state.completions.append(id) }
+            let action = skip ? "skipped" : "completed"
             guard case .string(let recurrence)? = reminder["recurrence"], recurrence != "once" else {
                 state.reminders[id] = nil
-                return .init(status: 200, body: Fixture.json(["message": "Reminder completed and deleted"]))
+                return .init(status: 200, body: Fixture.json(["message": "Reminder \(action) and deleted"]))
             }
             let fromCompletion = reminder["reoccur_from_completion"] != .bool(false)
             guard case .string(let raw)? = reminder["remind_at"], let due = WireTime.parse(raw) else {
@@ -155,7 +165,7 @@ private final class ReminderTable: Sendable {
             reminder["last_sent"] = .string("2026-12-11T10:00:00Z")
             state.touch(&reminder)
             state.reminders[id] = reminder
-            return .init(status: 200, body: encode(["message": .string("Reminder completed successfully"),
+            return .init(status: 200, body: encode(["message": .string("Reminder \(action) successfully"),
                                                     "reminder": .object(reminder)]))
         }
     }

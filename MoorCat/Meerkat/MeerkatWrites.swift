@@ -61,6 +61,12 @@ protocol CompletableResource: EditableResource {
     static func isCompletion(of seen: Value, _ latest: Value) -> Bool
 }
 
+/// What a POST to `completePath` asks for. Both move a repeating record to its next day and delete a
+/// one-time one; only `.complete` leaves a record of it on the server (Meerkat's reminder timeline).
+enum CompletionAction: Sendable {
+    case complete, skip
+}
+
 extension EditableResource {
     static func newDraft(in _: Parent, today: Date) -> Draft { newDraft(today: today) }
     static func normalized(_ draft: Draft) -> Draft { draft }
@@ -355,9 +361,10 @@ extension MeerkatClient {
     ///
     /// `seen` is the snapshot's value, not a `ServerCopy`: complete sends no body, and the first GET
     /// here is the fresh read ADR-0004 asks for. `mayHaveLanded` is for Try Again after
-    /// `.outcomeUnknown`: a 404 or a moved day then means the earlier POST landed.
-    func complete<R: CompletableResource>(_: R.Type, _ seen: R.Value, mayHaveLanded: Bool)
-        async throws(WriteFailure<R>) -> RecordChange<R.Value> {
+    /// `.outcomeUnknown`: a 404 or a moved day then means the earlier POST landed. A skip lands the
+    /// same way, so all of this holds for it too.
+    func complete<R: CompletableResource>(_: R.Type, _ seen: R.Value, as action: CompletionAction = .complete,
+                                          mayHaveLanded: Bool) async throws(WriteFailure<R>) -> RecordChange<R.Value> {
         let key = R.key(of: seen)
         let latest: ServerCopy<R>
         do throws(MeerkatError) {
@@ -374,7 +381,8 @@ extension MeerkatClient {
         }
         let path = R.completePath(key)
         do throws(MeerkatError) {
-            let (data, _) = try await send(path, method: "POST", query: [], accept: "application/json")
+            let query = action == .skip ? [URLQueryItem(name: "skip", value: "true")] : []
+            let (data, _) = try await send(path, method: "POST", query: query, accept: "application/json")
             if let copy = ServerCopy<R>(reply: data) { return .saved(copy.value) }
             if R.vanishesOnCompletion(seen) { return .deleted(seen) }
             do throws(MeerkatError) {
