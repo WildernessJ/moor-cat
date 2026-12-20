@@ -63,10 +63,10 @@ _Last updated: 2026-12-20_
   `NSExceptionDomains` entry for `100.64.0.0/10`. Jason checked on the phone in Moor Cat Dev
   (2026-12-19) against `http://<Unraid LAN IP>:7301`: the warning, sign-in, the list, Settings,
   and a public `http://` address refused.
-- TestFlight (#18): build `20261220.1433` (commit `d4ab452`, uploaded 2026-12-20) has group A
-  (#122 to #125), local HTTP (#132) and the birthday reminder Try Again fix (#136, PR #137;
-  Jason checked the fix in Moor Cat Dev, 2026-12-20). It is the 1.0 candidate; Jason checked it
-  against his own server (2026-12-20).
+- TestFlight (#18): build `20261220.1736` (commit `fa44885`, version 1.0.0, PR #144) is the 1.0
+  build: build `20261220.1433` plus the version string, which App Store Connect matches to the
+  1.0 version. Jason checked `20261220.1433` against his own server (2026-12-20); the new build
+  needs only a launch and sign-in check.
 - App Store paperwork is ready: export compliance (ADR-0006), privacy manifest and "Data Not
   Collected" (ADR-0010), the icon (`design/README.md`) and `PRIVACY.md`. The listing draft is on
   #28. Screenshots (6.9-inch, dev data, retaken 2026-12-13 with the badge) are only on Jason's
