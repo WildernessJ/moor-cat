@@ -79,10 +79,12 @@ Jason, 2026-12-18: march to the public 1.0 release, whatever upstream does (meer
 now names the app). Do the groups in order.
 1. Submit: Jason checks build `20261220.1433`; `[session]` #28 enter the listing and screenshots in App Store Connect (Jason; the
    privacy URL needs the public repo), submit the 1.0 build to App Review; `[session]` #120 tag
-   that commit `v1.0.0` and make a GitHub release; `[session]` #29 closes with the submission.
+   that commit `v1.0.0` and make a GitHub release; `[session]` #29 closes with the submission. App Review signs in to a
+   demo server (details only in `CLAUDE.local.md`); tear it down after approval.
 2. After 1.0: `[session]` #126 parity groups B and C; `[session]` #117 commit the App Store
    screenshot test; `[session]` #85 when Meerkat releases; `[session]` #134 Settings last in
-   the Contacts toolbar (low priority).
+   the Contacts toolbar (low priority); `[session]` #138 live UI test and the new Save Password
+   prompt.
 
 ## Holds
 - Fork Meerkat: no (ADR-0014). Waits on an answer in meerkat-crm#256 to Jason's release
