@@ -84,7 +84,8 @@ now names the app). Do the groups in order.
 2. After 1.0: `[session]` #126 parity groups B and C; `[session]` #117 commit the App Store
    screenshot test; `[session]` #85 when Meerkat releases; `[session]` #134 Settings last in
    the Contacts toolbar (low priority); `[session]` #138 live UI test and the new Save Password
-   prompt.
+   prompt; `[pstack]` #139 accessibility pass for the App Store
+   label (low priority).
 
 ## Holds
 - Fork Meerkat: no (ADR-0014). Waits on an answer in meerkat-crm#256 to Jason's release
