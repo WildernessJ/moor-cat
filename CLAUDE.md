@@ -6,7 +6,7 @@
 Moor Cat is a native SwiftUI iPhone client for Jason's self-hosted Meerkat CRM
 (`meerkatcrm/meerkat-crm`), talking to its REST API. It looks up people and the relationships between
 them (kids, spouses, parents) on the phone. Goals in `docs/GOALS.md`. Repo
-WildernessJ/moor-cat (private until release); MIT license (ADR-0001). Meant for public App Store release.
+WildernessJ/moor-cat (public since 2026-12-19); MIT license (ADR-0001). Meant for public App Store release.
 
 ## Meerkat server
 - Jason's own server, its token and other personal facts are in `CLAUDE.local.md`, which git

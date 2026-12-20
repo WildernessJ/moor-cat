@@ -1,6 +1,6 @@
 # Project State — Moor Cat
 
-_Last updated: 2026-12-19_
+_Last updated: 2026-12-20_
 
 ## Live now
 - Nothing is released. The GitHub repo is public (Jason, 2026-12-19); #29 stays open until 1.0
@@ -65,6 +65,8 @@ _Last updated: 2026-12-19_
   and a public `http://` address refused.
 - TestFlight (#18): build `20261219.2313` (commit `1e02018`) has group A (#122 to #125) and
   local HTTP (#132). Jason checked it on the phone against his own 1.8.0 server (2026-12-19).
+  It does not have the birthday reminder Try Again fix (#136, PR #137, merged 2026-12-20):
+  the 1.0 build must come from `949443d` or later.
 - App Store paperwork is ready: export compliance (ADR-0006), privacy manifest and "Data Not
   Collected" (ADR-0010), the icon (`design/README.md`) and `PRIVACY.md`. The listing draft is on
   #28. Screenshots (6.9-inch, dev data, retaken 2026-12-13 with the badge) are only on Jason's
@@ -75,9 +77,9 @@ _Last updated: 2026-12-19_
 ## Next up
 Jason, 2026-12-18: march to the public 1.0 release, whatever upstream does (meerkat-crm#256
 now names the app). Do the groups in order.
-1. Submit: `[session]` #28 enter the listing and screenshots in App Store Connect (Jason; the
+1. Submit: upload a new TestFlight build with #136; `[session]` #28 enter the listing and screenshots in App Store Connect (Jason; the
    privacy URL needs the public repo), submit the 1.0 build to App Review; `[session]` #120 tag
-   that commit `v1.0.0` and make a GitHub release.
+   that commit `v1.0.0` and make a GitHub release; `[session]` #29 closes with the submission.
 2. After 1.0: `[session]` #126 parity groups B and C; `[session]` #117 commit the App Store
    screenshot test; `[session]` #85 when Meerkat releases; `[session]` #134 Settings last in
    the Contacts toolbar (low priority).
@@ -94,6 +96,10 @@ now names the app). Do the groups in order.
 - Jason's own Meerkat use is on trial; it waits on meerkat-crm#345.
 
 ## Unverified
+- Birthday reminder Try Again (#136): a unit test clears the alert before it retries, as the
+  binding does; the real alert was not tried. To check: in Moor Cat Dev, turn on Airplane Mode,
+  flip a contact's Birthday Reminder switch, turn Airplane Mode off, tap Try Again; the switch
+  must land and the Reminders tab must show the change.
 - The Reminders badge (#61) changing at local midnight in a running app.
 - Live UI test flakes, not filed: the Maps step fails (`Failed to tap "detail-map"`) and stops
   the run; likely fix is `swipeDown()` before `scrollTo(address, app)`. The Settings Timeline
