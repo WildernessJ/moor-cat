@@ -65,8 +65,8 @@ _Last updated: 2026-12-20_
   and a public `http://` address refused.
 - TestFlight (#18): build `20261220.1433` (commit `d4ab452`, uploaded 2026-12-20) has group A
   (#122 to #125), local HTTP (#132) and the birthday reminder Try Again fix (#136, PR #137;
-  Jason checked the fix in Moor Cat Dev, 2026-12-20). It is the 1.0 candidate; Jason has not
-  yet checked it against his own server.
+  Jason checked the fix in Moor Cat Dev, 2026-12-20). It is the 1.0 candidate; Jason checked it
+  against his own server (2026-12-20).
 - App Store paperwork is ready: export compliance (ADR-0006), privacy manifest and "Data Not
   Collected" (ADR-0010), the icon (`design/README.md`) and `PRIVACY.md`. The listing draft is on
   #28. Screenshots (6.9-inch, dev data, retaken 2026-12-13 with the badge) are only on Jason's
@@ -77,7 +77,7 @@ _Last updated: 2026-12-20_
 ## Next up
 Jason, 2026-12-18: march to the public 1.0 release, whatever upstream does (meerkat-crm#256
 now names the app). Do the groups in order.
-1. Submit: Jason checks build `20261220.1433`; `[session]` #28 enter the listing and screenshots in App Store Connect (Jason; the
+1. Submit: `[session]` #28 enter the listing and screenshots in App Store Connect (Jason; the
    privacy URL needs the public repo), submit the 1.0 build to App Review; `[session]` #120 tag
    that commit `v1.0.0` and make a GitHub release; `[session]` #29 closes with the submission. App Review signs in to a
    demo server (details only in `CLAUDE.local.md`); tear it down after approval.
