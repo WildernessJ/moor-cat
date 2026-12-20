@@ -3,7 +3,12 @@
 _Last updated: 2026-12-19_
 
 ## Live now
-- Nothing is released; the GitHub repo is private. Goals: `docs/GOALS.md`.
+- Nothing is released. The GitHub repo is public (Jason, 2026-12-19); #29 stays open until 1.0
+  is submitted. Goals: `docs/GOALS.md`.
+- CI (#119, PR #135, merged 2026-12-19): `.github/workflows/test.yml` on the `xcode-27` runner
+  (Xcode 27.3, XcodeGen 2.49.1) checks for project drift, then runs `make test-build` and
+  `make test` on each pull request and push to `main`. Its check is named `test`; a failing test
+  turned it red on PR #135.
 - Editable, each checked by Jason on the phone in Moor Cat Dev: notes (#77), reminders (#78),
   activities (#79), contacts (#80), relationships (outgoing ties only, #81), jobs (#82; a save
   patches the contact's four job fields with a port of Meerkat's `MostRecentOpenEntry`), profile
@@ -66,10 +71,9 @@ _Last updated: 2026-12-19_
 ## Next up
 Jason, 2026-12-18: march to the public 1.0 release, whatever upstream does (meerkat-crm#256
 now names the app). Do the groups in order.
-1. Go public: `[session]` #29 make the repo public (the Support purge is done; Jason,
-   2026-12-19: the old logo in PR refs #3 to #87 needs no second ticket); `[session]` #119 CI
-   on every pull request (free once public); then Jason turns on branch protection for
-   `main`: pull request and passing CI required, admin bypass for checkpoint commits.
+1. Go public, nearly done: the repo is public and CI runs (#119). Jason turns on branch
+   protection for `main`: pull request and the `test` check required, admin bypass for
+   checkpoint commits.
 2. Submit: `[session]` #28 enter the listing and screenshots in App Store Connect (Jason; the
    privacy URL needs the public repo), submit the 1.0 build to App Review; `[session]` #120 tag
    that commit `v1.0.0` and make a GitHub release.
