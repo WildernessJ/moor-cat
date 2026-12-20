@@ -132,6 +132,10 @@ WildernessJ/moor-cat (private until release); MIT license (ADR-0001). Meant for 
   hyphens that are not in it. Show identifiers with `HostNameText` (`SettingsView.swift`) or its
   `.typesettingLanguage(Locale.Language(identifier: "zxx"))`, which turns hyphenation off (#84).
   Convention, not enforced.
+- Alerts: SwiftUI sets an alert's `isPresented` binding to false before a button's action
+  runs. A Try Again action takes the failed value from the alert's `presenting:` value, as
+  `ContactArchiver.set(_:)` does, never from state the binding clears (#124, #136).
+  Convention, not enforced.
 - UI tests: on the Journal tab, `app.searchFields` is empty until `swipeDown()` on the list opens
   the iOS search drawer. The Contacts tab shows its search field at launch.
 - UI tests: about 5 s after a password sign-in, iOS shows "Save Password?" from a system
