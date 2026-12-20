@@ -41,8 +41,13 @@ WildernessJ/moor-cat (public since 2026-12-19); MIT license (ADR-0001). Meant fo
   (`NO_UPLOAD=1` stops after the archive). It refuses uncommitted changes, so each upload matches
   a commit. The build number is the UTC time, `YYYYMMDD.HHMM`. Signing uses the Apple ID signed in
   to Xcode, and Xcode makes the distribution certificate in Apple's cloud: no signing secret is on
-  disk or in the repo. The app record is `org.holdy.moorcat` in App Store Connect. Leave France out
-  of App Store availability (ADR-0006).
+  disk or in the repo. The app record is `org.holdy.moorcat` in App Store Connect. Leave France and
+  China mainland out of App Store availability (ADR-0006; China needs an ICP filing).
+- **Release:** set `MARKETING_VERSION` in `project.yml` to the App Store version first: App Store
+  Connect offers a version only builds with the same version string. When a build goes to App
+  Review, tag its commit `v<version>` as an annotated tag that names the build number, push the
+  tag, and run `gh release create v<version> --verify-tag --prerelease`. When Apple approves it,
+  run `gh release edit v<version> --prerelease=false` (#120).
 - **Live checks** (real server; `MEERKAT_URL` and `MEERKAT_TOKEN` in the environment, never as
   arguments): `make live-check` compares derived relationships (with their gender), job order and
   notes with Meerkat's per-contact endpoints, derived activity participants with `GET /activities`,

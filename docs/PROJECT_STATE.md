@@ -63,10 +63,8 @@ _Last updated: 2026-12-20_
   `NSExceptionDomains` entry for `100.64.0.0/10`. Jason checked on the phone in Moor Cat Dev
   (2026-12-19) against `http://<Unraid LAN IP>:7301`: the warning, sign-in, the list, Settings,
   and a public `http://` address refused.
-- TestFlight (#18): build `20261220.1736` (commit `fa44885`, version 1.0.0, PR #144) is the 1.0
-  build: build `20261220.1433` plus the version string, which App Store Connect matches to the
-  1.0 version. Jason checked `20261220.1433` against his own server (2026-12-20); the new build
-  needs only a launch and sign-in check.
+- 1.0.0 submitted to App Review (2026-12-20): build `20261220.1736`, commit `fa44885`, tag `v1.0.0`,
+  GitHub pre-release. Release is manual after approval. Not in China mainland or France.
 - App Store paperwork is ready: export compliance (ADR-0006), privacy manifest and "Data Not
   Collected" (ADR-0010), the icon (`design/README.md`) and `PRIVACY.md`. The listing draft is on
   #28. Screenshots (6.9-inch, dev data, retaken 2026-12-13 with the badge) are only on Jason's
@@ -77,10 +75,9 @@ _Last updated: 2026-12-20_
 ## Next up
 Jason, 2026-12-18: march to the public 1.0 release, whatever upstream does (meerkat-crm#256
 now names the app). Do the groups in order.
-1. Submit: `[session]` #28 enter the listing and screenshots in App Store Connect (Jason; the
-   privacy URL needs the public repo), submit the 1.0 build to App Review; `[session]` #120 tag
-   that commit `v1.0.0` and make a GitHub release; `[session]` #29 closes with the submission. App Review signs in to a
-   demo server (details only in `CLAUDE.local.md`); tear it down after approval.
+1. Approval: when App Review answers, record it on #29 and close it; on approval run
+   `gh release edit v1.0.0 --prerelease=false`, close `[session]` #120, release 1.0 in App Store
+   Connect, and tear down the demo server (`CLAUDE.local.md`). On rejection, fix and resubmit.
 2. After 1.0: `[session]` #126 parity groups B and C; `[session]` #117 commit the App Store
    screenshot test; `[session]` #85 when Meerkat releases; `[session]` #134 Settings last in
    the Contacts toolbar (low priority); `[session]` #138 live UI test and the new Save Password
