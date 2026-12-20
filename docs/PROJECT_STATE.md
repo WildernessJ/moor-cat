@@ -86,6 +86,9 @@ now names the app). Do the groups in order.
    the Contacts toolbar (low priority); `[session]` #138 live UI test and the new Save Password
    prompt; `[pstack]` #139 accessibility pass for the App Store
    label (low priority).
+3. iOS integration after 1.0: `[pstack]` #143 widgets and `[pstack]` #142 App Intents first (they share
+   the App Group and Keychain access group question); then `[pstack]` #140 Spotlight; `[session]` #141
+   share a contact card.
 
 ## Holds
 - Fork Meerkat: no (ADR-0014). Waits on an answer in meerkat-crm#256 to Jason's release
