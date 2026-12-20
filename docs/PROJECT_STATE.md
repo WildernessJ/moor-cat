@@ -66,7 +66,8 @@ _Last updated: 2026-12-20_
 - TestFlight (#18): build `20261219.2313` (commit `1e02018`) has group A (#122 to #125) and
   local HTTP (#132). Jason checked it on the phone against his own 1.8.0 server (2026-12-19).
   It does not have the birthday reminder Try Again fix (#136, PR #137, merged 2026-12-20):
-  the 1.0 build must come from `949443d` or later.
+  the 1.0 build must come from `949443d` or later. Jason checked the fix on the phone in
+  Moor Cat Dev (2026-12-20).
 - App Store paperwork is ready: export compliance (ADR-0006), privacy manifest and "Data Not
   Collected" (ADR-0010), the icon (`design/README.md`) and `PRIVACY.md`. The listing draft is on
   #28. Screenshots (6.9-inch, dev data, retaken 2026-12-13 with the badge) are only on Jason's
@@ -96,10 +97,6 @@ now names the app). Do the groups in order.
 - Jason's own Meerkat use is on trial; it waits on meerkat-crm#345.
 
 ## Unverified
-- Birthday reminder Try Again (#136): a unit test clears the alert before it retries, as the
-  binding does; the real alert was not tried. To check: in Moor Cat Dev, turn on Airplane Mode,
-  flip a contact's Birthday Reminder switch, turn Airplane Mode off, tap Try Again; the switch
-  must land and the Reminders tab must show the change.
 - The Reminders badge (#61) changing at local midnight in a running app.
 - Live UI test flakes, not filed: the Maps step fails (`Failed to tap "detail-map"`) and stops
   the run; likely fix is `swipeDown()` before `scrollTo(address, app)`. The Settings Timeline
