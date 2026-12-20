@@ -63,11 +63,10 @@ _Last updated: 2026-12-20_
   `NSExceptionDomains` entry for `100.64.0.0/10`. Jason checked on the phone in Moor Cat Dev
   (2026-12-19) against `http://<Unraid LAN IP>:7301`: the warning, sign-in, the list, Settings,
   and a public `http://` address refused.
-- TestFlight (#18): build `20261219.2313` (commit `1e02018`) has group A (#122 to #125) and
-  local HTTP (#132). Jason checked it on the phone against his own 1.8.0 server (2026-12-19).
-  It does not have the birthday reminder Try Again fix (#136, PR #137, merged 2026-12-20):
-  the 1.0 build must come from `949443d` or later. Jason checked the fix on the phone in
-  Moor Cat Dev (2026-12-20).
+- TestFlight (#18): build `20261220.1433` (commit `d4ab452`, uploaded 2026-12-20) has group A
+  (#122 to #125), local HTTP (#132) and the birthday reminder Try Again fix (#136, PR #137;
+  Jason checked the fix in Moor Cat Dev, 2026-12-20). It is the 1.0 candidate; Jason has not
+  yet checked it against his own server.
 - App Store paperwork is ready: export compliance (ADR-0006), privacy manifest and "Data Not
   Collected" (ADR-0010), the icon (`design/README.md`) and `PRIVACY.md`. The listing draft is on
   #28. Screenshots (6.9-inch, dev data, retaken 2026-12-13 with the badge) are only on Jason's
@@ -78,7 +77,7 @@ _Last updated: 2026-12-20_
 ## Next up
 Jason, 2026-12-18: march to the public 1.0 release, whatever upstream does (meerkat-crm#256
 now names the app). Do the groups in order.
-1. Submit: upload a new TestFlight build with #136; `[session]` #28 enter the listing and screenshots in App Store Connect (Jason; the
+1. Submit: Jason checks build `20261220.1433`; `[session]` #28 enter the listing and screenshots in App Store Connect (Jason; the
    privacy URL needs the public repo), submit the 1.0 build to App Review; `[session]` #120 tag
    that commit `v1.0.0` and make a GitHub release; `[session]` #29 closes with the submission.
 2. After 1.0: `[session]` #126 parity groups B and C; `[session]` #117 commit the App Store
