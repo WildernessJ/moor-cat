@@ -9,6 +9,10 @@ _Last updated: 2026-12-19_
   (Xcode 27.3, XcodeGen 2.49.1) checks for project drift, then runs `make test-build` and
   `make test` on each pull request and push to `main`. Its check is named `test`; a failing test
   turned it red on PR #135.
+- Ruleset "Main" on `main` (Jason, 2026-12-20): pull request with 0 approvals, squash only,
+  linear history, the `test` check from GitHub Actions required, no deletion or force push.
+  Repository admin bypasses always, so checkpoint commits go straight to `main`, and an admin
+  merge can skip a red `test` (convention, not enforced).
 - Editable, each checked by Jason on the phone in Moor Cat Dev: notes (#77), reminders (#78),
   activities (#79), contacts (#80), relationships (outgoing ties only, #81), jobs (#82; a save
   patches the contact's four job fields with a port of Meerkat's `MostRecentOpenEntry`), profile
@@ -71,13 +75,10 @@ _Last updated: 2026-12-19_
 ## Next up
 Jason, 2026-12-18: march to the public 1.0 release, whatever upstream does (meerkat-crm#256
 now names the app). Do the groups in order.
-1. Go public, nearly done: the repo is public and CI runs (#119). Jason turns on branch
-   protection for `main`: pull request and the `test` check required, admin bypass for
-   checkpoint commits.
-2. Submit: `[session]` #28 enter the listing and screenshots in App Store Connect (Jason; the
+1. Submit: `[session]` #28 enter the listing and screenshots in App Store Connect (Jason; the
    privacy URL needs the public repo), submit the 1.0 build to App Review; `[session]` #120 tag
    that commit `v1.0.0` and make a GitHub release.
-3. After 1.0: `[session]` #126 parity groups B and C; `[session]` #117 commit the App Store
+2. After 1.0: `[session]` #126 parity groups B and C; `[session]` #117 commit the App Store
    screenshot test; `[session]` #85 when Meerkat releases; `[session]` #134 Settings last in
    the Contacts toolbar (low priority).
 
