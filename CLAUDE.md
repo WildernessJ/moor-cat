@@ -155,6 +155,12 @@ WildernessJ/moor-cat (public since 2026-12-19); MIT license (ADR-0001). Meant fo
 ## Records
 - Open work: GitHub Issues. ADRs: `docs/DECISIONS/`. Sitrep: `docs/PROJECT_STATE.md`.
   Traps: `docs/PITFALLS.md`. `/checkpoint` keeps all three current.
+- Issues: the route is a label, `pstack` or `session`, not a title prefix. Only people with
+  triage access can set labels; an issue form's `labels:` sets them for anyone, so the forms in
+  `.github/ISSUE_TEMPLATE/` must never list a route label (convention, not enforced). Outside
+  issues arrive with `needs-triage`: give each a route label and a milestone (`1.0`, `1.1` or
+  `Later`), then remove `needs-triage`. Next up in `docs/PROJECT_STATE.md` repeats each route,
+  and the two must match. Timing goes in the milestone, not the title.
 
 ## Deviations
 None yet.

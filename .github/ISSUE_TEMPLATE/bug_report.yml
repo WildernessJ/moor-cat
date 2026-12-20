@@ -1,0 +1,60 @@
+name: Bug report
+description: Something in Moor Cat does not work as it should.
+labels: [bug, needs-triage]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for the report. Do not paste your server address, API token or password here: this page is public.
+        If the problem is in the Meerkat server or its web app, report it to [Meerkat](https://github.com/meerkatcrm/meerkat-crm/issues) instead.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you saw, and any error text, word for word.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to repeat it
+      placeholder: |
+        1. Open …
+        2. Tap …
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: input
+    id: app
+    attributes:
+      label: Moor Cat version
+      description: Settings → About.
+      placeholder: 1.0.0 (20261220.1736)
+    validations:
+      required: true
+  - type: input
+    id: ios
+    attributes:
+      label: iPhone model and iOS version
+      placeholder: iPhone 17 Pro, iOS 27.2
+    validations:
+      required: true
+  - type: input
+    id: meerkat
+    attributes:
+      label: Meerkat server version
+      placeholder: "1.8.0"
+  - type: dropdown
+    id: connection
+    attributes:
+      label: How the iPhone reaches the server
+      options:
+        - HTTPS on the internet
+        - VPN (Tailscale, WireGuard or other)
+        - Home network only
+        - Not sure

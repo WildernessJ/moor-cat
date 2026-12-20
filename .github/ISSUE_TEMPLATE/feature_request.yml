@@ -1,0 +1,20 @@
+name: Feature request
+description: Suggest something Moor Cat should do.
+labels: [enhancement, needs-triage]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Moor Cat shows and edits what a Meerkat server holds. A feature that needs a change in Meerkat itself belongs in [Meerkat's issues](https://github.com/meerkatcrm/meerkat-crm/issues).
+  - type: textarea
+    id: need
+    attributes:
+      label: What you want to do
+      description: The task, and why you need it. Say what you do today instead.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: How it could work
+      description: Optional. Screens, gestures or examples from other apps.

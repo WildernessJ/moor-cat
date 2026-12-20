@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Problems with the Meerkat server or web app
+    url: https://github.com/meerkatcrm/meerkat-crm/issues
+    about: Report server and web app problems to the Meerkat project.

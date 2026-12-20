@@ -65,10 +65,12 @@ _Last updated: 2026-12-20_
   and a public `http://` address refused.
 - 1.0.0 submitted to App Review (2026-12-20): build `20261220.1736`, commit `fa44885`, tag `v1.0.0`,
   GitHub pre-release. Release is manual after approval. Not in China mainland or France.
-- App Store paperwork is ready: export compliance (ADR-0006), privacy manifest and "Data Not
-  Collected" (ADR-0010), the icon (`design/README.md`) and `PRIVACY.md`. The listing draft is on
-  #28. Screenshots (6.9-inch, dev data, retaken 2026-12-13 with the badge) are only on Jason's
-  Mac in `build/AppStoreShots/`. The test that takes them is not in the repo (#117).
+- App Store listing (#28, closed 2026-12-20): entered in App Store Connect with the submission;
+  the description adds offline read-only and server reachability. Screenshots are only on Jason's
+  Mac: `build/AppStoreShots/` (6.9-inch) and `build/AppStoreShots-6.3/` (1206 × 2622, the size
+  App Store Connect asked for). The test that takes them is not in the repo (#117).
+- Issues: route labels `pstack` and `session`, milestones `1.0`, `1.1` and `Later`, and issue forms
+  that add `needs-triage` (rules in CLAUDE.md).
 - Dev server (#32, access in `CLAUDE.local.md`): 1,007 made-up contacts from `make seed-dev`.
   A full `make live-check` takes about 45 minutes; the last full run (2026-12-07) found 0 mismatches.
 
