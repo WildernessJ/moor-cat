@@ -120,9 +120,32 @@ private func writes(_ requests: [URLRequest]) -> [String] {
         #expect(writer.alert == .failed(.unreachable(.notConnectedToInternet), .remove(birthday: july4)))
         #expect(server.reminder(7) != nil)
 
-        await writer.retry()
+        await writer.retry(try #require(writer.alert).action)
 
         #expect(writer.alert == nil)
+        #expect(server.reminder(7) == nil)
+        #expect(reminders(of: alice, in: model).isEmpty)
+    }
+
+    /// SwiftUI sets the alert's binding to false, which clears `alert`, before Try Again's action
+    /// runs (#136). Try Again must still send the write.
+    @Test func tryAgainWorksAfterTheAlertBindingClearsTheAlert() async throws {
+        let failing = Failing()
+        let server = ReminderServer(reminders: [birthdayReminder()], contacts: [3]) { request, meerkat in
+            if StubServer.path(request) == "/api/v1/contacts/3/reminders", failing.take() {
+                throw URLError(.notConnectedToInternet)
+            }
+            return try meerkat(request)
+        }
+        let model = await signedIn(server.stub)
+        let writer = try #require(model.birthdayReminderWriter(for: alice))
+
+        await writer.setReminder(false, birthday: july4, name: "Ann Smith")
+        let shown = try #require(writer.alert)
+        writer.alert = nil
+
+        await writer.retry(shown.action)
+
         #expect(server.reminder(7) == nil)
         #expect(reminders(of: alice, in: model).isEmpty)
     }
@@ -351,7 +374,7 @@ private let grace = ContactID(rawValue: 4)
         #expect(server.contact(4) != nil && model.directory.person(grace) != nil)
         #expect(server.writes == ["POST /api/v1/contacts", "POST /api/v1/contacts/4/reminders"])
 
-        await writer.retry()
+        await writer.retry(try #require(writer.alert).action)
 
         #expect(writer.alert == nil)
         #expect(reminders(of: grace, in: model).count == 1)

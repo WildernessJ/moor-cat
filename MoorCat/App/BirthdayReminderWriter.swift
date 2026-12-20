@@ -75,8 +75,9 @@ final class BirthdayReminderWriter {
         await run(.addAfterCreate(birthday: birthday, name: name))
     }
 
-    func retry() async {
-        guard let action = alert?.action else { return }
+    /// Try Again. The alert passes its own action: SwiftUI clears `alert` through the alert's
+    /// binding before the button's action runs (#136).
+    func retry(_ action: BirthdayReminderAction) async {
         await run(action)
     }
 
