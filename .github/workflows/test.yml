@@ -1,0 +1,46 @@
+# Builds and tests every pull request and every push to main (#119).
+# No secrets: the tests use StubServer, and test-build compiles live-check without credentials.
+# Never run live-check or live-ui-test here.
+name: Test
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    # The image with the same Xcode build as the release Mac (27.3, 27C47).
+    runs-on: xcode-27
+    timeout-minutes: 45
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.3.app/Contents/Developer
+      XCODEGEN_VERSION: 2.49.1
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install XcodeGen
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/xcodegen.zip" \
+            "https://github.com/yonaskolb/XcodeGen/releases/download/$XCODEGEN_VERSION/xcodegen.zip"
+          unzip -q "$RUNNER_TEMP/xcodegen.zip" -d "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/xcodegen/bin" >> "$GITHUB_PATH"
+
+      # XcodeGen writes the project and MoorCat/Info.plist; both must match what is committed.
+      - name: Project matches project.yml
+        run: |
+          xcodegen generate
+          git diff --exit-code
+
+      - name: Build for testing
+        run: make test-build
+
+      - name: Test
+        run: make test SIM='iPhone 17'

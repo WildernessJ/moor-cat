@@ -25,6 +25,10 @@ WildernessJ/moor-cat (private until release); MIT license (ADR-0001). Meant for 
   first runs `scripts/check-typetext.sh`, which fails when a UI test types outside
   `replaceText(in:with:)`; that helper refuses secure fields, so tests paste tokens (#5). Then it
   runs `make live-check-build`, which compiles live-check with no credentials or network (#52).
+- **CI:** `.github/workflows/test.yml` runs on each pull request and each push to `main`, on the
+  `xcode-27` runner with Xcode 27.3 and XcodeGen 2.49.1. It fails when `xcodegen generate` changes
+  a committed file, then runs `make test-build` and `make test`. It uses no secrets and never runs
+  live-check or the live UI test. Keep its Xcode and XcodeGen versions the same as the Mac's.
 - **Phone:** `make device` builds the Debug app and installs it on the one reachable iPhone
   (`DEVICE=` picks another). Debug is its own app, `org.holdy.moorcat.dev`, "Moor Cat Dev", with
   the DEV icon from `scripts/dev-icon.swift`, so it sits beside the TestFlight build with its own
