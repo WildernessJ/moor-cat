@@ -279,7 +279,7 @@ private struct BirthdayReminderAlertModifier: ViewModifier {
             switch alert {
             case .failed, .outcomeUnknown:
                 Button("Try Again") {
-                    if let writer { Task { await writer.retry() } }
+                    if let writer { Task { await writer.retry(alert.action) } }
                 }
                 Button("Cancel", role: .cancel) {}
             case .changed, .rejected:
