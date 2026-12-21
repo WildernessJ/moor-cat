@@ -15,8 +15,9 @@
 | [ADR-0011](ADR-0011-editing-design.md) | The app edits every resource it shows, online only, with a check for changes before each write (note 2026-12-11: its example that 1.5.0 cannot turn a reminder flag off is wrong; measured on 1.7.0, which has the same handler, a PUT turns both flags off, #78) (2026-12-18: the "no contact delete" part is superseded by ADR-0016) | Accepted | 2026-12-09 |
 | [ADR-0012](ADR-0012-require-meerkat-1-8.md) | Moor Cat supports Meerkat 1.8.0 and later (enacted in PR #105) | Enacted | 2026-12-12 |
 | [ADR-0013](ADR-0013-trunk-based-releases.md) | Trunk-based development, with a tag for each release | Accepted | 2026-12-18 |
-| [ADR-0014](ADR-0014-stay-on-upstream-meerkat.md) | Stay on upstream Meerkat, and ship 1.0 whatever upstream does | Accepted | 2026-12-18 |
+| [ADR-0014](ADR-0014-stay-on-upstream-meerkat.md) | Stay on upstream Meerkat, and ship 1.0 whatever upstream does | Superseded by ADR-0019 (2026-12-21) | 2026-12-18 |
 | [ADR-0015](ADR-0015-paced-thumbnail-fill.md) | Thumbnails sent as paths are fetched after each refresh, paced under the rate limit | Accepted | 2026-12-18 |
 | [ADR-0016](ADR-0016-parity-with-the-web-app.md) | 1.0 matches Meerkat's web app for daily use, contact delete included | Accepted | 2026-12-18 |
 | [ADR-0017](ADR-0017-local-network-http.md) | Plain HTTP only to a server on the local network or Tailscale, after a warning | Accepted | 2026-12-19 |
 | [ADR-0018](ADR-0018-route-labels-and-milestones.md) | Route labels, milestones and issue forms, because the repo is public | Accepted | 2026-12-20 |
+| [ADR-0019](ADR-0019-track-upstream-main.md) | Track upstream Meerkat `main` on a test server, and contribute upstream (supersedes ADR-0014) | Accepted | 2026-12-21 |

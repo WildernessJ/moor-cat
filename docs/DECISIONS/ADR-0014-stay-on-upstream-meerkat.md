@@ -1,8 +1,9 @@
 ---
-status: Accepted
+status: Superseded by ADR-0019 (2026-12-21)
 date: 2026-12-18
 deciders: Jason
 phase: —
+superseded-by: ADR-0019
 ---
 
 # ADR-0014: Stay on upstream Meerkat, and ship 1.0 whatever upstream does

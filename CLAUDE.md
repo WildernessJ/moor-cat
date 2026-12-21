@@ -47,7 +47,11 @@ WildernessJ/moor-cat (public since 2026-12-19); MIT license (ADR-0001). Meant fo
   Connect offers a version only builds with the same version string. When a build goes to App
   Review, tag its commit `v<version>` as an annotated tag that names the build number, push the
   tag, and run `gh release create v<version> --verify-tag --prerelease`. When Apple approves it,
-  run `gh release edit v<version> --prerelease=false` (#120).
+  run `gh release edit v<version> --prerelease=false` (#120). For each version, put the no-VPN
+  answer in Notes under App Review Information: the app has no NetworkExtension code and makes
+  no VPN; the user's own VPN only lets the phone reach their server. Apple's automated scan asked
+  about VPN features for 1.0.0, likely because of the `100.64.0.0/10` ATS exception (ADR-0017)
+  and the "VPN" and "Tailscale" text in the app. If App Review asks again, give the same answer.
 - **Live checks** (real server; `MEERKAT_URL` and `MEERKAT_TOKEN` in the environment, never as
   arguments): `make live-check` compares derived relationships (with their gender), job order and
   notes with Meerkat's per-contact endpoints, derived activity participants with `GET /activities`,
