@@ -147,9 +147,11 @@ WildernessJ/moor-cat (public since 2026-12-19); MIT license (ADR-0001). Meant fo
   Convention, not enforced.
 - UI tests: on the Journal tab, `app.searchFields` is empty until `swipeDown()` on the list opens
   the iOS search drawer. The Contacts tab shows its search field at launch.
-- UI tests: about 5 s after a password sign-in, iOS shows "Save Password?" from a system
-  process. `app.sheets` does not see it, and it takes the next tap. Wait for its "Not Now"
-  button in SpringBoard or the app and tap it, as `testPasswordSignIn` does (#24).
+- UI tests: about 5 s after a password sign-in, iOS shows "Save Password?". `app.sheets` does not
+  see it, and it takes the next tap. Its "Not Now" button is in the app's hierarchy on iOS 27.2
+  (the test also looks in SpringBoard). The button exists while the prompt still fades in, and iOS
+  can drop a tap made then. Tap until the button is gone, as `dismissSavePasswordPrompt` does
+  (#24, #138).
 - UI tests: a List draws only the rows near the screen, so `.exists` on a header or row changes
   when the page grows (#78). Assert the relation you mean, such as a row above a header, not
   bare existence. Convention, not enforced.
