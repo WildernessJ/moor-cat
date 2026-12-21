@@ -476,17 +476,7 @@ final class LiveUITests: XCTestCase {
             return
         }
         XCTAssertTrue(contacts.exists, "signed in to the contact list")
-        // iOS offers to save the password about 5 s after sign-in, from a system process, and
-        // the prompt takes the next tap.
-        let notNowButtons = [XCUIApplication(bundleIdentifier: "com.apple.springboard"), app].map { $0.buttons["Not Now"] }
-        let promptDeadline = Date.now.addingTimeInterval(12)
-        while !notNowButtons.contains(where: \.exists) && Date.now < promptDeadline {
-            _ = notNowButtons[0].waitForExistence(timeout: 1)
-        }
-        if let notNow = notNowButtons.first(where: \.exists) {
-            attach("p2 save password prompt")
-            notNow.tap()
-        }
+        dismissSavePasswordPrompt(app)
         attach("p3 contact list")
 
         signOut(app)
@@ -494,6 +484,25 @@ final class LiveUITests: XCTestCase {
         XCTAssertFalse(detail("sign-in-notice", app).waitForExistence(timeout: 5),
                        "the token was revoked: no notice to delete it by hand")
         attach("p4 signed out")
+    }
+
+    /// iOS offers to save the password about 5 s after a password sign-in, and the prompt takes the
+    /// next tap. The button exists while the prompt still fades in, and iOS can drop a tap made
+    /// then, so this taps until the prompt is gone (#138).
+    @MainActor
+    private func dismissSavePasswordPrompt(_ app: XCUIApplication) {
+        let notNowButtons = [XCUIApplication(bundleIdentifier: "com.apple.springboard"), app].map { $0.buttons["Not Now"] }
+        let deadline = Date.now.addingTimeInterval(12)
+        while !notNowButtons.contains(where: \.exists) && Date.now < deadline {
+            _ = notNowButtons[0].waitForExistence(timeout: 1)
+        }
+        guard let notNow = notNowButtons.first(where: \.exists) else { return }
+        attach("p2 save password prompt")
+        for _ in 0..<3 where notNow.exists {
+            notNow.tap()
+            if notNow.waitForNonExistence(timeout: 3) { return }
+        }
+        XCTAssertFalse(notNow.exists, "Not Now closes the Save Password prompt")
     }
 
     /// Taps Sign In. For an http:// server, the app first asks to confirm (#132).
