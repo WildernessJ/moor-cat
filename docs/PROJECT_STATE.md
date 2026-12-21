@@ -7,7 +7,9 @@ _Last updated: 2026-12-20_
   `v1.0.0`, GitHub pre-release. Release is manual after approval. Not offered in China mainland or
   France (ADR-0006). Jason checked the build's code (build `20261220.1433`, same code, version
   0.1.0) on the phone against his own 1.8.0 server. App Review signs in to a demo server; its
-  details are only in `CLAUDE.local.md`.
+  details are only in `CLAUDE.local.md`. On 2026-12-20 an automated App Review message asked
+  about VPN features. Jason replied that the app has none and resubmitted, and he put the same
+  answer in Notes under App Review Information.
 - The repo is public (2026-12-19). CI (`.github/workflows/test.yml`, `xcode-27` runner, Xcode
   27.3, XcodeGen 2.49.1) runs project drift, `make test-build` and `make test` on each pull request
   and push to `main`. Ruleset "Main": pull request, squash only, `test` required; the repository
@@ -52,7 +54,8 @@ Jason, 2026-12-18: ship the public 1.0, whatever upstream does. Do the groups in
 - Jason's own Meerkat use is on trial; it waits on meerkat-crm#345.
 
 ## Unverified
-- App Review can still question ADR-0006 and ADR-0010, or the demo server sign-in.
+- App Review can still question ADR-0006 and ADR-0010, or the demo server sign-in, or ask
+  about VPN again (see PITFALLS).
 - The Reminders badge (#61) changing at local midnight in a running app.
 - Live UI test flakes, not filed: the Maps step (`Failed to tap "detail-map"`; likely fix is
   `swipeDown()` before `scrollTo(address, app)`), the Settings Timeline switch once staying off
