@@ -28,9 +28,8 @@ Jason, 2026-12-18: ship the public 1.0, whatever upstream does. Do the groups in
 1. Approval: when App Review answers, record it on `[session]` #29 and close it. On approval, run
    `gh release edit v1.0.0 --prerelease=false`, close `[session]` #120, Jason releases 1.0 in App
    Store Connect, and tear down the demo server (`CLAUDE.local.md`). On rejection, fix and resubmit.
-2. 1.1: `[session]` #126 parity groups B and C; `[session]` #138 live UI test and the new Save
-   Password prompt; `[session]` #117 commit the App Store screenshot test; `[session]` #134
-   Settings last in the Contacts toolbar.
+2. 1.1: `[session]` #126 parity groups B and C; `[session]` #117 commit the App Store
+   screenshot test; `[session]` #134 Settings last in the Contacts toolbar.
 3. iOS integration (Later): `[pstack]` #143 widgets and `[pstack]` #142 App Intents first (they
    share the App Group and Keychain access group question); then `[pstack]` #140 Spotlight and
    `[session]` #141 share a contact card.
