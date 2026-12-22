@@ -535,7 +535,7 @@ final class LiveUITests: XCTestCase {
         for index in 0..<min(rows.count, 12) {
             rows.element(boundBy: index).tap()
             if element.waitForExistence(timeout: 2) { return true }
-            // Only go back from a contact page: on Contacts, the first bar button is Settings.
+            // Only go back from a contact page: on Contacts, the first bar button is no Back button.
             if !app.navigationBars["Contacts"].exists {
                 app.navigationBars.buttons.element(boundBy: 0).tap()
             }
