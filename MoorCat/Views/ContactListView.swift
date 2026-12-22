@@ -53,11 +53,11 @@ struct ContactListView: View {
                 }
                 .accessibilityIdentifier("contact-filter")
             }
-            SettingsButton()
             if model.canEdit {
                 Button("New Contact", systemImage: "plus") { newContact = model.editor(.new(in: NoParent())) }
                     .accessibilityIdentifier("contact-add")
             }
+            SettingsButton()
         }
         .sheet(item: $newContact, onDismiss: {
             openedContact = created
