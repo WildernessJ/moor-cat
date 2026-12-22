@@ -29,7 +29,7 @@ Jason, 2026-12-18: ship the public 1.0, whatever upstream does. Do the groups in
    `gh release edit v1.0.0 --prerelease=false`, close `[session]` #120, Jason releases 1.0 in App
    Store Connect, and tear down the demo server (`CLAUDE.local.md`). On rejection, fix and resubmit.
 2. 1.1: `[session]` #126 parity groups B and C; `[session]` #117 commit the App Store
-   screenshot test; `[session]` #148 live UI test: the Maps step acts too soon after Safari.
+   screenshot test.
 3. iOS integration (Later): `[pstack]` #143 widgets and `[pstack]` #142 App Intents first (they
    share the App Group and Keychain access group question); then `[pstack]` #140 Spotlight and
    `[session]` #141 share a contact card.
