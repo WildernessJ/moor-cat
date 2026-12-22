@@ -29,7 +29,7 @@ Jason, 2026-12-18: ship the public 1.0, whatever upstream does. Do the groups in
    `gh release edit v1.0.0 --prerelease=false`, close `[session]` #120, Jason releases 1.0 in App
    Store Connect, and tear down the demo server (`CLAUDE.local.md`). On rejection, fix and resubmit.
 2. 1.1: `[session]` #126 parity groups B and C; `[session]` #117 commit the App Store
-   screenshot test; `[session]` #134 Settings last in the Contacts toolbar.
+   screenshot test; `[session]` #148 live UI test: the Maps step acts too soon after Safari.
 3. iOS integration (Later): `[pstack]` #143 widgets and `[pstack]` #142 App Intents first (they
    share the App Group and Keychain access group question); then `[pstack]` #140 Spotlight and
    `[session]` #141 share a contact card.
@@ -50,8 +50,8 @@ Jason, 2026-12-18: ship the public 1.0, whatever upstream does. Do the groups in
 - Live-check with writes (`MEERKAT_ALLOW_WRITES=1`) and the live UI test were not run against
   upstream `main`; the trash for deleted contacts (upstream #373) changes what a delete does.
 - The Reminders badge (#61) changing at local midnight in a running app.
-- Live UI test flakes, not filed: the Maps step (`Failed to tap "detail-map"`), the Settings
-  Timeline switch once staying off (2026-12-13), and the Birthdays step's "Relationships" heading.
+- Live UI test flakes, not filed: the Settings Timeline switch once staying off
+  (2026-12-13), and the Birthdays step's "Relationships" heading.
 - Large text: a long organization cut off in the job editor (PR #111, not filed).
 - No live-check has run against Jason's real data, only phone spot checks (2026-12-07).
 - Whether Jason's servers set `TRUSTED_PROXIES`: all clients may share one rate-limit bucket.
