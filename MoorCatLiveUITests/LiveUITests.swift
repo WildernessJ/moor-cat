@@ -84,7 +84,11 @@ final class LiveUITests: XCTestCase {
             XCTAssertTrue(safari.webViews.firstMatch.waitForExistence(timeout: 15), "Safari shows the page")
             attach("8 website in Safari")
             app.activate()
+            // The addresses are above the website row, and scrollTo only goes down. A row under the
+            // status bar can still count as hittable, but a tap there scrolls the page to its top
+            // (#148).
             let address = detail("detail-map", app)
+            app.collectionViews.firstMatch.swipeDown()
             scrollTo(address, app)
             address.tap()
             let maps = XCUIApplication(bundleIdentifier: "com.apple.Maps")
