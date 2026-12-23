@@ -73,6 +73,15 @@ private func adaDraft() throws -> ContactDraft {
         #expect(ContactResource.parse(broken) == nil)
     }
 
+    @Test func aContactWithoutTheAnniversaryKeyOpensAndNeverSendsIt() throws {
+        var record = jsonObject(ada())
+        record["anniversary"] = nil
+        let base = ContactResource.draft(of: try #require(ContactResource.parse(record)))
+        var draft = base
+        draft.nickname = "Enchantress"
+        #expect(ContactResource.edits(draft, from: base) == ["nickname": .string("Enchantress")])
+    }
+
     @Test func anEmptyCustomFieldIsNoCustomField() throws {
         let person = try #require(ContactResource.parse(jsonObject(ada(["custom_fields": ["Pet": "", "Retired Field": "kept"]]))))
         #expect(ContactResource.draft(of: person).customFields == ["Retired Field": "kept"])

@@ -550,6 +550,21 @@ import Testing
         }
     }
 
+    /// Meerkat after 1.8.0 replaces a contact's `anniversary` with life events (#150).
+    @Test func aServerWithoutAnniversariesRefreshesAndTurnsTheFieldOff() async throws {
+        var alice = Fixture.contact(1, "Alice")
+        alice.removeValue(forKey: "anniversary")
+        let snapshot = try await ContactServer(contacts: [alice]).client().snapshot()
+
+        #expect(snapshot.directory.person(ContactID(rawValue: 1))?.firstName == "Alice")
+        #expect(snapshot.fieldSettings.enabled == FieldSettings.default.enabled.subtracting([.anniversary]))
+    }
+
+    @Test func anEmptyAnniversaryKeepsTheFieldOn() async throws {
+        let snapshot = try await ContactServer(contacts: [Fixture.contact(1, "Alice")]).client().snapshot()
+        #expect(snapshot.fieldSettings.enabled.contains(.anniversary))
+    }
+
     @Test func failedLaterPageFailsTheWholeSnapshot() async {
         let first = Fixture.page((1...100).map { Fixture.contact($0, "P\($0)") }, total: 150)
         let server = StubServer { request in
