@@ -219,8 +219,7 @@ struct MeerkatClient: Sendable {
     func snapshot() async throws(MeerkatError) -> Snapshot {
         var fieldSettings = try await fieldSettings()
         let contacts = try await contacts()
-        // Meerkat after 1.8.0 has no anniversary field and ignores one in a write (#150). With no
-        // contacts there is nothing to tell it by, and the field stays on.
+        // Meerkat after 1.8.0 has no anniversary field and ignores one in a write (#150).
         if !contacts.isEmpty, contacts.allSatisfy({ $0.anniversary == nil }) {
             fieldSettings = fieldSettings.without(.anniversary)
         }

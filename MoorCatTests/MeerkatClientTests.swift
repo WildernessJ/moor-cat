@@ -550,7 +550,6 @@ import Testing
         }
     }
 
-    /// Meerkat after 1.8.0 replaces a contact's `anniversary` with life events (#150).
     @Test func aServerWithoutAnniversariesRefreshesAndTurnsTheFieldOff() async throws {
         var alice = Fixture.contact(1, "Alice")
         alice.removeValue(forKey: "anniversary")

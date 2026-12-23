@@ -494,7 +494,6 @@ private func adaDraft() throws -> ContactDraft {
         #expect(after.photo == before.photo)
     }
 
-    /// The server moved past 1.8.0 since the last refresh, so the snapshot still enables the field (#150).
     @Test func theOpenedCopyDecidesWhetherToOfferAnAnniversary() async throws {
         let server = ContactServer(contacts: [ada()])
         let model = await signedIn(server)
