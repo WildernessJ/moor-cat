@@ -213,6 +213,12 @@ final class RecordEditor<R: EditableResource>: Identifiable {
 }
 
 extension RecordEditor where R == ContactResource {
+    /// False when the copy this form opened from has no `anniversary` key: that server ignores one
+    /// in a write (#150). The snapshot's field settings can be older than the server.
+    var offersAnniversary: Bool {
+        if case .opened(let copy) = subject { copy.hasKey("anniversary") } else { true }
+    }
+
     /// After a save of an existing contact: from the server's copy the form opened to the birthday
     /// it saved. Nil when no reminder can follow.
     var birthdayChange: BirthdayChange? {

@@ -494,6 +494,39 @@ private func adaDraft() throws -> ContactDraft {
         #expect(after.photo == before.photo)
     }
 
+    /// The server moved past 1.8.0 since the last refresh, so the snapshot still enables the field (#150).
+    @Test func theOpenedCopyDecidesWhetherToOfferAnAnniversary() async throws {
+        let server = ContactServer(contacts: [ada()])
+        let model = await signedIn(server)
+        let before = try #require(model.editor(EditTarget<ContactResource>.existing(adaID)))
+        await before.open()
+        #expect(before.offersAnniversary)
+
+        server.edit(3) { $0["anniversary"] = nil }
+        let after = try #require(model.editor(EditTarget<ContactResource>.existing(adaID)))
+        await after.open()
+        #expect(model.snapshot?.fieldSettings.enabled.contains(.anniversary) == true)
+        #expect(!after.offersAnniversary)
+    }
+
+    @Test func anAnniversaryTypedBeforeTheServerDroppedTheFieldIsAConflict() async throws {
+        let server = ContactServer(contacts: [ada()])
+        let model = await signedIn(server)
+        let editor = try #require(model.editor(EditTarget<ContactResource>.existing(adaID)))
+        await editor.open()
+        editor.draft.anniversary = PartialDate(CalendarDay(1835, 7, 8), yearKnown: true)
+        server.edit(3, touch: false) { $0["anniversary"] = nil }
+        await model.refresh()
+
+        await editor.save()
+        #expect(editor.alert == .changed)
+        #expect(server.writes.isEmpty)
+
+        editor.reload()
+        #expect(!editor.offersAnniversary)
+        #expect(editor.draft.anniversary == nil)
+    }
+
     @Test func aNewContactNeedsAFirstNameThenLandsInTheDirectory() async throws {
         let server = ContactServer(contacts: [ada()])
         let model = await signedIn(server)
