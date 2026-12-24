@@ -1,9 +1,9 @@
 # Project State — Moor Cat
 
-_Last updated: 2026-12-21_
+_Last updated: 2026-12-23_
 
 ## Live now
-- 1.0.0 is with App Review (submitted 2026-12-20, resubmitted after the VPN question): build
+- 1.0.0 is Waiting for Review (submitted 2026-12-20, checked 2026-12-23): build
   `20261220.1736`, commit `fa44885`, tag `v1.0.0`, GitHub pre-release. Release is manual after
   approval. Not offered in China mainland or France (ADR-0006). App Review signs in to a demo
   server; its details are only in `CLAUDE.local.md`. The no-VPN answer is in App Review Notes
@@ -15,13 +15,13 @@ _Last updated: 2026-12-21_
 - Issues (ADR-0018): route labels `pstack` and `session`, milestones `1.0`, `1.1` and `Later`.
 - In 1.0, each checked by Jason on the phone: browse, edit and the offline snapshot (format 13);
   password or token sign-in; plain HTTP to a local-network or Tailscale server (ADR-0017).
-- Supported Meerkat: 1.8.0 and later (ADR-0012). Upstream is active again: about 30 merges into
-  `main` from 2026-12-18 to 2026-12-21, still no release after 1.8.0.
-- Upstream `main` test server (ADR-0019; access in `CLAUDE.local.md`): runs `main` at `efe0c0c`,
-  built from source, rebuilt weekly when `main` moves. 1,009 seeded contacts. Read-only
-  `make live-check` against it on 2026-12-21: 0 mismatches. Jason tested there upstream's fixes
-  for meerkat-crm#345, #336 and #348 on a Mac and an iPhone and reported on each issue.
-- Dev server (#32, 1.8.0): 1,007 made-up contacts. Last full live-check 2026-12-07: 0 mismatches.
+- Supported Meerkat: 1.8.0 and later (ADR-0012). Upstream merges into `main` daily; no release
+  after 1.8.0 as of 2026-12-23.
+- Upstream `main` test server (ADR-0019; access in `CLAUDE.local.md`): runs `main` at `8f12585`,
+  rebuilt by hand 2026-12-23. The app works with it since #150; build 1.0.0 cannot refresh against
+  it. Read-only live-check 2026-12-23: 1,009 contacts, 0 mismatches.
+- Dev server (#32, 1.8.0): 1,007 made-up contacts. Last full read-only live-check
+  2026-12-23: 0 mismatches.
 
 ## Next up
 Jason, 2026-12-18: ship the public 1.0, whatever upstream does. Do the groups in order.
@@ -36,9 +36,12 @@ Jason, 2026-12-18: ship the public 1.0, whatever upstream does. Do the groups in
 4. Accessibility (Later, low priority): `[pstack]` #139, with an appearance setting.
 
 ## Holds
-- The next Meerkat release: `[pstack]` #145 device sign-in (upstream #370), `[session]` #85 new
-  user-settable keys and `[session]` #114 remove a profile photo. Build each against the release
-  tag, not `main` (ADR-0019).
+- The next Meerkat release. Build each against the release tag, not `main` (ADR-0019). `[session]`
+  #85 is the checklist: new fields, release checks, and Jason's calls on feature detection and the
+  oldest supported version. `[pstack]` #151 life events, `[pstack]` #152 trash and delete wording,
+  `[pstack]` #153 gifts, `[pstack]` #154 smaller parity items, `[pstack]` #145 device sign-in,
+  `[session]` #114 remove a profile photo.
+- Ask upstream to add life events and gifts to `includes=` on `GET /contacts` (#151): not asked yet.
 - `[session]` #90 seed-dev diary text for journal notes: waits for the next dev reseed.
 - Jason's own Meerkat use (off Baikal) waits on a release with upstream #365 and #366.
 
@@ -49,6 +52,8 @@ Jason, 2026-12-18: ship the public 1.0, whatever upstream does. Do the groups in
   has happened yet. Nobody acts on its notification unless a session runs live-check.
 - Live-check with writes (`MEERKAT_ALLOW_WRITES=1`) and the live UI test were not run against
   upstream `main`; the trash for deleted contacts (upstream #373) changes what a delete does.
+- New contact on a server without `anniversary` that no refresh has seen yet: a typed date is lost
+  with no warning, and Try Again after a lost reply can make a second contact (comment on #150).
 - The Reminders badge (#61) changing at local midnight in a running app.
 - Live UI test flakes, not filed: the Settings Timeline switch once staying off
   (2026-12-13), and the Birthdays step's "Relationships" heading.
