@@ -1,5 +1,12 @@
 import Foundation
 
+/// Where a new activity starts: on a contact's page, or on the Activities tab. An activity belongs
+/// to its participants, if it has any, never to one contact.
+enum ActivityHome: Hashable, Sendable {
+    case contact(ContactID)
+    case tab
+}
+
 /// Every field a user sets on a Meerkat activity.
 struct ActivityDraft: Equatable, Sendable {
     var title: String
@@ -24,20 +31,29 @@ enum ActivityResource: EditableResource {
 
     static func key(of value: Activity) -> UInt { value.id }
 
-    /// The parent is the page the editor opened from. It only pre-selects that contact and
-    /// anchors the failed-POST check: an activity belongs to its participants, not to one contact.
-    static func createPath(in _: ContactID) -> String { "activities" }
+    /// The home only pre-selects its contact and anchors the failed-POST check.
+    static func createPath(in _: ActivityHome) -> String { "activities" }
 
     /// One participant's activities, unpaged on every supported release. The new record is there
     /// because the anchor was posted as a participant. The page's contact is the anchor while the
-    /// draft keeps it, so a page shows what the check read.
-    static func list(for draft: ActivityDraft, in contact: ContactID) -> Locator.List {
-        let anchor = draft.participants.contains(contact) ? contact : draft.participants.min() ?? contact
+    /// draft keeps it, so a page shows what the check read. With no participants only the list of
+    /// all activities holds the record; without `include=contacts` every activity there would look
+    /// like one with no participants.
+    static func list(for draft: ActivityDraft, in home: ActivityHome) -> Locator.List {
+        let anchor: ContactID? = if case .contact(let id) = home, draft.participants.contains(id) {
+            id
+        } else {
+            draft.participants.min()
+        }
+        guard let anchor else {
+            return Locator.List(path: "activities", itemsKey: "activities", paged: true,
+                                query: [URLQueryItem(name: "include", value: "contacts")])
+        }
         return Locator.List(path: "contacts/\(anchor.rawValue)/activities", itemsKey: "activities", paged: false)
     }
 
-    /// Every activity the snapshot holds: the anchor can be any participant.
-    static func knownKeys(in _: ContactID, of snapshot: Snapshot) -> Set<UInt> {
+    /// Every activity the snapshot holds: the check can read any participant's list, or all of them.
+    static func knownKeys(in _: ActivityHome, of snapshot: Snapshot) -> Set<UInt> {
         Set(snapshot.directory.activities.map(\.id))
     }
 
@@ -74,10 +90,10 @@ enum ActivityResource: EditableResource {
         ActivityDraft(title: "", day: CalendarDay(today, in: .current), location: "", description: "", participants: [])
     }
 
-    /// Today on this phone's calendar, with the page's contact already chosen.
-    static func newDraft(in contact: ContactID, today: Date) -> ActivityDraft {
+    /// Today on this phone's calendar, with a contact page's contact already chosen.
+    static func newDraft(in home: ActivityHome, today: Date) -> ActivityDraft {
         var draft = newDraft(today: today)
-        draft.participants = [contact]
+        if case .contact(let id) = home { draft.participants = [id] }
         return draft
     }
 
@@ -94,7 +110,7 @@ enum ActivityResource: EditableResource {
         return edits
     }
 
-    static func newRecord(_ draft: ActivityDraft, in _: ContactID) -> JSONObject {
+    static func newRecord(_ draft: ActivityDraft, in _: ActivityHome) -> JSONObject {
         [
             "title": .string(draft.title), "date": .string(draft.day.wireMidnight), "location": .string(draft.location),
             "description": .string(draft.description), "contact_ids": contactIDs(draft.participants),
@@ -114,8 +130,6 @@ enum ActivityResource: EditableResource {
         if draft.description.unicodeScalars.count > descriptionLimit {
             problems.append("A description can hold up to \(descriptionLimit.formatted()) characters.")
         }
-        // Legal on the server, but no contact page would show it.
-        if draft.participants.isEmpty { problems.append("Choose at least one person.") }
         return problems
     }
 

@@ -590,19 +590,19 @@ struct LiveCheck {
         let description: String
     }
 
-    /// Creates, edits and deletes one activity with three contacts through the app's write layer,
-    /// checking each step with a GET. Deletes what it made if a step fails.
+    /// Creates, edits and deletes one activity with three contacts, and one with no people, through
+    /// the app's write layer, checking each step with a GET. Deletes what it made if a step fails.
     static func checkActivityWrites(_ client: MeerkatClient, _ snapshot: Snapshot) async {
         let people = snapshot.directory.people.filter { !$0.isArchived }.prefix(3).map(\.id)
         guard people.count == 3 else { exit("activity writes: the account needs three unarchived contacts.", 2) }
-        var made: UInt?
+        var made: [UInt] = []
         do {
-            try await activityRoundTrip(client, people: people, known: ActivityResource.knownKeys(in: people[0], of: snapshot)) {
-                made = $0
+            try await activityRoundTrip(client, people: people, known: ActivityResource.knownKeys(in: .tab, of: snapshot)) {
+                made.append($0)
             }
         } catch {
             print("MISMATCH activity writes (contacts \(people.map(\.rawValue))): \(error)")
-            if let id = made {
+            for id in made {
                 try? await Task.sleep(for: pause)
                 if let copy = try? await client.fetch(ActivityResource.self, id) {
                     do throws(WriteFailure<ActivityResource>) {
@@ -635,12 +635,25 @@ struct LiveCheck {
             }
             try await check(id, draft, step)
         }
+        func delete(_ id: UInt) async throws {
+            try? await Task.sleep(for: pause)
+            try await client.delete(try await client.fetch(ActivityResource.self, id))
+            try? await Task.sleep(for: pause)
+            let gone: Bool
+            do throws(MeerkatError) {
+                _ = try await client.fetch(ActivityResource.self, id)
+                gone = false
+            } catch .notFound {
+                gone = true
+            }
+            if !gone { throw WriteCheckFailed(description: "GET activities/\(id) still answers after the delete") }
+        }
         let (a, b, c) = (people[0], people[1], people[2])
         var draft = ActivityDraft(title: "Moor Cat live-check \(Date.now.formatted(.iso8601))",
                                   day: CalendarDay(.now, in: .current), location: "Live-check place",
                                   description: "Made by live-check", participants: [a, b])
         try? await Task.sleep(for: pause)
-        let created = try await client.create(ActivityResource.self, draft, in: a, knownKeys: known)
+        let created = try await client.create(ActivityResource.self, draft, in: .contact(a), knownKeys: known)
         made(created.key)
         guard ActivityResource.draft(of: created.value) == draft else {
             throw WriteCheckFailed(description: "the POST reply holds \(created.value), expected \(draft)")
@@ -655,20 +668,34 @@ struct LiveCheck {
         try await edit(created.key, draft, "adding a person")
         draft.location = ""
         try await edit(created.key, draft, "clearing the location")
-
+        draft.participants = []
+        try await edit(created.key, draft, "removing every person")
         try? await Task.sleep(for: pause)
-        try await client.delete(try await client.fetch(ActivityResource.self, created.key))
-        try? await Task.sleep(for: pause)
-        let gone: Bool
-        do throws(MeerkatError) {
-            _ = try await client.fetch(ActivityResource.self, created.key)
-            gone = false
-        } catch .notFound {
-            gone = true
+        guard let held = try await client.activities().first(where: { $0.id == created.key }),
+              ActivityResource.draft(of: held) == draft
+        else {
+            throw WriteCheckFailed(description: "the app's activities download doesn't hold activity \(created.key) with no people")
         }
-        if !gone { throw WriteCheckFailed(description: "GET activities/\(created.key) still answers after the delete") }
+        try await delete(created.key)
+
+        var alone = draft
+        alone.title = "Moor Cat live-check \(Date.now.formatted(.iso8601)), no people"
+        try? await Task.sleep(for: pause)
+        let peopleless = try await client.create(ActivityResource.self, alone, in: .tab, knownKeys: known)
+        made(peopleless.key)
+        try await check(peopleless.key, alone, "create with no people")
+        // As after a POST whose outcome was unknown: the list check must find it, not post again.
+        try? await Task.sleep(for: pause)
+        let found = try await client.findCreated(ActivityResource.self, alone, in: .tab, knownKeys: known)
+        guard found?.key == peopleless.key else {
+            throw WriteCheckFailed(description: "the failed-POST check returned \(found.map { "\($0.key)" } ?? "nothing"), "
+                + "not the new activity \(peopleless.key)")
+        }
+        try await delete(peopleless.key)
         print("activity writes: created with two people, edited the title (people kept), removed a person, "
-            + "added one, cleared the location, deleted, each checked with a GET: ok")
+            + "added one, cleared the location, removed everyone (still in the app's download), deleted, "
+            + "created one with no people (found again by the failed-POST check), deleted it, "
+            + "each checked with a GET: ok")
     }
 
     /// Creates, edits, links, unlinks and deletes one relationship on the first unarchived contact
@@ -1216,8 +1243,8 @@ struct LiveCheck {
                                           day: CalendarDay(.now, in: .current), location: "",
                                           description: "Made by live-check", participants: [other.id, id])
         try? await Task.sleep(for: pause)
-        let activity = try await client.create(ActivityResource.self, activityDraft, in: other.id,
-                                               knownKeys: ActivityResource.knownKeys(in: other.id, of: snapshot))
+        let activity = try await client.create(ActivityResource.self, activityDraft, in: .contact(other.id),
+                                               knownKeys: ActivityResource.knownKeys(in: .contact(other.id), of: snapshot))
         made(.activity(activity.key))
 
         // As the app's editor does: a fresh GET, then the write layer's check and DELETE.

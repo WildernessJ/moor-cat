@@ -267,7 +267,7 @@ struct MeerkatClient: Sendable {
 
     /// Every activity, those with no participants too, which no contact's list holds (#157).
     /// Without `include=contacts` Meerkat sends no participants.
-    private func activities() async throws(MeerkatError) -> [Activity] {
+    func activities() async throws(MeerkatError) -> [Activity] {
         try await allPages("activities", query: [URLQueryItem(name: "include", value: "contacts")],
                            as: WireActivityPage.self).map(Activity.init(wire:))
     }

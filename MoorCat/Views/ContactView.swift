@@ -98,7 +98,7 @@ struct ContactView: View {
                     if let openNote, let openActivity {
                         Section {
                             Button("Add Note", systemImage: "plus") { openNote(.new(in: .contact(id))) }
-                            Button("Add Activity", systemImage: "plus") { openActivity(.new(in: id)) }
+                            Button("Add Activity", systemImage: "plus") { openActivity(.new(in: .contact(id))) }
                         }
                     }
                 }
@@ -436,7 +436,7 @@ private struct ActivitySections: View {
         }
         if let open {
             Section {
-                Button("Add Activity", systemImage: "plus") { open(.new(in: contact)) }
+                Button("Add Activity", systemImage: "plus") { open(.new(in: .contact(contact))) }
             } header: {
                 if activities.isEmpty { Text("Activities") }
             }
