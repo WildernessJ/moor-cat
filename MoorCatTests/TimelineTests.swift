@@ -98,7 +98,7 @@ import Testing
         // 08:00 on 24 December in Tokyo, an instant before the midnight UTC that starts the 24th.
         let items = contactTimeline(
             notes: ContactNotes([note(1, "2026-12-24T00:00:00Z"), note(2, "2026-12-23T00:00:00Z")]),
-            activities: [activity(4, "2026-12-23T12:00:00Z")],
+            activities: [activity(4, "2026-12-23T23:30:00Z")],
             completions: [completion(3, "2026-12-23T23:00:00Z")], timeZone: tokyo
         )
         #expect(items.map(\.id) == [.note(1), .completion(3), .activity(4), .note(2)])
