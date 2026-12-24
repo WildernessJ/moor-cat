@@ -82,7 +82,7 @@ struct SettingsView: View {
                 } header: {
                     Text("Contact Page")
                 } footer: {
-                    Text("Shows notes and activities in one list, newest first, as Meerkat's web page does.")
+                    Text("Shows notes, activities and completed reminders in one list, newest first, as Meerkat's web page does.")
                 }
                 Section {
                     Toggle("Reminders", isOn: $showReminders)

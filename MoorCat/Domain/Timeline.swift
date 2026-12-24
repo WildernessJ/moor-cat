@@ -1,6 +1,7 @@
 import Foundation
 
-/// A dated record on a contact's timeline, which Meerkat's web UI fills with notes and activities.
+/// A dated record on a contact's timeline, which Meerkat's web UI fills with notes, activities and
+/// reminder completions.
 protocol TimelineEntry {
     var id: UInt { get }
     var date: Date { get }
@@ -8,7 +9,8 @@ protocol TimelineEntry {
 
 extension Sequence where Element: TimelineEntry {
     /// Meerkat's order, `date DESC, id DESC` (note_controller.go and activity_controller.go,
-    /// v1.8.0), so the order depends only on the set of entries.
+    /// v1.8.0), so the order depends only on the set of entries. Meerkat sorts completions by date
+    /// alone.
     func newestFirst() -> [Element] {
         sorted { a, b in a.date != b.date ? a.date > b.date : a.id > b.id }
     }

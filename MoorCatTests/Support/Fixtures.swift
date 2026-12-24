@@ -66,6 +66,16 @@ enum Fixture {
         ]
     }
 
+    /// `reminder_id` is left out when Meerkat holds none.
+    static func completion(_ id: Int, of reminder: Int?, owner: Int, message: String, at completedAt: String) -> [String: Any] {
+        var completion: [String: Any] = [
+            "ID": id, "CreatedAt": completedAt, "UpdatedAt": completedAt, "DeletedAt": NSNull(),
+            "contact_id": owner, "message": message, "completed_at": completedAt,
+        ]
+        if let reminder { completion["reminder_id"] = reminder }
+        return completion
+    }
+
     /// `contacts` holds zero Contacts with a real `ID`, and is left out with no participants, as
     /// `GET /activities?include=contacts` sends it.
     static func activity(

@@ -5,45 +5,51 @@ import Foundation
 enum TimelineItem: Identifiable, Hashable, Sendable {
     case note(NoteRow)
     case activity(ActivityEntry)
+    case completion(ReminderCompletion)
 
-    /// Note and activity ids come from different tables and can be equal.
+    /// The ids come from different tables and can be equal.
     enum ID: Hashable, Sendable {
         case note(UInt)
         case activity(UInt)
+        case completion(UInt)
     }
 
     var id: ID {
         switch self {
         case .note(let item): .note(item.id)
         case .activity(let item): .activity(item.id)
+        case .completion(let item): .completion(item.id)
         }
     }
 
-    var date: Date {
+    /// Newest first is this key, descending: the day the row shows, the instant, the kind, the id.
+    fileprivate func sortKey(in timeZone: TimeZone) -> (day: CalendarDay, date: Date, kind: Int, id: UInt) {
         switch self {
-        case .note(let item): item.note.date
-        case .activity(let item): item.activity.date
+        case .note(let item): (CalendarDay(item.note.date, in: .gmt), item.note.date, 2, item.id)
+        case .activity(let item): (CalendarDay(item.activity.date, in: .gmt), item.activity.date, 1, item.id)
+        case .completion(let item): (CalendarDay(item.completedAt, in: timeZone), item.completedAt, 0, item.id)
         }
     }
 }
 
-/// Meerkat's web timeline order (ContactDetailPage.tsx, v1.8.0, stable-sorts notes then activities
-/// by date, each already `date DESC, id DESC`): date DESC, then notes before activities, then id
-/// DESC. A total order, so the input order never matters.
-func contactTimeline(notes: ContactNotes, activities: [ActivityEntry]) -> [TimelineItem] {
-    let noteItems = noteRows(notes).map(TimelineItem.note)
-    return (noteItems + activities.map(TimelineItem.activity)).sorted { a, b in
-        if a.date != b.date { return a.date > b.date }
-        switch (a.id, b.id) {
-        case (.note, .activity): return true
-        case (.activity, .note): return false
-        case let (.note(x), .note(y)), let (.activity(x), .activity(y)): return x > y
-        }
-    }
+/// Newest day first, by the day each row shows: a note's and an activity's UTC day, and a
+/// completion's day in `timeZone`. Within a day, date DESC, then notes, activities, completions,
+/// then id DESC. A total order, so the input order never matters.
+///
+/// Meerkat's web timeline (ContactDetailPage.tsx, v1.8.0) sorts the instants alone. West of UTC
+/// that can put a completion shown as the 23rd above a note shown as the 24th. For notes and
+/// activities the two orders are the same.
+func contactTimeline(notes: ContactNotes, activities: [ActivityEntry], completions: [ReminderCompletion] = [],
+                     timeZone: TimeZone = .current) -> [TimelineItem] {
+    let items = noteRows(notes).map(TimelineItem.note) + activities.map(TimelineItem.activity)
+        + completions.map(TimelineItem.completion)
+    return items.map { (item: $0, key: $0.sortKey(in: timeZone)) }
+        .sorted { $0.key > $1.key }
+        .map(\.item)
 }
 
 extension ContactPage {
-    var timeline: [TimelineItem] {
-        contactTimeline(notes: person.details.notes, activities: activities)
+    func timeline(completions: [ReminderCompletion]) -> [TimelineItem] {
+        contactTimeline(notes: person.details.notes, activities: activities, completions: completions)
     }
 }

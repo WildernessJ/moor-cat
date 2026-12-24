@@ -19,6 +19,9 @@ struct ContactView: View {
     @State private var birthdayReminder: BirthdayReminderWriter?
     @State private var archiver: ContactArchiver?
     @State private var confirmingArchive = false
+    @State private var reminderHistory: ReminderHistory?
+    @State private var showsAllCompletions = false
+    @State private var completionToDelete: ReminderCompletion?
     let id: ContactID
 
     /// `birthdayReminder`: a writer already at work for this contact, such as a new contact's.
@@ -89,12 +92,19 @@ struct ContactView: View {
                 }
                 ReminderSection(rows: reminderRows(for: page.person, today: CalendarDay(.now, in: .current)),
                                 contact: id, open: openReminder, completion: $completion)
+                if let reminderHistory {
+                    ReminderHistorySection(history: reminderHistory,
+                                           completions: historyLayout == .separate ? reminderHistory.completions : [],
+                                           showsAll: $showsAllCompletions) { completionToDelete = $0 }
+                }
                 switch historyLayout {
                 case .separate:
                     ActivitySections(activities: page.activities, contact: id, open: openActivity)
                     NotesSection(rows: noteRows(page.person.details.notes), contact: id, open: openNote)
                 case .timeline:
-                    TimelineSections(items: page.timeline, openNote: openNote, openActivity: openActivity)
+                    TimelineSections(items: page.timeline(completions: reminderHistory?.completions ?? []),
+                                     openNote: openNote, openActivity: openActivity,
+                                     deletion: reminderHistory?.deletion ?? .idle) { completionToDelete = $0 }
                     if let openNote, let openActivity {
                         Section {
                             Button("Add Note", systemImage: "plus") { openNote(.new(in: .contact(id))) }
@@ -126,6 +136,26 @@ struct ContactView: View {
                 Text(archiveConfirmation(page.person).message)
             }
             .completionAlert($completion, noun: "reminder")
+            // Runs again each time the page reappears, so a completion made on the Reminders tab shows.
+            .task {
+                if reminderHistory == nil { reminderHistory = model.reminderHistory(for: id) }
+                await reminderHistory?.load()
+            }
+            .onChange(of: completion?.phase) { _, phase in
+                // A skip logs nothing.
+                guard phase == .finished, completion?.action == .complete else { return }
+                Task { await reminderHistory?.load() }
+            }
+            .confirmationDialog("Remove this completed reminder from the contact's history?",
+                                isPresented: confirmingCompletionDelete, titleVisibility: .visible,
+                                presenting: completionToDelete) { completion in
+                // In its own task, so it lands even if the page goes away.
+                Button("Delete", role: .destructive) { Task { await reminderHistory?.delete(completion.id) } }
+                    .accessibilityIdentifier("reminder-completion-confirm-delete")
+            } message: { completion in
+                Text(completion.message)
+            }
+            .reminderHistoryAlert(reminderHistory)
             .birthdayReminderAlert(birthdayReminder)
             .photoAlert(photoUpload)
             .onChange(of: pickedPhoto) { _, item in
@@ -226,6 +256,10 @@ struct ContactView: View {
 
     private func archiveConfirmation(_ person: Person) -> (title: String, message: String) {
         ContactResource.archiveConfirmation(name: person.displayName)
+    }
+
+    private var confirmingCompletionDelete: Binding<Bool> {
+        Binding(get: { completionToDelete != nil }, set: { if !$0 { completionToDelete = nil } })
     }
 
     /// In its own task, so it lands even if the page goes away.
@@ -450,6 +484,8 @@ private struct TimelineSections: View {
     let items: [TimelineItem]
     let openNote: ((EditTarget<NoteResource>) -> Void)?
     let openActivity: ((EditTarget<ActivityResource>) -> Void)?
+    let deletion: ReminderHistory.Deletion
+    let deleteCompletion: (ReminderCompletion) -> Void
 
     var body: some View {
         ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
@@ -463,6 +499,14 @@ private struct TimelineSections: View {
                 }
             case .activity(let activity):
                 ActivitySection(item: activity, header: header, open: openActivity)
+            case .completion(let completion):
+                Section {
+                    ReminderCompletionRow(completion: completion, inTimeline: true, deletion: deletion) {
+                        deleteCompletion(completion)
+                    }
+                } header: {
+                    if let header { Text(header) }
+                }
             }
         }
     }

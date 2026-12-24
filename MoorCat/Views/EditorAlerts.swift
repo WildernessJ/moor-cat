@@ -16,6 +16,11 @@ extension View {
         modifier(ArchiveAlertModifier(archiver: archiver, closed: closed))
     }
 
+    /// The alert after a delete of a completed reminder that didn't land.
+    func reminderHistoryAlert(_ history: ReminderHistory?) -> some View {
+        modifier(ReminderHistoryAlertModifier(history: history))
+    }
+
     /// The alert after a birthday reminder change that didn't land.
     func birthdayReminderAlert(_ writer: BirthdayReminderWriter?) -> some View {
         modifier(BirthdayReminderAlertModifier(writer: writer))
@@ -265,6 +270,62 @@ private struct ArchiveAlertModifier: ViewModifier {
             AppModel.message(for: error)
         case .outcomeUnknown(let error):
             "Moor Cat can't tell whether the server \(done.lowercased()) the contact. Try Again sends it again. "
+                + AppModel.message(for: error)
+        }
+    }
+}
+
+private struct ReminderHistoryAlertModifier: ViewModifier {
+    let history: ReminderHistory?
+
+    func body(content: Content) -> some View {
+        let failure: CompletionDeleteFailure? = if case .failed(let failure, let id)? = history?.deletion {
+            CompletionDeleteFailure(failure: failure, id: id)
+        } else {
+            nil
+        }
+        content.alert(failure?.title ?? "", isPresented: shown, presenting: failure) { failure in
+            if failure.failure.canResend, let history {
+                Button("Try Again") { Task { await history.delete(failure.id) } }
+                Button("Cancel", role: .cancel) {}
+            } else {
+                Button("OK", role: .cancel) {}
+            }
+        } message: { failure in
+            Text(failure.message)
+        }
+    }
+
+    private var shown: Binding<Bool> {
+        Binding(get: { if case .failed? = history?.deletion { true } else { false } },
+                set: { if !$0 { history?.dismiss() } })
+    }
+}
+
+/// What `ReminderHistoryAlertModifier` shows for one failure.
+@MainActor private struct CompletionDeleteFailure {
+    let failure: SendFailure
+    /// The completion that was sent.
+    let id: UInt
+
+    var title: String {
+        switch failure {
+        case .gone: "Not Found"
+        case .rejected, .notSaved: "Not Deleted"
+        case .outcomeUnknown: "Maybe Not Deleted"
+        }
+    }
+
+    var message: String {
+        switch failure {
+        case .gone:
+            "This completed reminder was already deleted on the server."
+        case .rejected(let reason):
+            "The server refused: \(reason)"
+        case .notSaved(let error):
+            AppModel.message(for: error)
+        case .outcomeUnknown(let error):
+            "Moor Cat can't tell whether the server deleted the completed reminder. Try Again sends it again. "
                 + AppModel.message(for: error)
         }
     }
