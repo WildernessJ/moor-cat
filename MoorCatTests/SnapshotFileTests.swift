@@ -103,8 +103,8 @@ import Testing
         let alice = try #require(restored.page(for: ContactID(rawValue: 1))).activities
         #expect(alice.map(\.id) == [31, 30])
         #expect(alice[0].activity == Sample.family.activities[0])
-        #expect(alice[0].others.map(\.firstName) == ["Anna", "Bob"])
-        #expect(alice[1].others.isEmpty)
+        #expect(alice[0].people.map(\.firstName) == ["Anna", "Bob"])
+        #expect(alice[1].people.isEmpty)
         #expect(restored.activities == Sample.family.activities)
     }
 

@@ -248,7 +248,7 @@ import Testing
         for (page, others) in [(1, ["Alice", "Bob"]), (2, ["Bob", "Carol"]), (3, ["Alice", "Carol"])] {
             let shown = try #require(directory.page(for: id(UInt(page)))).activities
             #expect(shown.map(\.id) == [10])
-            #expect(shown.first?.others.map(\.firstName) == others, "page \(page)")
+            #expect(shown.first?.people.map(\.firstName) == others, "page \(page)")
         }
         #expect(directory.page(for: id(4))?.activities.isEmpty == true)
     }
@@ -258,13 +258,51 @@ import Testing
                                   activities: [activity(10, "2026-11-15T00:00:00Z", with: [1])])
         let shown = try #require(directory.page(for: id(1))).activities
         #expect(shown.map(\.id) == [10])
-        #expect(shown.first?.others == [])
+        #expect(shown.first?.people == [])
     }
 
     @Test func archivedParticipantIsAmongTheOthers() throws {
         let directory = Directory(people: [person(1, "Alice"), person(2, "Gran", archived: true)], rows: [],
                                   activities: [activity(10, "2026-11-15T00:00:00Z", with: [1, 2])])
-        #expect(directory.page(for: id(1))?.activities.first?.others == [person(2, "Gran", archived: true)])
+        #expect(directory.page(for: id(1))?.activities.first?.people == [person(2, "Gran", archived: true)])
+    }
+
+    @Test func everyActivityIsListedNewestFirstWithItsPeople() {
+        let directory = Directory(
+            people: [person(1, "Carol"), person(2, "Alice")], rows: [],
+            activities: [
+                activity(10, "2026-11-15T00:00:00Z", with: [1, 2]),
+                activity(11, "2026-12-01T00:00:00Z", with: [], title: "Museum"),
+                activity(12, "2026-11-15T00:00:00Z", with: [2, 99]),
+            ]
+        )
+        let entries = directory.activityEntries(matching: "")
+        #expect(entries.map(\.id) == [11, 12, 10])
+        #expect(entries.map { $0.people.map(\.firstName) } == [[], ["Alice"], ["Alice", "Carol"]])
+        #expect(directory.activityEntries(matching: " \n") == entries)
+        #expect(directory.activityEntry(11) == entries[0])
+        #expect(directory.activityEntry(9) == nil)
+    }
+
+    @Test(arguments: [
+        ("CAFE", [1]), (" zoë ", [1]), ("boston", [2]), ("bring", [3]), ("a card", [3]),
+        ("Alice Smith", [3, 1]), ("ally", [3, 1]), ("Alice \"Ally\" Smith", [3, 1]), ("tea", []),
+    ])
+    func activitySearchCoversTheTextAndTheNames(_ query: String, _ expected: [UInt]) {
+        func activity(_ raw: UInt, _ title: String, location: String = "", description: String = "",
+                      with participants: [UInt]) -> Activity {
+            Activity(id: raw, title: title, date: Date(timeIntervalSince1970: Double(raw)), location: location,
+                     description: description, participants: Set(participants.map(id)))
+        }
+        let directory = Directory(
+            people: [person(1, "Alice", nickname: "Ally"), person(2, "Zoe", last: "Jones")], rows: [],
+            activities: [
+                activity(1, "Café", with: [1, 2]),
+                activity(2, "Museum", location: "Boston", with: []),
+                activity(3, "Dinner", description: "Bring\na card", with: [1]),
+            ]
+        )
+        #expect(directory.activityEntries(matching: query).map(\.id) == expected)
     }
 
     @Test func activitiesShowNewestFirstThenHigherIdFirst() {
@@ -318,7 +356,7 @@ import Testing
             #expect(removed.page(for: id(3))?.incoming.isEmpty == true, "Bob's own row to Carol is gone")
             #expect(removed.rows.map(\.id) == [10, 13], "Bob's own rows are gone")
             #expect(alice.activities.map(\.id) == [22, 20])
-            #expect(alice.activities.first { $0.id == 20 }?.others == [])
+            #expect(alice.activities.first { $0.id == 20 }?.people == [])
             #expect(removed.activities.map(\.id) == [22, 21, 20], "an activity left with no one stays")
             #expect(removed.activities.first { $0.id == 21 }?.participants == [])
         }

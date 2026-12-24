@@ -44,6 +44,7 @@ struct SettingsView: View {
     @AppStorage() private var historyLayout: ContactHistoryLayout
     @AppStorage(shown: .reminders) private var showReminders: Bool
     @AppStorage(shown: .birthdays) private var showBirthdays: Bool
+    @AppStorage(shown: .activities) private var showActivities: Bool
     @AppStorage(shown: .journal) private var showJournal: Bool
     let server: ServerURL
 
@@ -88,6 +89,8 @@ struct SettingsView: View {
                         .accessibilityIdentifier("show-reminders-tab")
                     Toggle("Birthdays", isOn: $showBirthdays)
                         .accessibilityIdentifier("show-birthdays-tab")
+                    Toggle("Activities", isOn: $showActivities)
+                        .accessibilityIdentifier("show-activities-tab")
                     Toggle("Journal", isOn: $showJournal)
                         .accessibilityIdentifier("show-journal-tab")
                 } header: {

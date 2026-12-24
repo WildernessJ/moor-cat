@@ -88,3 +88,16 @@ takes space and offers no choice. This replaces "the tab bar is now permanent" i
 2026-12-06 addendum. When a switch brings a tab back, the tab bar returns. The change between the
 two layouts resets the navigation path, as a change of tabs already does. Settings is one sheet
 on the root (#97), so it stays open while the last optional tab is switched off.
+
+## Addendum 2026-12-23: the Activities tab
+
+The app showed an activity only on the pages of its participants, so an activity with no
+participants was invisible (#157). The Activities tab lists every activity, newest first, with
+search. It is also a place to add an activity with no people.
+
+- The order is Contacts, Reminders, Birthdays, Activities, Journal.
+- The tab always shows, also with no activities, for the same reason as Journal: its empty state
+  has a New Activity button.
+- Settings gets a switch for it, on by default, like the other optional tabs.
+- Five tabs is the limit. An iPhone tab bar shows five; with a sixth, iOS puts the last ones
+  under "More". A sixth top-level screen needs another way in.

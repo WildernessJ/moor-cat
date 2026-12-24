@@ -5,10 +5,10 @@
 | [ADR-0001](ADR-0001-name-scope-license.md) | Name, scope, code provenance and license | Accepted | 2026-12-02 |
 | [ADR-0002](ADR-0002-directory-snapshot.md) | One directory snapshot feeds search and the contact page | Accepted | 2026-12-03 |
 | [ADR-0003](ADR-0003-sealed-offline-snapshot.md) | The offline snapshot is a sealed file, keyed by the account's credentials | Accepted | 2026-12-03 |
-| [ADR-0004](ADR-0004-snapshot-holds-contact-details.md) | The snapshot holds each contact's details, and edits never start from it | Accepted | 2026-12-04 |
+| [ADR-0004](ADR-0004-snapshot-holds-contact-details.md) | The snapshot holds each contact's details, and edits never start from it (addendum 2026-12-23: activities come from `GET /activities`) | Accepted | 2026-12-04 |
 | [ADR-0005](ADR-0005-sealed-photo-cache.md) | Full photos are sealed files, one per photo, fetched on demand | Accepted | 2026-12-04 |
 | [ADR-0006](ADR-0006-export-compliance.md) | Export compliance: no non-exempt encryption, and no App Store in France for now | Accepted | 2026-12-04 |
-| [ADR-0007](ADR-0007-tab-bar-root.md) | Top-level screens are tabs, and a tab shows only when the account uses its field (addendum 2026-12-06: Reminders has no field and always shows; addendum 2026-12-07: Journal shows only with a journal note; addendum 2026-12-09: Journal always shows, Settings can hide Reminders, Birthdays and Journal; addendum 2026-12-10: no tab bar when Contacts is the only tab) | Accepted | 2026-12-06 |
+| [ADR-0007](ADR-0007-tab-bar-root.md) | Top-level screens are tabs, and a tab shows only when the account uses its field (addendum 2026-12-06: Reminders has no field and always shows; addendum 2026-12-07: Journal shows only with a journal note; addendum 2026-12-09: Journal always shows, Settings can hide Reminders, Birthdays and Journal; addendum 2026-12-10: no tab bar when Contacts is the only tab; addendum 2026-12-23: the Activities tab, five tabs at most) | Accepted | 2026-12-06 |
 | [ADR-0008](ADR-0008-journal-in-snapshot.md) | The journal rides in the snapshot | Accepted | 2026-12-07 |
 | [ADR-0009](ADR-0009-supported-meerkat-versions.md) | Moor Cat supports Meerkat 1.5.0 and later, and detects what an older server lacks | Superseded by ADR-0012 | 2026-12-08 |
 | [ADR-0010](ADR-0010-privacy-manifest-and-label.md) | Privacy manifest declares UserDefaults only, and the App Store label is "Data Not Collected" | Accepted | 2026-12-08 |

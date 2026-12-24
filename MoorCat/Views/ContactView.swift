@@ -426,7 +426,7 @@ private struct ReminderSection: View {
 /// One section per activity, so its participants stay with it; only the first carries the
 /// header. Add Activity follows when the app can edit. No activities and no editing, no sections.
 private struct ActivitySections: View {
-    let activities: [ContactActivity]
+    let activities: [ActivityEntry]
     let contact: ContactID
     let open: ((EditTarget<ActivityResource>) -> Void)?
 
@@ -468,8 +468,8 @@ private struct TimelineSections: View {
     }
 }
 
-private struct ActivitySection: View {
-    let item: ContactActivity
+struct ActivitySection: View {
+    let item: ActivityEntry
     let header: String?
     let open: ((EditTarget<ActivityResource>) -> Void)?
 
@@ -484,7 +484,7 @@ private struct ActivitySection: View {
                 }
             }
             .accessibilityIdentifier("activity-row")
-            ForEach(item.others) { person in
+            ForEach(item.people) { person in
                 NavigationLink(value: person.id) {
                     Label(person.displayName, systemImage: "person")
                 }
@@ -496,7 +496,7 @@ private struct ActivitySection: View {
     }
 }
 
-private struct ActivityRow: View {
+struct ActivityRow: View {
     let activity: Activity
 
     // Color.primary and Color.secondary, not .primary: inside a Button, the styles resolve to the tint.

@@ -1,10 +1,11 @@
 import SwiftUI
 
+/// In tab bar order. An iPhone tab bar shows five tabs; a sixth puts the last ones under "More".
 enum RootTab: String {
-    case contacts, reminders, birthdays, journal
+    case contacts, reminders, birthdays, activities, journal
 
     /// The tabs a Settings switch can hide. Contacts always shows.
-    static let optional: [RootTab] = [.reminders, .birthdays, .journal]
+    static let optional: [RootTab] = [.reminders, .birthdays, .activities, .journal]
 
     /// Every tab shows unless its Settings switch hides it. Birthdays also needs Meerkat's
     /// birthday field, whatever its switch says (ADR-0007).
@@ -13,7 +14,7 @@ enum RootTab: String {
 
     static func visible(for snapshot: Snapshot?, hidden: Set<RootTab> = []) -> [RootTab] {
         let birthdays = (snapshot?.fieldSettings ?? .default).enabled.contains(.birthday)
-        return [.contacts, .reminders, .birthdays, .journal].filter { tab in
+        return [.contacts, .reminders, .birthdays, .activities, .journal].filter { tab in
             tab == .contacts || (!hidden.contains(tab) && (tab != .birthdays || birthdays))
         }
     }
@@ -35,10 +36,11 @@ struct RootView: View {
     @State private var today = CalendarDay(.now, in: .current)
     @AppStorage(shown: .reminders) private var showReminders: Bool
     @AppStorage(shown: .birthdays) private var showBirthdays: Bool
+    @AppStorage(shown: .activities) private var showActivities: Bool
     @AppStorage(shown: .journal) private var showJournal: Bool
 
     private var hiddenTabs: Set<RootTab> {
-        Set(zip(RootTab.optional, [showReminders, showBirthdays, showJournal]).filter { !$0.1 }.map(\.0))
+        Set(zip(RootTab.optional, [showReminders, showBirthdays, showActivities, showJournal]).filter { !$0.1 }.map(\.0))
     }
 
     var body: some View {
@@ -95,6 +97,11 @@ struct RootView: View {
             if tabs.contains(.birthdays) {
                 Tab("Birthdays", systemImage: "gift", value: RootTab.birthdays) {
                     NavigationStack { BirthdaysView(today: today).contactDestinations() }
+                }
+            }
+            if tabs.contains(.activities) {
+                Tab("Activities", systemImage: "calendar", value: RootTab.activities) {
+                    NavigationStack { ActivitiesView().contactDestinations() }
                 }
             }
             if tabs.contains(.journal) {

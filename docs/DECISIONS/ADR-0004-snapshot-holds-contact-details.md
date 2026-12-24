@@ -69,3 +69,18 @@ write. Edits are online-only: with no network, the app shows contacts but does n
 
 - Issue: #11. Plan: PROJECT_STATE Next up, groups 2 and 3 (#12-#17).
 - Related ADRs: ADR-0002 (directory snapshot), ADR-0003 (sealed offline snapshot).
+
+## Addendum 2026-12-23: activities come from `GET /activities`
+
+The refresh no longer asks for `activities` in `includes=`, and the app no longer derives an
+activity's participants from the contacts that list it. It downloads
+`GET /activities?include=contacts`, page by page, after the contacts. The participants are the
+contact ids in each reply.
+
+- **Why:** an activity with no participants is on no contact's list, so the snapshot never held
+  it (#157). One source for all activities replaces the derivation. A second download only for
+  the missing ones would need both.
+- **Cost:** one request per 100 activities, about 308 KB of JSON per 100 (measured on the dev
+  server with 303 activities).
+- A failed `GET /activities` fails the whole refresh, as `GET /notes` does (ADR-0008).
+- The snapshot format does not change: it could already hold an activity with no participants.

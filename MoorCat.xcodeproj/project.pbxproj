@@ -93,6 +93,7 @@
 		CC5983D43FBE0B7159557452 /* JSONValue.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8205BD20B5D5A4BB76CBF7EE /* JSONValue.swift */; };
 		D7C0784C594EE74D5013422B /* CalendarDay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4CBF1D23D5312D146EE9A311 /* CalendarDay.swift */; };
 		DB6E7CBAC78D72D74F507E0D /* Timeline.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7500136B125B580C18BAB668 /* Timeline.swift */; };
+		DD1761641A293BBC74F091E3 /* ActivitiesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F836DB783F333E51EB59513 /* ActivitiesView.swift */; };
 		DDAAD693007C378BE20D22BD /* JournalView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9463F1F6F45984B32053B876 /* JournalView.swift */; };
 		DF8CE7001B3C35C525E341CA /* PrivacyManifestTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 22FAA6DAB6398AC169674B22 /* PrivacyManifestTests.swift */; };
 		E12B9BFE32B038A4D4D631D6 /* NotesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A5DE526574B8820DD3530EA0 /* NotesTests.swift */; };
@@ -134,6 +135,7 @@
 		1A713752228E95CA63A2294F /* AppModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppModel.swift; sourceTree = "<group>"; };
 		1C4BC054C2EE0252C0E62058 /* ReminderRowView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReminderRowView.swift; sourceTree = "<group>"; };
 		1D4B6F24D7D0C0BCD0E950C6 /* MapsAppTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MapsAppTests.swift; sourceTree = "<group>"; };
+		1F836DB783F333E51EB59513 /* ActivitiesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActivitiesView.swift; sourceTree = "<group>"; };
 		224BC56F40067A94BD5D204E /* MoorCatTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = MoorCatTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		22C30A0EAA6BA289F1F68408 /* ContactArchiver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContactArchiver.swift; sourceTree = "<group>"; };
 		22FAA6DAB6398AC169674B22 /* PrivacyManifestTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrivacyManifestTests.swift; sourceTree = "<group>"; };
@@ -369,6 +371,7 @@
 		A3330723872FBD1B8078291E /* Views */ = {
 			isa = PBXGroup;
 			children = (
+				1F836DB783F333E51EB59513 /* ActivitiesView.swift */,
 				028B47310E79EA3CBFBD04B9 /* ActivityEditorSheet.swift */,
 				FC4C18AB9FAB0F404D42A99C /* Avatar.swift */,
 				689207150040A810171D1B24 /* BirthdaysView.swift */,
@@ -573,6 +576,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				DD1761641A293BBC74F091E3 /* ActivitiesView.swift in Sources */,
 				38129C5E4B1752D4EAA25B91 /* ActivityEditorSheet.swift in Sources */,
 				A877AA1C2494B574F491F77F /* ActivityResource.swift in Sources */,
 				A969833A04842572B57A67A4 /* AppModel.swift in Sources */,

@@ -328,7 +328,7 @@ import Testing
         let directory = try await server.client().snapshot().directory
 
         func others(_ contact: UInt) -> [[String]] {
-            (directory.page(for: ContactID(rawValue: contact))?.activities ?? []).map { $0.others.map(\.firstName) }
+            (directory.page(for: ContactID(rawValue: contact))?.activities ?? []).map { $0.people.map(\.firstName) }
         }
         #expect(others(1) == [[], ["Bob", "Gran"]])
         #expect(others(2) == [["Alice", "Gran"]])

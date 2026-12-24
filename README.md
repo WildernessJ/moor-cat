@@ -38,6 +38,8 @@ The screenshots show made-up people from a test server.
   own. A contact's yearly birthday reminder follows a birthday edit, and a switch turns it on or off.
 - **Reminders.** Overdue and upcoming reminders, with a badge for the ones due today or earlier.
   Swipe to mark a reminder done, or to skip a recurring reminder to its next date.
+- **Activities.** Every activity, newest first, also those with no people. Search by title,
+  description, location or a person's name.
 - **Journal.** Notes that belong to no contact, with search.
 - **Editing.** Create, edit and delete contacts, relationships, jobs, notes, reminders and
   activities, and change profile photos (with a crop step). Deleting a contact asks first.
@@ -69,9 +71,8 @@ The screenshots show made-up people from a test server.
 
 ### Limits of the app
 
-- **Some web-app pages are not in the app yet:** a list of all activities (including activities
-  with no contacts), reminder completion history, Meerkat's settings pages, duplicates and
-  merge, and the network graph. They are planned after 1.0.
+- **Some web-app pages are not in the app yet:** reminder completion history, Meerkat's
+  settings pages, duplicates and merge, and the network graph. They are planned after 1.0.
 - **Editing needs a connection.** Offline, the app shows your saved copy but does not edit.
 - **No notifications.** The app does not send reminder notifications. Meerkat sends reminders
   by email.
