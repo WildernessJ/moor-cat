@@ -16,7 +16,9 @@ _Last updated: 2026-12-24_
 - In 1.0, each checked by Jason on the phone: browse, edit and the offline snapshot (format 13);
   password or token sign-in; plain HTTP to a local-network or Tailscale server (ADR-0017).
 - On `main` for 1.1, in no TestFlight build yet: the Activities tab, and activities with
-  no people (#157); completed reminders on the contact page, not offline (#158, ADR-0020).
+  no people (#157); completed reminders on the contact page, not offline (#158, ADR-0020); New
+  Contact in the relationship editor's contact picker (#159); contact list
+  sort orders (#160).
 - Supported Meerkat: 1.8.0 and later (ADR-0012). Upstream merges into `main` daily; no release
   after 1.8.0 as of 2026-12-23.
 - Upstream `main` test server (ADR-0019; access in `CLAUDE.local.md`): runs `main` at `8f12585`,
@@ -30,15 +32,13 @@ Jason, 2026-12-18: ship the public 1.0, whatever upstream does. Do the groups in
 1. Approval: when App Review answers, record it on `[session]` #29 and close it. On approval, run
    `gh release edit v1.0.0 --prerelease=false`, close `[session]` #120, Jason releases 1.0 in App
    Store Connect, and tear down the demo server (`CLAUDE.local.md`). On rejection, fix and resubmit.
-2. 1.1, contacts: `[session]` #159 new contact from the relationship editor; `[session]` #160 list
-   sort orders.
-3. 1.1, settings: `[pstack]` #161 contact fields, custom field names and hide empty fields;
+2. 1.1, settings: `[pstack]` #161 contact fields, custom field names and hide empty fields;
    `[pstack]` #162 change password.
-4. iOS integration (Later): `[pstack]` #143 widgets and `[pstack]` #142 App Intents first (they
+3. iOS integration (Later): `[pstack]` #143 widgets and `[pstack]` #142 App Intents first (they
    share the App Group and Keychain access group question); then `[pstack]` #140 Spotlight and
    `[session]` #141 share a contact card.
-5. Accessibility (Later, low priority): `[pstack]` #139, with an appearance setting.
-6. Parity group C (later or never): `[session]` #126, the audit list. Split an item out when it is next.
+4. Accessibility (Later, low priority): `[pstack]` #139, with an appearance setting.
+5. Parity group C (later or never): `[session]` #126, the audit list. Split an item out when it is next.
 
 ## Holds
 - The next Meerkat release. Build each against the release tag, not `main` (ADR-0019). `[session]`
@@ -54,7 +54,8 @@ Jason, 2026-12-18: ship the public 1.0, whatever upstream does. Do the groups in
 - App Review can still question ADR-0006 and ADR-0010, or the demo server sign-in, or ask
   about VPN again (CLAUDE.md, Release).
 - On the phone, not checked by Jason: the VoiceOver Delete action on a completed reminder (#158).
-  He checked the rest of #158, and saw the Activities tab (#157), 2026-12-24.
+  He checked the rest of #158, saw the Activities tab (#157), and checked
+  #159 and #160, large text included, 2026-12-24.
 - The README and App Store screenshots show four tabs; the app now has five. Retake them for 1.1.
 - The weekly rebuild of the `main` test server: both paths were run by hand; no scheduled run
   has happened yet. Nobody acts on its notification unless a session runs live-check.
@@ -67,7 +68,7 @@ Jason, 2026-12-18: ship the public 1.0, whatever upstream does. Do the groups in
 - Large text: a long organization cut off in the job editor (PR #111, not filed).
 - No live-check has run against Jason's real data, only phone spot checks (2026-12-07).
 - Whether Jason's servers set `TRUSTED_PROXIES`: all clients may share one rate-limit bucket.
-- Contact delete (#122) and archive (#124): no live UI test drives them.
+- Contact archive (#124): no live UI test drives it.
 - Contacts list with Show Archived on: no subtitle; archived thumbnails still download last.
 - Older live-check runs left 35 reminder completion records on the first dev contact. New runs
   delete theirs (#158).
