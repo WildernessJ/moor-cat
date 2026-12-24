@@ -157,6 +157,10 @@ WildernessJ/moor-cat (public since 2026-12-19); MIT license (ADR-0001). Meant fo
   runs. A Try Again action takes the failed value from the alert's `presenting:` value, as
   `ContactArchiver.set(_:)` does, never from state the binding clears (#124, #136).
   Convention, not enforced.
+- Confirmation dialogs: attach a list row's `confirmationDialog` to the row, not to the `List`, as
+  `ReminderCompletionRow` does. On iOS 26 and later the dialog draws an arrow at the view that it
+  is attached to; on the `List`, the arrow pointed at a different row (#158). Convention, not
+  enforced.
 - UI tests: on the Journal tab, `app.searchFields` is empty until `swipeDown()` on the list opens
   the iOS search drawer. The Contacts tab shows its search field at launch.
 - UI tests: about 5 s after a password sign-in, iOS shows "Save Password?". `app.sheets` does not
