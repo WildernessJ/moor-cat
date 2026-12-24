@@ -509,30 +509,6 @@ final class LiveUITests: XCTestCase {
         XCTAssertFalse(notNow.exists, "Not Now closes the Save Password prompt")
     }
 
-    /// Taps Sign In. For an http:// server, the app first asks to confirm (#132).
-    @MainActor
-    private func tapSignIn(server url: String, _ app: XCUIApplication) {
-        app.buttons["sign-in-button"].tap()
-        guard url.lowercased().hasPrefix("http://") else { return }
-        let alert = app.alerts["Sign in without encryption?"]
-        XCTAssertTrue(alert.waitForExistence(timeout: 3), "warning before an http:// sign-in")
-        attach("sign-in warning")
-        alert.buttons["Sign In Anyway"].tap()
-    }
-
-    /// Pastes text into a field. Never type a token: the result bundle logs the first characters
-    /// of typed text.
-    @MainActor
-    private func paste(_ text: String, into field: XCUIElement, _ app: XCUIApplication) {
-        UIPasteboard.general.string = text
-        field.tap()
-        field.press(forDuration: 1.2)
-        let paste = app.menuItems["Paste"]
-        XCTAssertTrue(paste.waitForExistence(timeout: 3), "paste menu on the field")
-        paste.tap()
-        UIPasteboard.general.string = ""
-    }
-
     @MainActor
     private func openFirstContact(_ app: XCUIApplication, rows: XCUIElementQuery,
                                   showing element: XCUIElement) -> Bool {
@@ -595,11 +571,6 @@ final class LiveUITests: XCTestCase {
         return false
     }
 
-    @MainActor
-    private func detail(_ identifier: String, _ app: XCUIApplication) -> XCUIElement {
-        app.descendants(matching: .any).matching(identifier: identifier).firstMatch
-    }
-
     /// Opens contacts from the top of the list, scrolling, until one has every kind of link. The
     /// list is walked by row label, not position, so it works on any seeded server.
     @MainActor
@@ -622,23 +593,6 @@ final class LiveUITests: XCTestCase {
             app.collectionViews.firstMatch.swipeUp()
         }
         return false
-    }
-
-    @MainActor
-    private func setTimeline(_ on: Bool, _ app: XCUIApplication) {
-        app.buttons["settings-button"].tap()
-        let toggle = detail("timeline-toggle", app)
-        XCTAssertTrue(toggle.waitForExistence(timeout: 3), "Settings shows the Timeline toggle")
-        // The sheet can still be settling: wait until the switch takes taps, then for its new value.
-        _ = toggle.waitForHittable(timeout: 3)
-        if (toggle.value as? String == "1") != on {
-            toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
-        }
-        let wanted = NSPredicate(format: "value == %@", on ? "1" : "0")
-        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: wanted, object: toggle)], timeout: 3),
-                       .completed, "Timeline toggle \(on ? "on" : "off"): \(String(describing: toggle.value))")
-        app.buttons["settings-done"].tap()
-        XCTAssertTrue(app.navigationBars["Contacts"].waitForExistence(timeout: 3), "Done closes Settings")
     }
 
     /// Scrolls the page down until the element is on screen, up to three swipes.
@@ -674,39 +628,5 @@ final class LiveUITests: XCTestCase {
         let signOut = app.buttons["sign-out-button"]
         XCTAssertTrue(signOut.waitForExistence(timeout: 3), "Sign Out in Settings")
         signOut.tap()
-    }
-
-    /// The only place a test may type (`scripts/check-typetext.sh` fails the build otherwise).
-    /// It refuses secure fields, so a token is never typed into the result bundle (#5).
-    @MainActor
-    private func replaceText(in field: XCUIElement, with text: String) {
-        guard field.elementType != .secureTextField else {
-            XCTFail("Never type into a secure field: the result bundle logs typed text. Use paste.")
-            return
-        }
-        // A plain tap can land the cursor mid-text, and the deletes below then leave a tail behind.
-        field.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.5)).tap()
-        let old = (field.value as? String) ?? ""
-        if !old.isEmpty && old != field.placeholderValue {
-            field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: old.count))
-        }
-        field.typeText(text)
-    }
-
-    @MainActor
-    private func attach(_ name: String) {
-        let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
-        attachment.name = name
-        attachment.lifetime = .keepAlways
-        add(attachment)
-    }
-}
-
-extension XCUIElement {
-    /// True once the element can take a tap, false after the timeout.
-    @MainActor
-    func waitForHittable(timeout: TimeInterval) -> Bool {
-        let hittable = NSPredicate(format: "isHittable == true")
-        return XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: hittable, object: self)], timeout: timeout) == .completed
     }
 }

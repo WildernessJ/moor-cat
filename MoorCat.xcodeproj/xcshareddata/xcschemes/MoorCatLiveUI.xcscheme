@@ -64,6 +64,11 @@
                BlueprintName = "MoorCatLiveUITests"
                ReferencedContainer = "container:MoorCat.xcodeproj">
             </BuildableReference>
+            <SkippedTests>
+               <Test
+                  Identifier = "ScreenshotTests">
+               </Test>
+            </SkippedTests>
          </TestableReference>
       </Testables>
       <CommandLineArguments>

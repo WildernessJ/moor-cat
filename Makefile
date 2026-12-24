@@ -3,7 +3,7 @@ PROJECT := MoorCat.xcodeproj
 SCHEME  := MoorCat
 SIM     ?= iPhone 17
 .DEFAULT_GOAL := help
-.PHONY: help hooks build device testflight test-build test live-check live-check-build live-ui-test seed-dev
+.PHONY: help hooks build device testflight test-build test live-check live-check-build live-ui-test screenshots seed-dev
 
 help: ## List available targets
 	@grep -E '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*## "}{printf "  %-16s %s\n",$$1,$$2}'
@@ -52,3 +52,7 @@ live-ui-test: ## Drive the app against a real server (MEERKAT_URL, MEERKAT_TOKEN
 	  TEST_RUNNER_MEERKAT_ALLOW_WRITES="$$MEERKAT_ALLOW_WRITES" \
 	  xcodebuild -project $(PROJECT) -scheme MoorCatLiveUI -destination 'platform=iOS Simulator,name=$(SIM)' \
 	  -resultBundlePath build/LiveUI-$$(date +%Y%m%d-%H%M%S).xcresult test CODE_SIGN_IDENTITY=-
+
+screenshots: ## Take the App Store screenshots into build/AppStoreShots (MEERKAT_URL, MEERKAT_TOKEN of the seeded dev server)
+	scripts/check-typetext.sh
+	scripts/screenshots.sh
