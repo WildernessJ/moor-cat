@@ -80,8 +80,8 @@ struct LiveCheck {
             return date
         }
 
-        // GET /activities sends each activity once with its participants, newest first, in a few
-        // pages: it checks the participants the snapshot derived without a request per contact.
+        // The app downloads the same endpoint, so this checks its paging, parsing and order, and that
+        // it keeps an activity with no participants.
         var listed: [EndpointActivity] = []
         var activityPage = 1
         while true {
@@ -95,39 +95,38 @@ struct LiveCheck {
             guard !batch.isEmpty, listed.count < reply.total else { break }
             activityPage += 1
         }
-        // An activity whose every participant was deleted is on no contact page.
-        let shared = listed.filter { !($0.contacts ?? []).isEmpty }
         var activityProblems: [String] = []
-        let endpointIDs = Set(shared.map(\.ID)), derivedIDs = Set(directory.activities.map(\.id))
-        if endpointIDs != derivedIDs {
-            activityProblems.append("activities only derived \(sorted(derivedIDs.subtracting(endpointIDs))), "
-                + "only endpoint \(sorted(endpointIDs.subtracting(derivedIDs)))")
-        } else if shared.map(\.ID) != directory.activities.map(\.id) {
+        let endpointIDs = Set(listed.map(\.ID)), heldIDs = Set(directory.activities.map(\.id))
+        if endpointIDs != heldIDs {
+            activityProblems.append("activities only in the snapshot \(sorted(heldIDs.subtracting(endpointIDs))), "
+                + "only endpoint \(sorted(endpointIDs.subtracting(heldIDs)))")
+        } else if listed.map(\.ID) != directory.activities.map(\.id) {
             activityProblems.append("activity order differs from the endpoint's date DESC, id DESC")
         }
-        let derivedActivities = Dictionary(uniqueKeysWithValues: directory.activities.map { ($0.id, $0) })
+        let heldActivities = Dictionary(uniqueKeysWithValues: directory.activities.map { ($0.id, $0) })
+        let peopleless = listed.filter { ($0.contacts ?? []).isEmpty }.count
         var participants = 0
-        for endpoint in shared {
+        for endpoint in listed {
             let endpointParticipants = Set((endpoint.contacts ?? []).map(\.ID))
             participants += endpointParticipants.count
-            guard let derived = derivedActivities[endpoint.ID] else { continue }
+            guard let held = heldActivities[endpoint.ID] else { continue }
             var differs: [String] = []
-            if derived.title != endpoint.title { differs.append("title") }
-            if derived.location != endpoint.location { differs.append("location") }
-            if derived.description != endpoint.description { differs.append("description") }
-            if abs(derived.date.timeIntervalSince(time(endpoint.date))) >= 0.001 { differs.append("date") }
-            let derivedParticipants = Set(derived.participants.map(\.rawValue))
-            if derivedParticipants != endpointParticipants {
-                differs.append("participants only derived "
-                    + "\(sorted(derivedParticipants.subtracting(endpointParticipants))), "
-                    + "only endpoint \(sorted(endpointParticipants.subtracting(derivedParticipants)))")
+            if held.title != endpoint.title { differs.append("title") }
+            if held.location != endpoint.location { differs.append("location") }
+            if held.description != endpoint.description { differs.append("description") }
+            if abs(held.date.timeIntervalSince(time(endpoint.date))) >= 0.001 { differs.append("date") }
+            let heldParticipants = Set(held.participants.map(\.rawValue))
+            if heldParticipants != endpointParticipants {
+                differs.append("participants only in the snapshot "
+                    + "\(sorted(heldParticipants.subtracting(endpointParticipants))), "
+                    + "only endpoint \(sorted(endpointParticipants.subtracting(heldParticipants)))")
             }
             if !differs.isEmpty {
                 activityProblems.append("activity \(endpoint.ID): " + differs.joined(separator: ", "))
             }
         }
         for problem in activityProblems { print("MISMATCH \(problem)") }
-        print("activities (endpoint): \(listed.count), with participants: \(shared.count), "
+        print("activities (endpoint): \(listed.count), with no participants: \(peopleless), "
             + "participants: \(participants), activity mismatches: \(activityProblems.count)")
 
         // GET /reminders sends every reminder of the account in one request, remind_at ascending.
@@ -327,7 +326,7 @@ struct LiveCheck {
             incoming rows (endpoint): \(incomingRows), collapsed as reciprocal: \(collapsedRows)
             jobs (endpoint): \(jobs)
             notes (endpoint): \(notes)
-            activities (endpoint): \(listed.count), with participants: \(shared.count), participants: \(participants)
+            activities (endpoint): \(listed.count), with no participants: \(peopleless), participants: \(participants)
             reminders (endpoint): \(endpointReminders.count), overdue now: \(overdue)
             circles (endpoint): \(endpointCircles.count), memberships: \(memberships)
             journal notes (endpoint): \(endpointJournal.count)

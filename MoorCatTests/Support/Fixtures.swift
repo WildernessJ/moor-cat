@@ -66,14 +66,17 @@ enum Fixture {
         ]
     }
 
-    /// As `GET /contacts?includes=activities` sends it: no `contacts` key, so no participants.
+    /// `contacts` holds zero Contacts with a real `ID`, and is left out with no participants, as
+    /// `GET /activities?include=contacts` sends it.
     static func activity(
-        _ id: Int, title: String, date: String, location: String = "", description: String = ""
+        _ id: Int, title: String, date: String, location: String = "", description: String = "", with participants: [Int] = []
     ) -> [String: Any] {
-        [
+        var activity: [String: Any] = [
             "ID": id, "CreatedAt": "2026-12-04T16:20:11.031552Z", "UpdatedAt": "2026-12-04T16:20:11.031552Z",
             "DeletedAt": NSNull(), "title": title, "description": description, "location": location, "date": date,
         ]
+        if !participants.isEmpty { activity["contacts"] = participants.map { contact($0, "", last: "", relationships: nil) } }
+        return activity
     }
 
     static func page(_ contacts: [[String: Any]]?, total: Int, page: Int = 1) -> Data {
@@ -83,6 +86,11 @@ enum Fixture {
     static func journal(_ notes: [[String: Any]]?, total: Int? = nil, page: Int = 1) -> Data {
         json(["notes": notes.map { $0 as Any } ?? NSNull(), "total": total ?? notes?.count ?? 0, "page": page,
               "limit": 100])
+    }
+
+    static func activities(_ activities: [[String: Any]]?, total: Int? = nil, page: Int = 1) -> Data {
+        json(["activities": activities.map { $0 as Any } ?? NSNull(), "total": total ?? activities?.count ?? 0,
+              "page": page, "limit": 100])
     }
 
     static let me = user()

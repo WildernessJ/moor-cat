@@ -3,8 +3,9 @@ import Synchronization
 @testable import MoorCat
 
 /// Meerkat 1.8.0's activity endpoints over an in-memory table, plus `users/me`, an empty journal and
-/// one page of contacts that carry their activities, so a refresh works too. As Meerkat's handlers
-/// do: a record carries its participants as `contacts` (left out when none); a POST answers 404
+/// one page of contacts, so a refresh works too. As Meerkat's handlers do: a record carries its
+/// participants as `contacts` (left out when none); the list of all activities does so only with
+/// `include=contacts`, newest first, and pages with `page` and `limit` (default 25); a POST answers 404
 /// for an unknown participant before it stores anything and replies wrapped; a PUT sets the four
 /// fields from the body, replaces the participants only when `contact_ids` is there, moves
 /// `UpdatedAt`, and replies with the bare record.
@@ -112,10 +113,25 @@ private final class ActivityTable: Sendable {
         return state.withLock { state in
             if route == "GET contacts" {
                 let page = state.contacts.keys.sorted().map { id in
-                    let own = state.rows.values.filter { $0.participants.contains(id) }.map { plain($0.record) }
-                    return Fixture.contact(id, state.contacts[id] ?? "", details: ["activities": own])
+                    Fixture.contact(id, state.contacts[id] ?? "")
                 }
                 return .init(status: 200, body: Fixture.page(page, total: page.count))
+            }
+            if route == "GET activities" {
+                let query = URLComponents(url: request.url!, resolvingAgainstBaseURL: false)?.queryItems ?? []
+                func value(_ name: String) -> String? { query.first { $0.name == name }?.value }
+                let (page, limit) = (Int(value("page") ?? "") ?? 1, Int(value("limit") ?? "") ?? 25)
+                let withContacts = value("include") == "contacts"
+                let newestFirst = state.rows.sorted { a, b in
+                    let (x, y) = (Self.date(of: a.value), Self.date(of: b.value))
+                    return x != y ? x > y : a.key > b.key
+                }.map(\.value)
+                let items = newestFirst.dropFirst((page - 1) * limit).prefix(limit)
+                    .map { JSONValue.object(withContacts ? state.render($0) : $0.record) }
+                return .init(status: 200, body: encode([
+                    "activities": .array(items), "total": .integer(Int64(newestFirst.count)),
+                    "page": .integer(Int64(page)), "limit": .integer(Int64(limit)),
+                ]))
             }
             if let match = route.wholeMatch(of: /GET contacts\/(\d+)\/activities/) {
                 let contact = Int(match.1) ?? 0
@@ -162,6 +178,10 @@ private final class ActivityTable: Sendable {
         }
     }
 
+    private static func date(of row: Row) -> String {
+        if case .string(let date)? = row.record["date"] { date } else { "" }
+    }
+
     private static func setFields(_ record: inout JSONObject, from body: JSONObject) {
         for key in ["title", "description", "location"] { record[key] = body[key] ?? .string("") }
         record["date"] = body["date"] ?? .string("0001-01-01T00:00:00Z")
@@ -184,8 +204,4 @@ private final class ActivityTable: Sendable {
 
 extension ActivityServer {
     static func body(_ request: URLRequest) -> JSONObject { NoteServer.body(request) }
-}
-
-private func plain(_ object: JSONObject) -> [String: Any] {
-    try! JSONSerialization.jsonObject(with: encode(object)) as! [String: Any]
 }

@@ -108,6 +108,17 @@ import Testing
         #expect(restored.activities == Sample.family.activities)
     }
 
+    @Test func roundTripKeepsAnActivityWithNoParticipants() throws {
+        let alone = Activity(id: 40, title: "Museum", date: Date(timeIntervalSince1970: 1_796_157_600), location: "Boston",
+                             description: "", participants: [])
+        let directory = Directory(people: [Sample.person(1, "Alice")], rows: [], activities: [alone])
+        let key = SnapshotKey(Sample.credentials)
+
+        let restored = try SnapshotFile.open(try SnapshotFile.seal(Sample.snapshot(directory), key: key), key: key)
+
+        #expect(restored.directory.activities == [alone])
+    }
+
     @Test func photoRefRoundTripsThroughTheSealedFile() throws {
         let people = [Sample.person(1, "Alice", photo: "a1b2_photo.jpg"), Sample.person(2, "Bob")]
         let key = SnapshotKey(Sample.credentials)

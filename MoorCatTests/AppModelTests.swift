@@ -194,9 +194,10 @@ import Testing
         let calls = Counter()
         let body = Fixture.page([Fixture.contact(1, "Alice")], total: 1)
         let server = StubServer { request in
-            guard calls.next() <= 3 else { throw URLError(.timedOut) }
+            guard calls.next() <= 4 else { throw URLError(.timedOut) }
             let path = StubServer.path(request)
             if path.hasSuffix("/users/me") { return .init(status: 200, body: Fixture.me) }
+            if path.hasSuffix("/activities") { return .init(status: 200, body: Fixture.activities([])) }
             if path.hasSuffix("/notes") { return .init(status: 200, body: Fixture.journal([])) }
             return .init(status: 200, body: body)
         }
@@ -240,7 +241,7 @@ import Testing
         async let second: Void = model.refresh()
         _ = await (first, second)
 
-        #expect(server.requests.count == 3, "one /users/me, one contacts page and one notes page")
+        #expect(server.requests.count == 4, "one /users/me and one page each of contacts, activities and notes")
         #expect(model.directory.search("").count == 1)
     }
 
@@ -267,6 +268,25 @@ import Testing
 
         #expect(relaunched.snapshot?.journal.notes.map(\.content) == ["Newer", "Older"])
         #expect(relaunched.refreshError == .unreachable(.notConnectedToInternet))
+    }
+
+    @Test func failedActivitiesKeepThePreviousSnapshot() async {
+        let calls = Counter()
+        let activities = Fixture.activities([Fixture.activity(9, title: "Kept", date: "2026-12-01T00:00:00Z")])
+        let server = StubServer(activities: { _ in
+            calls.next() == 1
+                ? .init(status: 200, body: activities)
+                : .init(status: 500, body: Fixture.error("INTERNAL_ERROR", "boom"))
+        }, contacts: { _ in .init(status: 200, body: Fixture.page([Fixture.contact(1, "Alice")], total: 1)) })
+        let model = makeModel(InMemoryCredentialStore(server.credentials))
+
+        await model.refresh()
+        let before = model.snapshot?.fetchedAt
+        await model.refresh()
+
+        #expect(model.directory.activities.map(\.title) == ["Kept"])
+        #expect(model.snapshot?.fetchedAt == before)
+        #expect(model.refreshError == .server(code: "INTERNAL_ERROR", message: "boom"))
     }
 
     @Test func failedJournalKeepsThePreviousSnapshot() async {

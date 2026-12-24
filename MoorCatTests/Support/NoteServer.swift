@@ -71,6 +71,7 @@ private final class NoteTable: Sendable {
         let method = request.httpMethod ?? "GET"
         let route = "\(method) " + StubServer.path(request).replacingOccurrences(of: "/api/v1/", with: "")
         if route == "GET users/me" { return .init(status: 200, body: Fixture.me) }
+        if route == "GET activities" { return .init(status: 200, body: Fixture.activities([])) }
         let all = Array(state.withLock { $0.notes.values })
         if route == "GET contacts" {
             let page = contacts.map { id in
