@@ -31,7 +31,8 @@ The screenshots show made-up people from a test server.
 - **Contacts.** Search by name, email, phone number or relative. Filter the list by circle.
   Archive and unarchive a contact. A filter shows archived contacts.
 - **Contact pages.** Phone numbers, emails, addresses (opened in the maps app you choose), web
-  links, custom fields, the profile photo, employment history, notes, activities and reminders.
+  links, custom fields, the profile photo, employment history, notes, activities, reminders and
+  completed reminders.
 - **Relationships.** Each contact's family, partners, friends and colleagues, with their gender
   and birthday. Tap a relative to go to their page.
 - **Birthdays.** Upcoming birthdays and ages, including relatives who are not contacts of their
@@ -71,9 +72,10 @@ The screenshots show made-up people from a test server.
 
 ### Limits of the app
 
-- **Some web-app pages are not in the app yet:** reminder completion history, Meerkat's
-  settings pages, duplicates and merge, and the network graph. They are planned after 1.0.
-- **Editing needs a connection.** Offline, the app shows your saved copy but does not edit.
+- **Some web-app pages are not in the app yet:** Meerkat's settings pages, duplicates and
+  merge, and the network graph. They are planned after 1.0.
+- **Editing and completed reminders need a connection.** Offline, the app shows your saved copy.
+  It does not edit, and the saved copy does not hold completed reminders.
 - **No notifications.** The app does not send reminder notifications. Meerkat sends reminders
   by email.
 - **No server administration.** Imports, exports, webhooks, user accounts, and CardDAV and

@@ -21,3 +21,4 @@
 | [ADR-0017](ADR-0017-local-network-http.md) | Plain HTTP only to a server on the local network or Tailscale, after a warning | Accepted | 2026-12-19 |
 | [ADR-0018](ADR-0018-route-labels-and-milestones.md) | Route labels, milestones and issue forms, because the repo is public | Accepted | 2026-12-20 |
 | [ADR-0019](ADR-0019-track-upstream-main.md) | Track upstream Meerkat `main` on a test server, and contribute upstream (supersedes ADR-0014) | Accepted | 2026-12-21 |
+| [ADR-0020](ADR-0020-reminder-history-on-demand.md) | Completed reminders are loaded when the contact page opens, and are not in the snapshot | Accepted | 2026-12-24 |
