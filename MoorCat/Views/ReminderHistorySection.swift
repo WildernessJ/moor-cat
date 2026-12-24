@@ -7,7 +7,7 @@ struct ReminderHistorySection: View {
     /// Empty in the timeline layout, where the timeline holds them.
     let completions: [ReminderCompletion]
     @Binding var showsAll: Bool
-    let delete: (ReminderCompletion) -> Void
+    let delete: (UInt) -> Void
     @State private var isRetrying = false
 
     var body: some View {
@@ -16,9 +16,8 @@ struct ReminderHistorySection: View {
         if !completions.isEmpty || failure != nil {
             Section("Completed Reminders") {
                 ForEach(listed) { completion in
-                    ReminderCompletionRow(completion: completion, inTimeline: false, deletion: history.deletion) {
-                        delete(completion)
-                    }
+                    ReminderCompletionRow(completion: completion, inTimeline: false, deletion: history.deletion,
+                                          delete: delete)
                 }
                 if listed.count < completions.count {
                     Button("Show All (\(completions.count))") { showsAll = true }
@@ -63,9 +62,45 @@ struct ReminderCompletionRow: View {
     /// The timeline has no "Completed Reminders" header, so the row carries a title there.
     let inTimeline: Bool
     let deletion: ReminderHistory.Deletion
-    let delete: () -> Void
+    /// Runs after the row's confirmation.
+    let delete: (UInt) -> Void
+    @State private var confirmingDelete = false
 
     var body: some View {
+        HStack {
+            text.frame(maxWidth: .infinity, alignment: .leading)
+            if deletion == .sending(completion.id) { ProgressView() }
+        }
+        .accessibilityElement(children: .combine)
+        // Not a full swipe, and no destructive role: with it, the row animates away before the
+        // confirmation.
+        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+            if canDelete {
+                Button("Delete", systemImage: "trash") { confirmingDelete = true }
+                    .tint(.red)
+            }
+        }
+        .contextMenu {
+            Button("Copy", systemImage: "doc.on.doc") { UIPasteboard.general.string = completion.message }
+            if canDelete {
+                Button("Delete", systemImage: "trash", role: .destructive) { confirmingDelete = true }
+            }
+        }
+        .accessibilityActions {
+            if canDelete { Button("Delete") { confirmingDelete = true } }
+        }
+        // On the row, not the list: the dialog's arrow points at what it is attached to.
+        .confirmationDialog("Remove this completed reminder from the contact's history?",
+                            isPresented: $confirmingDelete, titleVisibility: .visible) {
+            Button("Delete", role: .destructive) { delete(completion.id) }
+                .accessibilityIdentifier("reminder-completion-confirm-delete")
+        } message: {
+            Text(completion.message)
+        }
+        .accessibilityIdentifier("reminder-completion-row")
+    }
+
+    private var text: some View {
         VStack(alignment: .leading, spacing: 4) {
             if inTimeline {
                 Text("Reminder Completed")
@@ -82,26 +117,6 @@ struct ReminderCompletionRow: View {
                     .foregroundStyle(.secondary)
             }
         }
-        .accessibilityElement(children: .combine)
-        // Not a full swipe, and no destructive role: with it, the row animates away before the
-        // confirmation.
-        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-            if canDelete {
-                Button("Delete", systemImage: "trash", action: delete)
-                    .tint(.red)
-            }
-        }
-        .contextMenu {
-            Button("Copy", systemImage: "doc.on.doc") { UIPasteboard.general.string = completion.message }
-            if canDelete { Button("Delete", systemImage: "trash", role: .destructive, action: delete) }
-        }
-        .accessibilityActions {
-            if canDelete { Button("Delete", action: delete) }
-        }
-        .overlay(alignment: .trailing) {
-            if deletion == .sending(completion.id) { ProgressView() }
-        }
-        .accessibilityIdentifier("reminder-completion-row")
     }
 
     /// The user's local day, unlike a note's or an activity's (`Date.formattedMeerkatDay`).
