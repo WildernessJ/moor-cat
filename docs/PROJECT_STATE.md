@@ -53,8 +53,8 @@ Jason, 2026-12-18: ship the public 1.0, whatever upstream does. Do the groups in
 ## Unverified
 - App Review can still question ADR-0006 and ADR-0010, or the demo server sign-in, or ask
   about VPN again (CLAUDE.md, Release).
-- On the phone, not checked by Jason: the Activities tab (#157); the VoiceOver Delete action on a
-  completed reminder (#158; he checked the rest 2026-12-24).
+- On the phone, not checked by Jason: the VoiceOver Delete action on a completed reminder (#158).
+  He checked the rest of #158, and saw the Activities tab (#157), 2026-12-24.
 - The README and App Store screenshots show four tabs; the app now has five. Retake them for 1.1.
 - The weekly rebuild of the `main` test server: both paths were run by hand; no scheduled run
   has happened yet. Nobody acts on its notification unless a session runs live-check.
