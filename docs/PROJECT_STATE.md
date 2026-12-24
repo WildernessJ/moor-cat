@@ -15,6 +15,7 @@ _Last updated: 2026-12-23_
 - Issues (ADR-0018): route labels `pstack` and `session`, milestones `1.0`, `1.1` and `Later`.
 - In 1.0, each checked by Jason on the phone: browse, edit and the offline snapshot (format 13);
   password or token sign-in; plain HTTP to a local-network or Tailscale server (ADR-0017).
+- On `main` for 1.1, in no TestFlight build yet: the Activities tab, and activities with no people (#157).
 - Supported Meerkat: 1.8.0 and later (ADR-0012). Upstream merges into `main` daily; no release
   after 1.8.0 as of 2026-12-23.
 - Upstream `main` test server (ADR-0019; access in `CLAUDE.local.md`): runs `main` at `8f12585`,
@@ -28,8 +29,7 @@ Jason, 2026-12-18: ship the public 1.0, whatever upstream does. Do the groups in
 1. Approval: when App Review answers, record it on `[session]` #29 and close it. On approval, run
    `gh release edit v1.0.0 --prerelease=false`, close `[session]` #120, Jason releases 1.0 in App
    Store Connect, and tear down the demo server (`CLAUDE.local.md`). On rejection, fix and resubmit.
-2. 1.1, activities and reminders: `[pstack]` #157 Activities tab, then `[pstack]` #158 reminder
-   completion history.
+2. 1.1, reminders: `[pstack]` #158 reminder completion history.
 3. 1.1, contacts: `[session]` #159 new contact from the relationship editor; `[session]` #160 list
    sort orders.
 4. 1.1, settings: `[pstack]` #161 contact fields, custom field names and hide empty fields;
@@ -53,6 +53,8 @@ Jason, 2026-12-18: ship the public 1.0, whatever upstream does. Do the groups in
 ## Unverified
 - App Review can still question ADR-0006 and ADR-0010, or the demo server sign-in, or ask
   about VPN again (CLAUDE.md, Release).
+- The Activities tab (#157) on the phone: Jason has not checked it.
+- The README and App Store screenshots show four tabs; the app now has five. Retake them for 1.1.
 - The weekly rebuild of the `main` test server: both paths were run by hand; no scheduled run
   has happened yet. Nobody acts on its notification unless a session runs live-check.
 - Live-check with writes (`MEERKAT_ALLOW_WRITES=1`) and the live UI test were not run against
