@@ -307,6 +307,35 @@ final class LiveUITests: XCTestCase {
                            "All Contacts clears the filter")
         }
 
+        // #160: the list sorts by newest contact, keeps the order after a relaunch, and goes back.
+        backToList(app)
+        func choose(_ sort: String, over current: String) {
+            filter.tap()
+            let submenu = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Sort By'")).firstMatch
+            XCTAssertTrue(submenu.waitForExistence(timeout: 3), "Sort By in the filter menu")
+            attach("17c sort menu, \(current)")
+            submenu.tap()
+            let choice = app.buttons[sort]
+            XCTAssertTrue(choice.waitForExistence(timeout: 3), "\(sort) in the Sort By menu")
+            attach("17d sort choices, \(current)")
+            choice.tap()
+        }
+        let byName = rows.firstMatch.label
+        choose("Recently Added", over: "Name A–Z")
+        let changed = NSPredicate(format: "label != %@", byName)
+        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: changed, object: rows.firstMatch)], timeout: 5),
+                       .completed, "the newest contact is first")
+        let newest = rows.firstMatch.label
+        attach("17e recently added")
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 30), "the list after a relaunch")
+        XCTAssertEqual(rows.firstMatch.label, newest, "the order survives a relaunch")
+        choose("Name A–Z", over: "Recently Added")
+        let sortedBack = NSPredicate(format: "label == %@", byName)
+        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: sortedBack, object: rows.firstMatch)], timeout: 5),
+                       .completed, "back to the order by name")
+
         // #42: Settings offers the maps apps on the phone; the simulator has only Apple Maps.
         backToList(app)
         app.buttons["settings-button"].tap()

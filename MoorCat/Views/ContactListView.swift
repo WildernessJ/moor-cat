@@ -5,6 +5,7 @@ struct ContactListView: View {
     @State private var query = ""
     @State private var chosenCircle: String?
     @State private var showArchived = false
+    @AppStorage() private var sort: ContactSort
     @State private var newContact: RecordEditor<ContactResource>?
     /// A contact the sheet saved; its page opens once the sheet is gone.
     @State private var created: ContactID?
@@ -20,7 +21,7 @@ struct ContactListView: View {
         let anyArchived = model.directory.people.contains(where: \.isArchived)
         // Like the circle: once no contact is archived, the switch no longer filters.
         let includeArchived = showArchived && anyArchived
-        let people = model.directory.search(query, circle: circle, includeArchived: includeArchived)
+        let people = model.directory.search(query, circle: circle, includeArchived: includeArchived, sort: sort)
         List {
             StaleSnapshotBanner()
             ForEach(people) { person in
@@ -36,8 +37,12 @@ struct ContactListView: View {
         .navigationTitle("Contacts")
         .navigationSubtitle(circle ?? "")
         .toolbar {
-            if !circles.isEmpty || anyArchived {
+            if !model.directory.people.isEmpty {
                 Menu {
+                    Picker("Sort By", selection: $sort) {
+                        ForEach(ContactSort.allCases, id: \.self) { Text($0.name).tag($0) }
+                    }
+                    .pickerStyle(.menu)
                     if !circles.isEmpty {
                         Picker("Circle", selection: $chosenCircle) {
                             Text("All Contacts").tag(String?.none)
@@ -48,7 +53,7 @@ struct ContactListView: View {
                         Toggle("Show Archived", systemImage: "archivebox", isOn: $showArchived)
                     }
                 } label: {
-                    Label("Filter", systemImage: circle == nil && !includeArchived
+                    Label("Sort and Filter", systemImage: circle == nil && !includeArchived
                         ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill")
                 }
                 .accessibilityIdentifier("contact-filter")
