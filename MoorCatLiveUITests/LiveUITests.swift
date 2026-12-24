@@ -558,6 +558,100 @@ final class LiveUITests: XCTestCase {
         attach("n5 deleted")
     }
 
+    /// #159: a relationship whose other contact is made from the picker. Deletes the contact, then the
+    /// relationship it leaves unlinked, so a passing run leaves nothing behind.
+    @MainActor
+    func testRelationshipWithANewContact() throws {
+        let env = ProcessInfo.processInfo.environment.filter { !$0.value.isEmpty }
+        let url = try XCTUnwrap(env["MEERKAT_URL"], "Run with make live-ui-test and MEERKAT_URL set.")
+        let token = try XCTUnwrap(env["MEERKAT_TOKEN"], "Run with make live-ui-test and MEERKAT_TOKEN set.")
+        guard env["MEERKAT_ALLOW_WRITES"] == "1" else {
+            throw XCTSkip("Set MEERKAT_ALLOW_WRITES=1 to add and delete a test contact and relationship on this server.")
+        }
+
+        let app = XCUIApplication()
+        app.launch()
+        let serverField = app.textFields["server-field"]
+        if !serverField.waitForExistence(timeout: 5) {
+            signOut(app)
+            XCTAssertTrue(serverField.waitForExistence(timeout: 5), "sign-in form after sign-out")
+        }
+        replaceText(in: serverField, with: url)
+        app.buttons["sign-in-method-button"].tap()
+        paste(token, into: app.secureTextFields["token-field"], app)
+        tapSignIn(server: url, app)
+        let rows = app.descendants(matching: .any).matching(identifier: "contact-row")
+        XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 60), "contact list loaded")
+        guard rows.firstMatch.exists else { return }
+
+        rows.firstMatch.tap()
+        let add = app.buttons["relationship-add"]
+        for _ in 0..<15 where !(add.exists && add.isHittable) { app.collectionViews.firstMatch.swipeUp(velocity: .slow) }
+        XCTAssertTrue(add.isHittable, "Add Relationship on the contact page")
+        add.tap()
+        let last = "UITest\(Int(Date.now.timeIntervalSince1970))"
+        let label = detail("relationship-editor-label", app)
+        XCTAssertTrue(label.waitForExistence(timeout: 3), "the relationship editor opened")
+        replaceText(in: label, with: "Friend")
+        replaceText(in: detail("relationship-editor-name", app), with: "Moorcat \(last)")
+        detail("relationship-editor-link", app).tap()
+
+        let new = app.buttons["participant-new-contact"]
+        XCTAssertTrue(new.waitForExistence(timeout: 3), "New Contact in the picker")
+        attach("r1 picker")
+        // The row must take a tap under the No Results view too.
+        let search = app.searchFields.firstMatch
+        replaceText(in: search, with: last)
+        XCTAssertTrue(app.staticTexts["No Results for “\(last)”"].waitForExistence(timeout: 3), "no contact has the name yet")
+        attach("r2 no results")
+        new.tap()
+        let first = detail("contact-editor-first-name", app)
+        XCTAssertTrue(first.waitForExistence(timeout: 3), "the contact editor opened")
+        XCTAssertEqual(first.value as? String, "Moorcat")
+        XCTAssertEqual(detail("contact-editor-last-name", app).value as? String, last)
+        attach("r3 new contact")
+        app.buttons["contact-editor-save"].tap()
+
+        XCTAssertTrue(first.waitForNonExistence(timeout: 15), "saving closes the contact editor")
+        let unlink = detail("relationship-editor-unlink", app)
+        XCTAssertTrue(unlink.waitForExistence(timeout: 5), "back on the relationship form, linked; delete \(last) by hand if not")
+        attach("r4 linked")
+        app.buttons["relationship-editor-save"].tap()
+        XCTAssertTrue(unlink.waitForNonExistence(timeout: 15), "saving closes the relationship editor")
+
+        let mine = NSPredicate(format: "label CONTAINS %@", last)
+        let linked = app.descendants(matching: .any).matching(identifier: "tie-row-linked").matching(mine).firstMatch
+        XCTAssertTrue(linked.waitForExistence(timeout: 5), "the linked row; delete \(last) by hand if not")
+        guard linked.exists else { return }
+        attach("r5 contact page")
+        linked.tap()
+        let page = app.navigationBars["Moorcat \(last)"]
+        XCTAssertTrue(page.waitForExistence(timeout: 5), "the row opens the new contact")
+        app.buttons["contact-edit"].tap()
+        let deleteContact = app.buttons["contact-editor-delete"]
+        XCTAssertTrue(first.waitForExistence(timeout: 10), "the editor opened the new contact")
+        for _ in 0..<15 where !(deleteContact.exists && deleteContact.isHittable) { app.swipeUp() }
+        deleteContact.tap()
+        let confirmContact = detail("contact-editor-confirm-delete", app)
+        XCTAssertTrue(confirmContact.waitForExistence(timeout: 3), "Delete asks first; delete \(last) by hand if not")
+        confirmContact.tap()
+        XCTAssertTrue(page.waitForNonExistence(timeout: 15), "the deleted contact's page closes")
+
+        let unlinked = app.descendants(matching: .any).matching(identifier: "tie-row-unlinked").matching(mine).firstMatch
+        XCTAssertTrue(unlinked.waitForExistence(timeout: 5), "the relationship stays, unlinked; delete it by hand if not")
+        guard unlinked.exists else { return }
+        unlinked.tap()
+        let delete = app.buttons["relationship-editor-delete"]
+        XCTAssertTrue(delete.waitForExistence(timeout: 10), "the editor opened the relationship")
+        for _ in 0..<5 where !delete.isHittable { app.swipeUp() }
+        delete.tap()
+        let confirm = detail("relationship-editor-confirm-delete", app)
+        XCTAssertTrue(confirm.waitForExistence(timeout: 3), "Delete asks first")
+        confirm.tap()
+        XCTAssertTrue(unlinked.waitForNonExistence(timeout: 15), "the row is gone")
+        attach("r6 deleted")
+    }
+
     /// Never run with a wrong password: Meerkat locks the account from the 5th failure.
     @MainActor
     func testPasswordSignIn() throws {

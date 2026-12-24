@@ -43,7 +43,7 @@ live-check: ## Compare derived relationships, job order, notes, activities and r
 seed-dev: ## Fill an empty account with made-up test data (MEERKAT_URL, MEERKAT_TOKEN, SEED_CONTACTS)
 	scripts/seed-dev.sh
 
-live-ui-test: ## Drive the app against a real server (MEERKAT_URL, MEERKAT_TOKEN; MEERKAT_USERNAME and MEERKAT_PASSWORD add a password sign-in; MEERKAT_ALLOW_WRITES=1 adds and completes a test reminder and adds and deletes two test activities, one with no people)
+live-ui-test: ## Drive the app against a real server (MEERKAT_URL, MEERKAT_TOKEN; MEERKAT_USERNAME and MEERKAT_PASSWORD add a password sign-in; MEERKAT_ALLOW_WRITES=1 adds and completes a test reminder and adds and deletes two test activities, one with no people, and a relationship with a new contact)
 	@test -n "$$MEERKAT_URL" && test -n "$$MEERKAT_TOKEN" || \
 	  { echo "live-ui-test: set MEERKAT_URL and MEERKAT_TOKEN in the environment" >&2; exit 2; }
 	scripts/check-typetext.sh

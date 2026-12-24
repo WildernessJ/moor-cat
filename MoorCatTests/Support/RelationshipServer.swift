@@ -6,7 +6,7 @@ import Synchronization
 /// and one page of contacts that carry their rows, so a refresh works too. As Meerkat's handlers do:
 /// the owner's list is the only GET and carries `related_contact` for a linked row; a POST or PUT
 /// answers 404 for an unknown related contact before it stores anything; a POST replies wrapped and
-/// a PUT bare, neither with `related_contact`; a PUT finds the row by its id alone, sets the five
+/// a PUT bare, neither with `related_contact`; `POST contacts` keeps only the first name; a PUT finds the row by its id alone, sets the five
 /// input fields from the body and moves `UpdatedAt`; a blank name or type is a 400.
 final class RelationshipServer: Sendable {
     typealias Middleware = @Sendable (URLRequest, _ meerkat: (URLRequest) throws -> StubServer.Reply) throws
@@ -117,6 +117,15 @@ private final class RelationshipTable: Sendable {
                     Fixture.contact(id, state.contacts[id] ?? "", relationships: state.owned(by: id).map(plain))
                 }
                 return .init(status: 200, body: Fixture.page(page, total: page.count))
+            }
+            if route == "POST contacts" {
+                guard case .string(let first)? = RelationshipServer.body(request)["firstname"], !first.isEmpty else {
+                    return .init(status: 400, body: Fixture.error("VALIDATION_ERROR", "firstname is required"))
+                }
+                let id = (state.contacts.keys.max() ?? 0) + 1
+                state.contacts[id] = first
+                let contact = jsonObject(Fixture.contact(id, first, relationships: nil))
+                return .init(status: 201, body: encode(["contact": .object(contact)]))
             }
             if let match = route.wholeMatch(of: /(GET|POST) contacts\/(\d+)\/relationships/) {
                 let owner = Int(match.2) ?? 0

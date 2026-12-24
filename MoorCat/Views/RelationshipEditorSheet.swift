@@ -119,7 +119,16 @@ struct RelationshipEditorSheet: View {
     }
 
     private var picker: some View {
-        ParticipantPicker(chosen: linkedChoice, title: "Contact", single: true, excluded: [owner])
+        ParticipantPicker(chosen: linkedChoice, title: "Contact", single: true, excluded: [owner],
+                          newContactEditor: newContactEditor)
+    }
+
+    /// The contact is saved and linked before this sheet saves the relationship. A relationship
+    /// that fails then retries alone, so Try Again never makes a second contact.
+    private func newContactEditor() -> RecordEditor<ContactResource>? {
+        let contact = model.editor(EditTarget<ContactResource>.new(in: NoParent()))
+        contact?.draft = editor.draft.newContact
+        return contact
     }
 
     /// The picker's one choice. Choosing a contact the directory lacks changes nothing.
