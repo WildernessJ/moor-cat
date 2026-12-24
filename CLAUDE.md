@@ -66,7 +66,8 @@ WildernessJ/moor-cat (public since 2026-12-19); MIT license (ADR-0001). Meant fo
   the account from the 5th failed sign-in. With `MEERKAT_ALLOW_WRITES=1`, live-check first
   creates, edits and deletes a test note on a contact and one in the journal, then creates, edits,
   completes, skips and deletes test reminders on a contact (a skip must add no record to
-  `GET /contacts/:id/reminder-completions`; a completion must add one), then creates a test
+  `GET /contacts/:id/reminder-completions`; a completion must add one) and deletes the completion
+  records that they logged (the contact's other records must stay, #158), then creates a test
   activity with two of the first three unarchived contacts, edits it (title only, then each
   change of participants, a cleared location and no participants, when the app's activities
   download must still hold it) and deletes it, then creates one with no participants, runs the
@@ -91,7 +92,8 @@ WildernessJ/moor-cat (public since 2026-12-19); MIT license (ADR-0001). Meant fo
   contact answers 404, the relationship stays unlinked and the activity stays without it, as the
   app's delete patch predicts. Last it deletes the relationship and the activity. After a failed step it deletes what it made, the contact with
   a plain `DELETE /contacts/:id`; `MEERKAT_WRITES_ONLY=1` stops after that. The same
-  flag makes the live UI test add a reminder and complete it with a swipe, add an activity on a contact
+  flag makes the live UI test add a reminder, complete it with a swipe and delete its record on the
+  contact page (#158), add an activity on a contact
   and delete it, and add one with no people on the Activities tab and delete it (#157). Writes are off by default because live-check is sometimes pointed at a server with
   real data.
 - **App Store screenshots:** `make screenshots` (`MEERKAT_URL` and `MEERKAT_TOKEN` of the seeded dev

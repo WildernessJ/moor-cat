@@ -171,6 +171,12 @@ func reminderRows(for person: Person, today: CalendarDay) -> [ReminderRow] {
     person.details.reminders.reminders.map { ReminderRow($0, today: today) }
 }
 
+/// The completed reminders the contact page lists before Show All: the newest five, so a weekly
+/// reminder's history can't push the notes and activities far down.
+func listedCompletions(_ completions: [ReminderCompletion], showsAll: Bool) -> [ReminderCompletion] {
+    showsAll ? completions : Array(completions.prefix(5))
+}
+
 private func rows(for field: ContactField, of person: Person, maps: MapsApp) -> [DetailRow] {
     let details = person.details
     switch field {

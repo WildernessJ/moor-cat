@@ -441,16 +441,25 @@ struct LiveCheck {
     }
 
     /// Creates, edits, completes, skips and deletes test reminders on one contact through the app's
-    /// write layer, checking each step with a GET. Deletes what it made if a step fails.
+    /// write layer, then deletes the completion records they logged, checking each step with a GET.
+    /// Deletes what it made if a step fails, the completion records too.
     static func checkReminderWrites(_ client: MeerkatClient, _ snapshot: Snapshot) async {
         let people = snapshot.directory.people
         // Archiving a contact deletes its reminders.
         guard let contact = people.first(where: { !$0.isArchived }) else {
             exit("reminder writes: the account has no unarchived contact to put a test reminder on.", 2)
         }
+        let stamp = "Moor Cat live-check \(Date.now.formatted(.iso8601))"
+        let history: [ReminderCompletion]
+        do {
+            try? await Task.sleep(for: pause)
+            history = try await client.reminderCompletions(of: contact.id)
+        } catch {
+            exit("reminder writes: reading the completions of contact \(contact.id.rawValue) failed: \(error)", 1)
+        }
         var made: [UInt] = []
         do {
-            try await reminderRoundTrip(client, contact: contact.id,
+            try await reminderRoundTrip(client, contact: contact.id, stamp: stamp, history: history,
                                         known: ReminderResource.knownKeys(in: contact.id, of: snapshot)) { made.append($0) }
         } catch {
             print("MISMATCH reminder writes (contact \(contact.id.rawValue)): \(error)")
@@ -464,11 +473,31 @@ struct LiveCheck {
                     }
                 }
             }
+            do {
+                for completion in try await newCompletions(client, of: contact.id, stamp: stamp, since: history) {
+                    try? await Task.sleep(for: pause)
+                    try await client.deleteReminderCompletion(completion.id)
+                }
+            } catch {
+                print("live-check: delete the completed reminders \"\(stamp)\" of contact "
+                    + "\(contact.id.rawValue) by hand: \(error)")
+            }
             Foundation.exit(1)
         }
     }
 
-    private static func reminderRoundTrip(_ client: MeerkatClient, contact: ContactID, known: Set<UInt>,
+    /// The completion records that this run's test reminders logged: not in `history`, read before
+    /// the run made any, and with the run's stamp in the message.
+    private static func newCompletions(_ client: MeerkatClient, of contact: ContactID, stamp: String,
+                                       since history: [ReminderCompletion]) async throws -> [ReminderCompletion] {
+        let old = Set(history.map(\.id))
+        try? await Task.sleep(for: pause)
+        return try await client.reminderCompletions(of: contact)
+            .filter { !old.contains($0.id) && $0.message.contains(stamp) }
+    }
+
+    private static func reminderRoundTrip(_ client: MeerkatClient, contact: ContactID, stamp: String,
+                                          history: [ReminderCompletion], known: Set<UInt>,
                                           made: (UInt) -> Void) async throws {
         func read(_ id: UInt) async throws -> OwnedReminder {
             try? await Task.sleep(for: pause)
@@ -517,8 +546,7 @@ struct LiveCheck {
         let today = CalendarDay(.now, in: .current)
         // Three days ahead, so the server's mail scheduler sends nothing while by mail is on.
         let ahead = CalendarDay(Date.now.addingTimeInterval(3 * 86_400), in: .current)
-        let stamp = Date.now.formatted(.iso8601)
-        var draft = ReminderDraft(message: "Moor Cat live-check \(stamp), weekly", day: ahead, recurrence: .weekly,
+        var draft = ReminderDraft(message: "\(stamp), weekly", day: ahead, recurrence: .weekly,
                                   byMail: true, countsFromCompletion: true)
         try? await Task.sleep(for: pause)
         let weekly = try await client.create(ReminderResource.self, draft, in: contact, knownKeys: known).key
@@ -566,7 +594,7 @@ struct LiveCheck {
             throw WriteCheckFailed(description: "skipping reminder \(weekly) logged a completion record")
         }
 
-        let onceDraft = ReminderDraft(message: "Moor Cat live-check \(stamp), once", day: ahead, recurrence: .once,
+        let onceDraft = ReminderDraft(message: "\(stamp), once", day: ahead, recurrence: .once,
                                       byMail: false, countsFromCompletion: true)
         try? await Task.sleep(for: pause)
         let once = try await client.create(ReminderResource.self, onceDraft, in: contact, knownKeys: known.union([weekly])).key
@@ -582,8 +610,26 @@ struct LiveCheck {
         guard try await isGone(weekly) else {
             throw WriteCheckFailed(description: "GET reminders/\(weekly) still answers after the delete")
         }
+
+        let ours = try await newCompletions(client, of: contact, stamp: stamp, since: history)
+        guard ours.count == 3 else {
+            throw WriteCheckFailed(description: "the contact holds \(ours.count) completion records of this run, "
+                + "expected 3: the weekly reminder completed twice, the once reminder completed once")
+        }
+        for completion in ours {
+            try? await Task.sleep(for: pause)
+            try await client.deleteReminderCompletion(completion.id)
+        }
+        try? await Task.sleep(for: pause)
+        let left = try await client.reminderCompletions(of: contact)
+        guard left == history else {
+            throw WriteCheckFailed(description: "after deleting completion records \(ours.map(\.id)), the contact holds "
+                + "\(left.map(\.id)), expected the ones from before the run, \(history.map(\.id))")
+        }
         print("reminder writes: created, edited with both flags off, completed, completed from completion, "
-            + "skipped without a completion record, completed a once reminder, deleted, each checked with a GET: ok")
+            + "skipped without a completion record, completed a once reminder, deleted, then deleted the "
+            + "\(ours.count) completion records and left the contact's other \(history.count) alone, "
+            + "each checked with a GET: ok")
     }
 
     private struct WriteCheckFailed: Error, CustomStringConvertible {

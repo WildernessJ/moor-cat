@@ -7,7 +7,8 @@ import Synchronization
 /// a POST stores the body's fields (`reoccur_from_completion` true and `by_mail` false when left
 /// out); a PUT copies the fields the body has, a flag's false included; every write moves
 /// `UpdatedAt`. Complete deletes a `once` reminder and answers without one. A repeating one moves
-/// past `today`, and the reply carries it. Each complete logs a completion, except with `skip=true`.
+/// past `today`, and the reply carries it. Each complete logs a completion, except with `skip=true`;
+/// a contact's completions can be listed, newest first, and deleted.
 final class ReminderServer: Sendable {
     typealias Middleware = @Sendable (URLRequest, _ meerkat: (URLRequest) throws -> StubServer.Reply) throws
         -> StubServer.Reply
@@ -15,9 +16,10 @@ final class ReminderServer: Sendable {
     let stub: StubServer
     private let table: ReminderTable
 
-    init(reminders: [[String: Any]], contacts: [Int] = [], today: CalendarDay = CalendarDay(.now, in: .gmt),
+    init(reminders: [[String: Any]], completions: [[String: Any]] = [], contacts: [Int] = [],
+         today: CalendarDay = CalendarDay(.now, in: .gmt),
          middleware: Middleware? = nil) {
-        let table = ReminderTable(reminders: reminders, contacts: contacts, today: today)
+        let table = ReminderTable(reminders: reminders, completions: completions, contacts: contacts, today: today)
         self.table = table
         stub = StubServer { request in
             if let middleware { return try middleware(request, table.respond) }
@@ -32,8 +34,9 @@ final class ReminderServer: Sendable {
     /// Changes a stored reminder the way another client's write would.
     func edit(_ id: UInt, _ change: (inout JSONObject) -> Void) { table.edit(id, change) }
     func remove(_ id: UInt) { table.remove(id) }
-    /// The reminder of each completion the server logged, oldest first: its timeline.
-    var completions: [UInt] { table.completions }
+    /// The reminder of each completion the server holds, oldest first: its timeline.
+    var completions: [UInt] { table.completions.compactMap { $0["reminder_id"]?.id } }
+    var completionIDs: [UInt] { table.completions.compactMap { $0["ID"]?.id } }
     /// For another stub that hands this one its reminder routes.
     func respond(_ request: URLRequest) throws -> StubServer.Reply { try table.respond(request) }
 
@@ -47,7 +50,9 @@ private final class ReminderTable: Sendable {
         var reminders: [UInt: JSONObject]
         var nextID: UInt = 100
         var clock = 0
-        var completions: [UInt] = []
+        /// Oldest first.
+        var completions: [JSONObject]
+        var nextCompletionID: UInt = 500
 
         mutating func touch(_ reminder: inout JSONObject) {
             clock += 1
@@ -59,15 +64,16 @@ private final class ReminderTable: Sendable {
     private let contacts: [Int]
     private let today: CalendarDay
 
-    init(reminders: [[String: Any]], contacts: [Int], today: CalendarDay) {
+    init(reminders: [[String: Any]], completions: [[String: Any]], contacts: [Int], today: CalendarDay) {
         let rows = reminders.map(jsonObject)
-        state = Mutex(State(reminders: Dictionary(uniqueKeysWithValues: rows.map { (Self.id(of: $0), $0) })))
+        state = Mutex(State(reminders: Dictionary(uniqueKeysWithValues: rows.map { (Self.id(of: $0), $0) }),
+                            completions: completions.map(jsonObject)))
         self.contacts = contacts
         self.today = today
     }
 
     func reminder(_ id: UInt) -> JSONObject? { state.withLock { $0.reminders[id] } }
-    var completions: [UInt] { state.withLock { $0.completions } }
+    var completions: [JSONObject] { state.withLock { $0.completions } }
 
     func edit(_ id: UInt, _ change: (inout JSONObject) -> Void) {
         state.withLock { state in
@@ -98,6 +104,22 @@ private final class ReminderTable: Sendable {
         if let match = route.wholeMatch(of: /GET contacts\/(\d+)\/reminders/) {
             let reminders = all.filter { Self.owner(of: $0) == UInt(match.1) }
             return .init(status: 200, body: Fixture.json(["reminders": reminders.map(plain)]))
+        }
+        if let match = route.wholeMatch(of: /GET contacts\/(\d+)\/reminder-completions/) {
+            guard let contact = Int(match.1), contacts.contains(contact) else {
+                return .init(status: 404, body: Fixture.error("NOT_FOUND"))
+            }
+            let newestFirst = completions.reversed().filter { Self.owner(of: $0) == UInt(contact) }
+            return .init(status: 200, body: Fixture.json(["completions": newestFirst.map(plain)]))
+        }
+        if let match = route.wholeMatch(of: /DELETE reminder-completions\/(\d+)/) {
+            return state.withLock { state in
+                guard let index = state.completions.firstIndex(where: { $0["ID"]?.id == UInt(match.1) }) else {
+                    return .init(status: 404, body: Fixture.error("NOT_FOUND"))
+                }
+                state.completions.remove(at: index)
+                return .init(status: 200, body: Fixture.json(["message": "Reminder completion deleted"]))
+            }
         }
         if let match = route.wholeMatch(of: /POST contacts\/(\d+)\/reminders/) {
             return create(request, owner: Int(match.1) ?? 0)
@@ -148,7 +170,14 @@ private final class ReminderTable: Sendable {
     private func complete(_ id: UInt, skip: Bool) -> StubServer.Reply {
         state.withLock { state in
             guard var reminder = state.reminders[id] else { return .init(status: 404, body: Fixture.error("NOT_FOUND")) }
-            if !skip { state.completions.append(id) }
+            if !skip {
+                state.nextCompletionID += 1
+                var completion = jsonObject(Fixture.completion(
+                    Int(state.nextCompletionID), of: Int(id), owner: 0, message: "", at: Date.now.formatted(.iso8601)))
+                completion["contact_id"] = reminder["contact_id"]
+                completion["message"] = reminder["message"]
+                state.completions.append(completion)
+            }
             let action = skip ? "skipped" : "completed"
             guard case .string(let recurrence)? = reminder["recurrence"], recurrence != "once" else {
                 state.reminders[id] = nil
@@ -186,12 +215,16 @@ private final class ReminderTable: Sendable {
     }
 
     private static func id(of reminder: JSONObject) -> UInt {
-        if case .integer(let id)? = reminder["ID"] { UInt(id) } else { 0 }
+        reminder["ID"]?.id ?? 0
     }
 
     private static func owner(of reminder: JSONObject) -> UInt? {
-        if case .integer(let id)? = reminder["contact_id"] { UInt(id) } else { nil }
+        reminder["contact_id"]?.id
     }
+}
+
+private extension JSONValue {
+    var id: UInt? { if case .integer(let id) = self { UInt(id) } else { nil } }
 }
 
 extension ReminderServer {

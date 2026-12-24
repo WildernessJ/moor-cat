@@ -272,6 +272,22 @@ extension MeerkatClient {
         }
     }
 
+    /// `DELETE /reminder-completions/:id`. A 404 is success: gone is the goal.
+    ///
+    /// Not an `EditableResource`, and no fresh GET first: ADR-0004 governs writes that send a body
+    /// built from a record. This sends none, and Meerkat has no write that changes a completion, so
+    /// there is no edit it could lose. Try Again after any failure, `.outcomeUnknown` too, is a
+    /// plain resend.
+    func deleteReminderCompletion(_ id: UInt) async throws(SendFailure) {
+        do throws(MeerkatError) {
+            _ = try await send("reminder-completions/\(id)", method: "DELETE", query: [], accept: "application/json")
+        } catch .notFound {
+            return
+        } catch {
+            throw SendFailure(error)
+        }
+    }
+
     /// ADR-0011 step 1. 404 is `.notFound`.
     func fetch<R: EditableResource>(_: R.Type, _ key: R.Key) async throws(MeerkatError) -> ServerCopy<R> {
         switch R.locate(key) {

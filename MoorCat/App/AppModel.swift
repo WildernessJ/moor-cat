@@ -213,6 +213,13 @@ final class AppModel {
         }
     }
 
+    /// Nil when signed out or the snapshot doesn't hold the contact. Nothing lands: the snapshot
+    /// holds no history (ADR-0020).
+    func reminderHistory(for id: ContactID) -> ReminderHistory? {
+        guard let account, snapshot?.directory.person(id) != nil else { return nil }
+        return ReminderHistory(contact: id, client: account.client)
+    }
+
     /// The local thumbnail stands until the next refresh brings Meerkat's own. The uploaded photo
     /// goes into the photo store under its new name first, so the page shows it without a download.
     private func landPhoto(_ ref: PhotoRef, _ upload: PhotoUpload, of id: ContactID, for credentials: Credentials) async {

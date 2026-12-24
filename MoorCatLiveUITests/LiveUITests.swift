@@ -336,7 +336,8 @@ final class LiveUITests: XCTestCase {
     }
 
     /// #78: Add Reminder on a contact, then a swipe Complete on the Reminders tab. A `once`
-    /// reminder is deleted when completed, so the test leaves nothing behind when it passes.
+    /// reminder is deleted when completed. #158: its completion then shows on the contact page, and
+    /// the test deletes it there, so a passing run leaves nothing behind.
     @MainActor
     func testReminderAddAndComplete() throws {
         let env = ProcessInfo.processInfo.environment.filter { !$0.value.isEmpty }
@@ -396,6 +397,33 @@ final class LiveUITests: XCTestCase {
         XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: gone, object: agenda)], timeout: 15),
                        .completed, "completing a once reminder removes its row; delete \"\(message)\" by hand if not")
         attach("r4 completed")
+
+        app.tabBars.buttons["Contacts"].tap()
+        backToList(app)
+        rows.firstMatch.tap()
+        let completed = app.descendants(matching: .any).matching(identifier: "reminder-completion-row")
+            .matching(mine).firstMatch
+        let tabBar = app.tabBars.firstMatch
+        func reachable() -> Bool {
+            completed.exists && completed.isHittable && !completed.frame.intersects(tabBar.frame)
+        }
+        // The first swipe waits for the history's download; the newest completion is the first row.
+        _ = completed.waitForExistence(timeout: 5)
+        for _ in 0..<20 where !reachable() { app.collectionViews.firstMatch.swipeUp(velocity: .slow) }
+        XCTAssertTrue(reachable(), "the completed reminder on the contact page; delete \"\(message)\" in Meerkat if not")
+        guard reachable() else { return }
+        attach("r5 completed reminder on the contact page")
+        completed.swipeLeft()
+        let delete = app.buttons["Delete"].firstMatch
+        XCTAssertTrue(delete.waitForExistence(timeout: 3), "Delete behind a trailing swipe")
+        delete.tap()
+        let confirm = detail("reminder-completion-confirm-delete", app)
+        XCTAssertTrue(confirm.waitForExistence(timeout: 3), "Delete asks first; delete \"\(message)\" in Meerkat if not")
+        attach("r6 confirm delete")
+        confirm.tap()
+        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: gone, object: completed)], timeout: 15),
+                       .completed, "deleting removes the row; delete \"\(message)\" in Meerkat if not")
+        attach("r7 completion deleted")
     }
 
     /// #79: Add Activity on a contact, then delete it from its editor, so a passing run leaves

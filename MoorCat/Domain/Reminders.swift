@@ -83,3 +83,13 @@ struct ContactReminders: Hashable, Sendable {
 
     func removing(_ id: UInt) -> ContactReminders { ContactReminders(reminders.filter { $0.id != id }) }
 }
+
+/// Meerkat's record of one completed reminder. It stays when the reminder is deleted. `completedAt`
+/// is the moment itself, not a day stored as midnight UTC, so its day is the user's local day.
+struct ReminderCompletion: Identifiable, Hashable, Sendable, TimelineEntry {
+    let id: UInt
+    let message: String
+    let completedAt: Date
+
+    var date: Date { completedAt }
+}

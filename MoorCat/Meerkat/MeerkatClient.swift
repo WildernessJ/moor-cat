@@ -277,6 +277,13 @@ struct MeerkatClient: Sendable {
         Journal(try await allPages("notes", query: [], as: WireNotePage.self).map(Note.init(wire:)))
     }
 
+    /// `GET /contacts/:id/reminder-completions`, newest first and not paged. 404 is `.notFound`.
+    /// Not part of `snapshot()`: only this per-contact endpoint sends completions (ADR-0020).
+    func reminderCompletions(of id: ContactID) async throws(MeerkatError) -> [ReminderCompletion] {
+        try await get("contacts/\(id.rawValue)/reminder-completions", query: [], as: WireCompletionList.self)
+            .completions.map(ReminderCompletion.init(wire:)).newestFirst()
+    }
+
     private func allPages<Page: WirePage>(_ path: String, query: [URLQueryItem], as _: Page.Type)
         async throws(MeerkatError) -> [Page.Item] {
         var items: [Page.Item] = []
@@ -595,6 +602,16 @@ private struct WireReminder: Decodable {
     let reoccur_from_completion: Bool?
 }
 
+private struct WireCompletionList: Decodable {
+    let completions: [WireCompletion]
+}
+
+private struct WireCompletion: Decodable {
+    let ID: UInt
+    let message: String
+    let completed_at: WireTime
+}
+
 private struct WireActivity: Decodable {
     let ID: UInt
     let title: String
@@ -764,6 +781,12 @@ private extension Thumbnail {
 
 private extension Note {
     init(wire: WireNote) { self.init(id: wire.ID, date: wire.date.date, content: wire.content) }
+}
+
+private extension ReminderCompletion {
+    init(wire: WireCompletion) {
+        self.init(id: wire.ID, message: wire.message, completedAt: wire.completed_at.date)
+    }
 }
 
 private extension Activity {

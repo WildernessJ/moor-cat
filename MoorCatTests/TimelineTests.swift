@@ -83,6 +83,54 @@ import Testing
         #expect(item.people.map(\.displayName) == ["Grace Smith", "Alan Smith"])
     }
 
+    @Test func westOfUTCACompletionSortsByTheLocalDayItShows() throws {
+        let newYork = try #require(TimeZone(identifier: "America/New_York"))
+        // 20:00 on 23 December in New York, an instant after the midnight UTC that starts the 24th.
+        let items = contactTimeline(
+            notes: ContactNotes([note(1, "2026-12-24T00:00:00Z"), note(2, "2026-12-23T00:00:00Z")]), activities: [],
+            completions: [completion(3, "2026-12-24T01:00:00Z")], timeZone: newYork
+        )
+        #expect(items.map(\.id) == [.note(1), .completion(3), .note(2)])
+    }
+
+    @Test func eastOfUTCACompletionSortsByTheLocalDayItShows() throws {
+        let tokyo = try #require(TimeZone(identifier: "Asia/Tokyo"))
+        // 08:00 on 24 December in Tokyo, an instant before the midnight UTC that starts the 24th.
+        let items = contactTimeline(
+            notes: ContactNotes([note(1, "2026-12-24T00:00:00Z"), note(2, "2026-12-23T00:00:00Z")]),
+            activities: [activity(4, "2026-12-23T23:30:00Z")],
+            completions: [completion(3, "2026-12-23T23:00:00Z")], timeZone: tokyo
+        )
+        #expect(items.map(\.id) == [.note(1), .completion(3), .activity(4), .note(2)])
+    }
+
+    @Test func atTheSameInstantNotesThenActivitiesThenCompletionsEachByIdDescending() {
+        let day = "2026-05-01T00:00:00Z"
+        let expected: [TimelineItem.ID] = [
+            .note(5), .note(2), .activity(7), .activity(3), .completion(9), .completion(5),
+        ]
+        let completions = [completion(5, day), completion(9, day)]
+        for completions in [completions, completions.reversed()] {
+            let items = contactTimeline(
+                notes: ContactNotes([note(2, day), note(5, day)]), activities: [activity(3, day), activity(7, day)],
+                completions: completions, timeZone: .gmt
+            )
+            #expect(items.map(\.id) == expected)
+        }
+    }
+
+    @Test func onTheSameDayTheLaterCompletionComesFirst() {
+        let items = contactTimeline(
+            notes: ContactNotes([note(1, "2026-05-01T00:00:00Z")]), activities: [],
+            completions: [completion(8, "2026-05-01T09:00:00Z"), completion(2, "2026-05-01T18:00:00Z")], timeZone: .gmt
+        )
+        #expect(items.map(\.id) == [.completion(2), .completion(8), .note(1)])
+    }
+
+    private func completion(_ id: UInt, _ date: String) -> ReminderCompletion {
+        ReminderCompletion(id: id, message: "c\(id)", completedAt: try! Date.ISO8601FormatStyle().parse(date))
+    }
+
     private func note(_ id: UInt, _ date: String, _ content: String? = nil) -> Note {
         Note(id: id, date: try! Date.ISO8601FormatStyle().parse(date), content: content ?? "n\(id)")
     }
