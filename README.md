@@ -28,7 +28,8 @@ The screenshots show made-up people from a test server.
 
 ## What it does
 
-- **Contacts.** Search by name, email, phone number or relative. Filter the list by circle.
+- **Contacts.** Search by name, email, phone number or relative. Filter the list by circle,
+  and sort it by name or by when each contact was added.
   Archive and unarchive a contact. A filter shows archived contacts.
 - **Contact pages.** Phone numbers, emails, addresses (opened in the maps app you choose), web
   links, custom fields, the profile photo, employment history, notes, activities, reminders and

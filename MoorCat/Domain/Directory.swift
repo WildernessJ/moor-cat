@@ -282,6 +282,25 @@ struct ContactPage: Sendable {
     let activities: [ActivityEntry]
 }
 
+/// The contact list's order, in the menu's order. Meerkat's web app sorts by the same keys, and also
+/// at random, which Moor Cat leaves out. The raw values are stored in UserDefaults: never rename one.
+enum ContactSort: String, CaseIterable, Hashable, Sendable {
+    case nameAscending = "name-asc"
+    case nameDescending = "name-desc"
+    /// By id, as the web app does: a contact added later has a higher one.
+    case newestFirst = "id-desc"
+    case oldestFirst = "id-asc"
+
+    var name: String {
+        switch self {
+        case .nameAscending: "Name A–Z"
+        case .nameDescending: "Name Z–A"
+        case .newestFirst: "Recently Added"
+        case .oldestFirst: "Oldest First"
+        }
+    }
+}
+
 struct Directory: Sendable {
     /// De-duplicated, in input order: incoming ties follow this order, so a copy rebuilt with
     /// `Directory(people:rows:)` needs it as it is.
@@ -355,15 +374,26 @@ struct Directory: Sendable {
 
     /// With a circle, only its members; the circle name must match exactly. An empty query lists
     /// archived contacts only with `includeArchived`, in their place; a search lists them after the others.
-    func search(_ query: String, circle: String? = nil, includeArchived: Bool = false) -> [Person] {
+    func search(_ query: String, circle: String? = nil, includeArchived: Bool = false,
+                sort: ContactSort = .nameAscending) -> [Person] {
         let tokens = Self.fold(query).split(whereSeparator: \.isWhitespace)
-        let people = circle.map { circle in self.people.filter { $0.circles.contains(circle) } } ?? self.people
+        let sorted = people(in: sort)
+        let people = circle.map { circle in sorted.filter { $0.circles.contains(circle) } } ?? sorted
         guard !tokens.isEmpty else { return includeArchived ? people : people.filter { !$0.isArchived } }
         let hits = people.filter { person in
             let key = searchKeys[person.id] ?? ""
             return tokens.allSatisfy { key.contains($0) }
         }
         return hits.filter { !$0.isArchived } + hits.filter(\.isArchived)
+    }
+
+    private func people(in sort: ContactSort) -> [Person] {
+        switch sort {
+        case .nameAscending: people
+        case .nameDescending: people.reversed()
+        case .newestFirst: people.sorted { $0.id > $1.id }
+        case .oldestFirst: people.sorted { $0.id < $1.id }
+        }
     }
 
     func page(for id: ContactID) -> ContactPage? {

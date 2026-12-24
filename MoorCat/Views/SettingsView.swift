@@ -13,6 +13,12 @@ extension AppStorage where Value == ContactHistoryLayout {
     init() { self.init(wrappedValue: .separate, "contact-history-layout") }
 }
 
+extension AppStorage where Value == ContactSort {
+    /// The one place that names the contact list order's key and default. A stored value that no
+    /// case matches reads as name A–Z.
+    init() { self.init(wrappedValue: .nameAscending, "contact-sort") }
+}
+
 extension EnvironmentValues {
     @Entry var installedMaps: InstalledMaps = .appleOnly
     /// Opens the one Settings sheet, which the root presents above the tabs, so a Tabs switch

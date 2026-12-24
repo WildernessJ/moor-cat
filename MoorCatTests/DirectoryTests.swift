@@ -223,6 +223,21 @@ import Testing
         #expect(directory.search("bobby").map(\.id) == [id(2)])
     }
 
+    @Test(arguments: [
+        (ContactSort.nameAscending, [2, 4, 3, 1], [2, 3, 4]),
+        (.nameDescending, [1, 3, 4, 2], [3, 2, 4]),
+        (.newestFirst, [4, 3, 2, 1], [3, 2, 4]),
+        (.oldestFirst, [1, 2, 3, 4], [2, 3, 4]),
+    ])
+    func theSortOrdersTheListAndASearchStillPutsArchivedLast(sort: ContactSort, all: [UInt], hits: [UInt]) {
+        let directory = Directory(people: [
+            person(3, "Bianca"), person(1, "Zoe"), person(4, "Bea", archived: true), person(2, "ab"),
+        ], rows: [])
+        #expect(directory.search("", includeArchived: true, sort: sort).map(\.id.rawValue) == all)
+        #expect(directory.search("b", sort: sort).map(\.id.rawValue) == hits)
+        #expect(directory.search("", sort: sort).map(\.id.rawValue) == all.filter { $0 != 4 })
+    }
+
     @Test func searchListsArchivedMatchesLast() {
         let directory = Directory(people: [
             person(1, "Anna", archived: true), person(2, "Anne"), person(3, "Bea"),
