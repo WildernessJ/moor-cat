@@ -217,8 +217,12 @@ struct MeerkatClient: Sendable {
     /// The app's one download. One request at a time, because Meerkat's rate limit counts them
     /// all; the first failed request throws, so no caller gets half a snapshot.
     func snapshot() async throws(MeerkatError) -> Snapshot {
-        let fieldSettings = try await fieldSettings()
+        var fieldSettings = try await fieldSettings()
         let contacts = try await contacts()
+        // Meerkat after 1.8.0 has no anniversary field and ignores one in a write (#150).
+        if !contacts.isEmpty, contacts.allSatisfy({ $0.anniversary == nil }) {
+            fieldSettings = fieldSettings.without(.anniversary)
+        }
         let journal = try await journal()
         return Snapshot(directory: Self.directory(of: contacts), journal: journal, fieldSettings: fieldSettings,
                         fetchedAt: .now)
@@ -530,7 +534,7 @@ private struct WireContact: Decodable {
     let role: String
     let work_information: String
     let gender: String
-    let anniversary: String
+    let anniversary: String?
     let is_deceased: Bool
     let deceased_date: String
     let how_we_met: String
@@ -722,7 +726,7 @@ private extension Person {
                 role: wire.role,
                 workInformation: wire.work_information,
                 gender: wire.gender,
-                anniversary: PartialDate(meerkat: wire.anniversary),
+                anniversary: wire.anniversary.flatMap(PartialDate.init(meerkat:)),
                 isDeceased: wire.is_deceased,
                 deceasedDate: PartialDate(meerkat: wire.deceased_date),
                 howWeMet: wire.how_we_met,

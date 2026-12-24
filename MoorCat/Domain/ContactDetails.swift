@@ -39,6 +39,10 @@ struct FieldSettings: Hashable, Sendable {
         self.customFieldNames = customFieldNames
     }
 
+    func without(_ field: ContactField) -> FieldSettings {
+        FieldSettings(enabled: enabled.subtracting([field]), customFieldNames: customFieldNames)
+    }
+
     /// The birthday to show, or nil when the account switched the birthday field off. This covers
     /// relatives' birthdays too, which Meerkat's web UI shows whatever the setting (#60).
     func shownBirthday(_ birthday: PartialDate?) -> PartialDate? {

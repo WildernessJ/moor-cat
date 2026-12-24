@@ -112,6 +112,8 @@ struct ServerCopy<R: EditableResource>: Equatable, Sendable {
         self.record = record
     }
 
+    func hasKey(_ key: String) -> Bool { record[key] != nil }
+
     /// What "differs" means for the conflict check: any key outside `R.expansionKeys` added,
     /// removed or changed. `UpdatedAt` counts on purpose: any write since the screen opened is a
     /// conflict, even one to a field the app doesn't show.

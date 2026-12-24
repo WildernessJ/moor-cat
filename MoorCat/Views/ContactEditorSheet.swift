@@ -95,7 +95,7 @@ struct ContactEditorSheet: View {
                     }
                 }
             }
-            if shows(.anniversary) {
+            if shows(.anniversary) && editor.offersAnniversary {
                 Section("Anniversary") {
                     PartialDateRows(title: "Anniversary", date: $editor.draft.anniversary, id: "anniversary")
                 }

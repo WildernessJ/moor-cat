@@ -73,6 +73,15 @@ private func adaDraft() throws -> ContactDraft {
         #expect(ContactResource.parse(broken) == nil)
     }
 
+    @Test func aContactWithoutTheAnniversaryKeyOpensAndNeverSendsIt() throws {
+        var record = jsonObject(ada())
+        record["anniversary"] = nil
+        let base = ContactResource.draft(of: try #require(ContactResource.parse(record)))
+        var draft = base
+        draft.nickname = "Enchantress"
+        #expect(ContactResource.edits(draft, from: base) == ["nickname": .string("Enchantress")])
+    }
+
     @Test func anEmptyCustomFieldIsNoCustomField() throws {
         let person = try #require(ContactResource.parse(jsonObject(ada(["custom_fields": ["Pet": "", "Retired Field": "kept"]]))))
         #expect(ContactResource.draft(of: person).customFields == ["Retired Field": "kept"])
@@ -483,6 +492,38 @@ private func adaDraft() throws -> ContactDraft {
         #expect(after.details.employment == before.details.employment)
         #expect(after.thumbnail == before.thumbnail)
         #expect(after.photo == before.photo)
+    }
+
+    @Test func theOpenedCopyDecidesWhetherToOfferAnAnniversary() async throws {
+        let server = ContactServer(contacts: [ada()])
+        let model = await signedIn(server)
+        let before = try #require(model.editor(EditTarget<ContactResource>.existing(adaID)))
+        await before.open()
+        #expect(before.offersAnniversary)
+
+        server.edit(3) { $0["anniversary"] = nil }
+        let after = try #require(model.editor(EditTarget<ContactResource>.existing(adaID)))
+        await after.open()
+        #expect(model.snapshot?.fieldSettings.enabled.contains(.anniversary) == true)
+        #expect(!after.offersAnniversary)
+    }
+
+    @Test func anAnniversaryTypedBeforeTheServerDroppedTheFieldIsAConflict() async throws {
+        let server = ContactServer(contacts: [ada()])
+        let model = await signedIn(server)
+        let editor = try #require(model.editor(EditTarget<ContactResource>.existing(adaID)))
+        await editor.open()
+        editor.draft.anniversary = PartialDate(CalendarDay(1835, 7, 8), yearKnown: true)
+        server.edit(3, touch: false) { $0["anniversary"] = nil }
+        await model.refresh()
+
+        await editor.save()
+        #expect(editor.alert == .changed)
+        #expect(server.writes.isEmpty)
+
+        editor.reload()
+        #expect(!editor.offersAnniversary)
+        #expect(editor.draft.anniversary == nil)
     }
 
     @Test func aNewContactNeedsAFirstNameThenLandsInTheDirectory() async throws {
