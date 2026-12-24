@@ -95,4 +95,16 @@ schemes:
         MoorCatLiveUITests: [test]
     test:
       targets:
-        - MoorCatLiveUITests
+        - name: MoorCatLiveUITests
+          skippedTests: [ScreenshotTests]
+
+  # App Store screenshots (#117). Run it with `make screenshots`, which sets up the simulator.
+  MoorCatScreenshots:
+    build:
+      targets:
+        MoorCat: all
+        MoorCatLiveUITests: [test]
+    test:
+      targets:
+        - name: MoorCatLiveUITests
+          selectedTests: [ScreenshotTests]

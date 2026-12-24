@@ -91,6 +91,13 @@ WildernessJ/moor-cat (public since 2026-12-19); MIT license (ADR-0001). Meant fo
   flag makes the live UI test add a reminder and complete it with a swipe, and add an activity and
   delete it. Writes are off by default because live-check is sometimes pointed at a server with
   real data.
+- **App Store screenshots:** `make screenshots` (`MEERKAT_URL` and `MEERKAT_TOKEN` of the seeded dev
+  server) runs `ScreenshotTests` on a new iPhone 17 Pro Max simulator, deletes the simulator, and
+  replaces `build/AppStoreShots/` with shots 01 to 09 (1320×2868) when all nine exist (#117). Look
+  at each shot before you upload it: the scroll positions depend on the seeded contact Inés Park,
+  and the Birthdays and Reminders shots change with the date. The scheme is `MoorCatScreenshots`;
+  `make live-ui-test` skips this test. For the 6.3-inch slot, scale copies to 1206×2622 with
+  `sips -z 2622 1206`.
 - **Test data:** `make seed-dev` fills an empty Meerkat account with made-up contacts, links,
   notes, activities, reminders, jobs and pictures (`SEED_CONTACTS`, default 1000). It refuses an
   account that holds data. The same seed gives the same data. At Meerkat's rate limit, 1,000
