@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 import Testing
 @testable import MoorCat
 
@@ -338,5 +339,57 @@ private func opened(_ server: RelationshipServer, _ id: UInt)
         #expect(deleting.phase == .finished)
         #expect(model.directory.page(for: alice)?.outgoing.isEmpty == true)
         #expect(server.row(saved.id) == nil)
+    }
+    /// Meerkat's web app splits a typed name the same way.
+    @Test func aNewContactStartsFromTheTypedPersonAndABlankOneFromALinkedDraft() {
+        var draft = RelationshipDraft(label: "Friend", linked: nil, name: "  Ana Maria  Cruz ", gender: "female",
+                                      birthday: PartialDate(meerkat: "--06-01"))
+        #expect(draft.newContact == ContactDraft(firstName: "Ana", lastName: "Maria Cruz", gender: "female",
+                                                 birthday: PartialDate(meerkat: "--06-01")))
+        draft.name = " "
+        #expect(draft.newContact.firstName.isEmpty)
+
+        draft.link(to: person(4))
+        #expect(draft.newContact == ContactDraft())
+    }
+
+    /// #159: the contact lands first, so a relationship that then fails retries alone. The timed-out
+    /// POST landed, and the save finds its row.
+    @Test(arguments: [URLError.Code.notConnectedToInternet, .timedOut])
+    func aFailedRelationshipAfterANewContactRetriesWithoutASecondContact(code: URLError.Code) async throws {
+        let failures = Mutex(1)
+        let server = RelationshipServer(rows: [], contacts: people) { request, meerkat in
+            let isRelationshipPost = request.httpMethod == "POST" && StubServer.path(request).hasSuffix("/relationships")
+            let fails = isRelationshipPost && failures.withLock { left in
+                defer { left = max(0, left - 1) }
+                return left > 0
+            }
+            if fails && code == .notConnectedToInternet { throw URLError(code) }
+            let reply = try meerkat(request)
+            if fails { throw URLError(code) }
+            return reply
+        }
+        let model = await signedIn(server)
+        let editor = try #require(model.editor(EditTarget<RelationshipResource>.new(in: alice)))
+        editor.draft.label = "Friend"
+        editor.draft.name = "Frank Smith"
+
+        let contact = try #require(model.editor(EditTarget<ContactResource>.new(in: NoParent())))
+        contact.draft = editor.draft.newContact
+        #expect(contact.canSave, "a filled-in name is enough to save")
+        await contact.save()
+        let frank = try #require(contact.savedKey)
+        editor.draft.link(to: try #require(model.directory.person(frank)))
+        await editor.save()
+        if code == .notConnectedToInternet {
+            #expect(editor.alert == .failed(.unreachable(code), .save))
+            #expect(editor.draft.linked == frank, "the form keeps the new contact")
+            await editor.retry(.save)
+        }
+
+        #expect(editor.phase == .finished)
+        #expect(server.writes.filter { $0 == "POST /api/v1/contacts" }.count == 1)
+        #expect(model.directory.page(for: alice)?.outgoing.map(\.other.displayName) == ["Frank Smith"])
+        #expect(model.directory.page(for: frank)?.incoming.map(\.caption) == ["Friend of"])
     }
 }

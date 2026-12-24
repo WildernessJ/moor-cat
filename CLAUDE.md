@@ -94,7 +94,8 @@ WildernessJ/moor-cat (public since 2026-12-19); MIT license (ADR-0001). Meant fo
   a plain `DELETE /contacts/:id`; `MEERKAT_WRITES_ONLY=1` stops after that. The same
   flag makes the live UI test add a reminder, complete it with a swipe and delete its record on the
   contact page (#158), add an activity on a contact
-  and delete it, and add one with no people on the Activities tab and delete it (#157). Writes are off by default because live-check is sometimes pointed at a server with
+  and delete it, add one with no people on the Activities tab and delete it (#157), and add a
+  relationship whose contact it makes in the picker, then delete both (#159). Writes are off by default because live-check is sometimes pointed at a server with
   real data.
 - **App Store screenshots:** `make screenshots` (`MEERKAT_URL` and `MEERKAT_TOKEN` of the seeded dev
   server) runs `ScreenshotTests` on a new iPhone 17 Pro Max simulator, deletes the simulator, and

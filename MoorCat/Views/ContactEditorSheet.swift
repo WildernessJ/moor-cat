@@ -5,6 +5,8 @@ import SwiftUI
 /// `NoteEditorSheet`, the editor owns every request, and Save and Delete run in their own `Task`.
 struct ContactEditorSheet: View {
     @Bindable var editor: RecordEditor<ContactResource>
+    /// False where no page can show the reminder's progress and alert.
+    var offersBirthdayReminder = true
     /// Gets the saved contact's id before the sheet closes, and whether a new contact's birthday
     /// reminder switch was on.
     var onSaved: (ContactID, _ addsBirthdayReminder: Bool) -> Void = { _, _ in }
@@ -89,7 +91,7 @@ struct ContactEditorSheet: View {
             if shows(.birthday) {
                 Section("Birthday") {
                     PartialDateRows(title: "Birthday", date: $editor.draft.birthday, id: "birthday")
-                    if editor.isNew, editor.draft.birthday != nil {
+                    if offersBirthdayReminder, editor.isNew, editor.draft.birthday != nil {
                         Toggle("Birthday Reminder", isOn: $addsBirthdayReminder)
                             .accessibilityIdentifier("contact-editor-birthday-reminder")
                     }

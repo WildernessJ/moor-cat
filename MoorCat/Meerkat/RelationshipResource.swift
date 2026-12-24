@@ -27,6 +27,16 @@ struct RelationshipDraft: Equatable, Sendable {
         gender = ""
         birthday = nil
     }
+
+    /// The new-contact form's start for this person: the typed name, gender and birthday, which
+    /// `link(to:)` then clears here. As the web UI does, the first word is the first name. Blank
+    /// for a linked draft, whose name is the other contact's.
+    var newContact: ContactDraft {
+        guard linked == nil else { return ContactDraft() }
+        let words = name.split(whereSeparator: \.isWhitespace)
+        return ContactDraft(firstName: words.first.map(String.init) ?? "",
+                            lastName: words.dropFirst().joined(separator: " "), gender: gender, birthday: birthday)
+    }
 }
 
 enum RelationshipResource: EditableResource {

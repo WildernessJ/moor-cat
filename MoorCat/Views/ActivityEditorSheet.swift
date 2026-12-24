@@ -100,6 +100,12 @@ struct ParticipantPicker: View {
     var single = false
     /// Never offered, such as the contact a relationship belongs to.
     var excluded: Set<ContactID> = []
+    /// Makes the editor for the New Contact row; without it there is no such row. The
+    /// contact it saves is chosen, as a tap on its row would.
+    var newContactEditor: (() -> RecordEditor<ContactResource>?)?
+    @State private var newContact: RecordEditor<ContactResource>?
+    /// The sheet saved a contact; the picker closes once the sheet is gone.
+    @State private var created = false
     @State private var query = ""
     /// The people chosen when the picker opened. Fixed, so ticking a row doesn't move it.
     @State private var pinned: Set<ContactID>?
@@ -108,6 +114,10 @@ struct ParticipantPicker: View {
         let choices = ParticipantChoices(directory: model.directory, pinned: pinned ?? chosen, query: query)
         let others = choices.others.filter { !excluded.contains($0.id) }
         List {
+            if let newContactEditor {
+                Button("New Contact", systemImage: "plus") { newContact = newContactEditor() }
+                    .accessibilityIdentifier("participant-new-contact")
+            }
             if !choices.pinned.isEmpty || !choices.unknown.isEmpty {
                 Section {
                     ForEach(choices.pinned) { row($0) }
@@ -125,6 +135,14 @@ struct ParticipantPicker: View {
         .overlay {
             if !query.isEmpty && choices.pinned.isEmpty && others.isEmpty {
                 ContentUnavailableView.search(text: query)
+                    // The New Contact row stays under it.
+                    .allowsHitTesting(false)
+            }
+        }
+        .sheet(item: $newContact, onDismiss: { if created { dismiss() } }) { editor in
+            ContactEditorSheet(editor: editor, offersBirthdayReminder: false) { id, _ in
+                chosen = single ? [id] : chosen.union([id])
+                created = true
             }
         }
         .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Name, email or phone")
