@@ -28,8 +28,7 @@ Jason, 2026-12-18: ship the public 1.0, whatever upstream does. Do the groups in
 1. Approval: when App Review answers, record it on `[session]` #29 and close it. On approval, run
    `gh release edit v1.0.0 --prerelease=false`, close `[session]` #120, Jason releases 1.0 in App
    Store Connect, and tear down the demo server (`CLAUDE.local.md`). On rejection, fix and resubmit.
-2. 1.1: `[session]` #126 parity groups B and C; `[session]` #117 commit the App Store
-   screenshot test.
+2. 1.1: `[session]` #126 parity groups B and C.
 3. iOS integration (Later): `[pstack]` #143 widgets and `[pstack]` #142 App Intents first (they
    share the App Group and Keychain access group question); then `[pstack]` #140 Spotlight and
    `[session]` #141 share a contact card.
@@ -55,8 +54,7 @@ Jason, 2026-12-18: ship the public 1.0, whatever upstream does. Do the groups in
 - New contact on a server without `anniversary` that no refresh has seen yet: a typed date is lost
   with no warning, and Try Again after a lost reply can make a second contact (comment on #150).
 - The Reminders badge (#61) changing at local midnight in a running app.
-- Live UI test flakes, not filed: the Settings Timeline switch once staying off
-  (2026-12-13), and the Birthdays step's "Relationships" heading.
+- Live UI test flake, not filed: the Birthdays step's "Relationships" heading.
 - Large text: a long organization cut off in the job editor (PR #111, not filed).
 - No live-check has run against Jason's real data, only phone spot checks (2026-12-07).
 - Whether Jason's servers set `TRUSTED_PROXIES`: all clients may share one rate-limit bucket.
