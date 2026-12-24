@@ -440,6 +440,10 @@ final class LiveUITests: XCTestCase {
 
         let mine = app.descendants(matching: .any).matching(identifier: "activity-row")
             .matching(NSPredicate(format: "label CONTAINS %@", title)).firstMatch
+        XCTAssertTrue(field.waitForNonExistence(timeout: 15), "saving closes the editor")
+        // The newest activity is the first, and the page can be scrolled past it: a List builds only
+        // the rows near the screen.
+        for _ in 0..<15 where !mine.exists { app.collectionViews.firstMatch.swipeDown(velocity: .slow) }
         XCTAssertTrue(mine.waitForExistence(timeout: 15), "the saved activity shows on the contact page")
         guard mine.exists else { return }
         for _ in 0..<15 where !mine.isHittable { app.collectionViews.firstMatch.swipeUp() }
