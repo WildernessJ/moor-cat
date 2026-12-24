@@ -265,10 +265,11 @@ struct Tie: Identifiable, Hashable, Sendable {
     }
 }
 
-/// An activity as one participant's page shows it: the other participants, in display order.
-struct ContactActivity: Identifiable, Hashable, Sendable {
+/// An activity with the participants to show beside it, in display order. On a contact's page,
+/// `people` leaves that contact out.
+struct ActivityEntry: Identifiable, Hashable, Sendable {
     let activity: Activity
-    let others: [Person]
+    let people: [Person]
 
     var id: UInt { activity.id }
 }
@@ -278,7 +279,7 @@ struct ContactPage: Sendable {
     let outgoing: [Tie]
     let incoming: [Tie]
     /// Newest first.
-    let activities: [ContactActivity]
+    let activities: [ActivityEntry]
 }
 
 struct Directory: Sendable {
@@ -377,14 +378,35 @@ struct Directory: Sendable {
             .map { row in
                 Tie(rowID: row.id, direction: .incoming, label: row.label, other: resolve(row.owner, row))
             }
-        let activities = (activitiesByParticipant[id] ?? []).map { activity in
-            ContactActivity(
-                activity: activity,
-                others: activity.participants.subtracting([id]).compactMap { peopleByID[$0] }
-                    .sorted { (displayRank[$0.id] ?? 0) < (displayRank[$1.id] ?? 0) }
-            )
-        }
+        let activities = (activitiesByParticipant[id] ?? []).map { entry($0, excluding: id) }
         return ContactPage(person: person, outgoing: outgoing, incoming: incoming, activities: activities)
+    }
+
+    /// Every activity whose title, description, location or participants' names hold the query,
+    /// newest first. Folded like `Journal.matching`. A name counts as it shows, with the nickname,
+    /// and as first and last name alone.
+    func activityEntries(matching query: String) -> [ActivityEntry] {
+        let entries = activities.map { entry($0) }
+        let folded = Self.fold(query.trimmingCharacters(in: .whitespacesAndNewlines))
+        guard !folded.isEmpty else { return entries }
+        return entries.filter { entry in
+            let activity = entry.activity
+            let fields = [activity.title, activity.description, activity.location]
+                + entry.people.flatMap { [$0.displayName, $0.firstLastName] }
+            return Self.fold(fields.joined(separator: "\n")).contains(folded)
+        }
+    }
+
+    func activityEntry(_ id: UInt) -> ActivityEntry? {
+        activities.first { $0.id == id }.map { entry($0) }
+    }
+
+    private func entry(_ activity: Activity, excluding contact: ContactID? = nil) -> ActivityEntry {
+        ActivityEntry(
+            activity: activity,
+            people: activity.participants.filter { $0 != contact }.compactMap { peopleByID[$0] }
+                .sorted { (displayRank[$0.id] ?? 0) < (displayRank[$1.id] ?? 0) }
+        )
     }
 
     /// Nil when the contact isn't in the directory.

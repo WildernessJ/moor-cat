@@ -84,6 +84,7 @@ private final class ReminderTable: Sendable {
         let method = request.httpMethod ?? "GET"
         let route = "\(method) " + StubServer.path(request).replacingOccurrences(of: "/api/v1/", with: "")
         if route == "GET users/me" { return .init(status: 200, body: Fixture.me) }
+        if route == "GET activities" { return .init(status: 200, body: Fixture.activities([])) }
         if route == "GET notes" { return .init(status: 200, body: Fixture.journal([])) }
         let all = Array(state.withLock { $0.reminders.values })
         if route == "GET contacts" {

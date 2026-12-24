@@ -4,7 +4,7 @@ import Foundation
 /// blank note can't be an entry.
 enum TimelineItem: Identifiable, Hashable, Sendable {
     case note(NoteRow)
-    case activity(ContactActivity)
+    case activity(ActivityEntry)
 
     /// Note and activity ids come from different tables and can be equal.
     enum ID: Hashable, Sendable {
@@ -30,7 +30,7 @@ enum TimelineItem: Identifiable, Hashable, Sendable {
 /// Meerkat's web timeline order (ContactDetailPage.tsx, v1.8.0, stable-sorts notes then activities
 /// by date, each already `date DESC, id DESC`): date DESC, then notes before activities, then id
 /// DESC. A total order, so the input order never matters.
-func contactTimeline(notes: ContactNotes, activities: [ContactActivity]) -> [TimelineItem] {
+func contactTimeline(notes: ContactNotes, activities: [ActivityEntry]) -> [TimelineItem] {
     let noteItems = noteRows(notes).map(TimelineItem.note)
     return (noteItems + activities.map(TimelineItem.activity)).sorted { a, b in
         if a.date != b.date { return a.date > b.date }

@@ -46,25 +46,30 @@ private func opened(_ server: ActivityServer) async throws -> (MeerkatClient, Se
     }
 
     @Test func aNewActivityStartsWithThePagesContactChosen() {
-        let draft = ActivityResource.newDraft(in: alice, today: .now)
+        let draft = ActivityResource.newDraft(in: .contact(alice), today: .now)
         #expect(draft == ActivityDraft(title: "", day: CalendarDay(.now, in: .current), location: "", description: "",
                                        participants: [alice]))
         #expect(ActivityResource.problems(draft) == ["Give the activity a title."])
     }
 
+    @Test func aNewActivityFromTheTabStartsWithNoOne() {
+        let draft = ActivityResource.newDraft(in: .tab, today: .now)
+        #expect(draft == ActivityResource.newDraft(today: .now))
+        #expect(draft.participants.isEmpty)
+    }
+
     @Test func problemsFollowTheFormAndCountScalars() {
         let fine = ActivityDraft(title: String(repeating: "é", count: 200), day: CalendarDay(2026, 12, 11),
                                  location: String(repeating: "é", count: 300),
-                                 description: String(repeating: "é", count: 2000), participants: [alice])
+                                 description: String(repeating: "é", count: 2000), participants: [])
         #expect(ActivityResource.problems(fine).isEmpty)
         var bad = fine
         bad.title += "é"
         bad.location += "é"
         bad.description += "é"
-        bad.participants = []
         #expect(ActivityResource.problems(bad) == [
             "A title can hold up to 200 characters.", "A location can hold up to 300 characters.",
-            "A description can hold up to 2,000 characters.", "Choose at least one person.",
+            "A description can hold up to 2,000 characters.",
         ])
         bad.title = " \n"
         #expect(ActivityResource.problems(bad).first == "Give the activity a title.")
@@ -86,11 +91,12 @@ private func opened(_ server: ActivityServer) async throws -> (MeerkatClient, Se
     }
 
     @Test func theCheckReadsThePagesContactWhileTheDraftKeepsIt() {
-        var draft = ActivityResource.newDraft(in: bob, today: .now)
+        var draft = ActivityResource.newDraft(in: .contact(bob), today: .now)
         draft.participants = [carol, bob]
-        #expect(ActivityResource.list(for: draft, in: bob).path == "contacts/4/activities")
+        #expect(ActivityResource.list(for: draft, in: .contact(bob)).path == "contacts/4/activities")
         draft.participants = [carol, alice]
-        #expect(ActivityResource.list(for: draft, in: bob).path == "contacts/3/activities", "the smallest id otherwise")
+        #expect(ActivityResource.list(for: draft, in: .contact(bob)).path == "contacts/3/activities", "the smallest id otherwise")
+        #expect(ActivityResource.list(for: draft, in: .tab).path == "contacts/3/activities")
     }
 
     @Test func thePatchMovesTheActivityBetweenPagesAndIsIdempotent() throws {
@@ -214,7 +220,7 @@ private func opened(_ server: ActivityServer) async throws -> (MeerkatClient, Se
     @Test func postsEveryFieldAndTheParticipantsAndReadsTheWrappedReply() async throws {
         let server = ActivityServer(activities: [], contacts: people)
 
-        let created = try await server.client().create(ActivityResource.self, draft, in: alice, knownKeys: [])
+        let created = try await server.client().create(ActivityResource.self, draft, in: .contact(alice), knownKeys: [])
 
         #expect(methods(server) == ["POST /api/v1/activities"])
         #expect(ActivityServer.body(server.requests[0]) == [
@@ -233,7 +239,7 @@ private func opened(_ server: ActivityServer) async throws -> (MeerkatClient, Se
         var draft = draft
         draft.participants = [carol, bob]
 
-        let found = try await server.client().create(ActivityResource.self, draft, in: alice, knownKeys: [7])
+        let found = try await server.client().create(ActivityResource.self, draft, in: .contact(alice), knownKeys: [7])
 
         #expect(found.key == 101)
         #expect(methods(server) == ["POST /api/v1/activities", "GET /api/v1/contacts/4/activities"],
@@ -247,9 +253,33 @@ private func opened(_ server: ActivityServer) async throws -> (MeerkatClient, Se
         }
 
         await #expect(throws: Failure.notSaved(.unreachable(.timedOut))) {
-            try await server.client().create(ActivityResource.self, draft, in: alice, knownKeys: [7])
+            try await server.client().create(ActivityResource.self, draft, in: .contact(alice), knownKeys: [7])
         }
         #expect(methods(server) == ["POST /api/v1/activities", "GET /api/v1/contacts/3/activities"])
+    }
+
+    /// 120 newer activities push the new one to the second page. Activity 8 differs from it only in
+    /// its participant.
+    @Test(arguments: [ActivityHome.tab, .contact(alice)])
+    func aTimedOutPostWithNoPeopleIsFoundInTheListOfAllActivities(_ home: ActivityHome) async throws {
+        let newer = (200..<320).map { Fixture.activity($0, title: "Newer", date: "2026-12-22T00:00:00Z") }
+        let twin = Fixture.activity(8, title: "Dinner", date: "2026-12-20T00:00:00Z", location: "Home")
+            .merging(["participants": [3]]) { $1 }
+        let server = ActivityServer(activities: newer + [twin], contacts: people) { request, meerkat in
+            let reply = try meerkat(request)
+            if request.httpMethod == "POST" { throw URLError(.timedOut) }
+            return reply
+        }
+        var draft = draft
+        draft.participants = []
+
+        let found = try await server.client().create(ActivityResource.self, draft, in: home,
+                                                     knownKeys: Set(200..<320))
+
+        #expect(found.key == 101)
+        #expect(found.value.participants.isEmpty)
+        #expect(methods(server) == ["POST /api/v1/activities", "GET /api/v1/activities", "GET /api/v1/activities"])
+        #expect(ActivityServer.body(server.requests[0])["contact_ids"] == .array([]))
     }
 
     @Test func anUnknownParticipantIsGoneAndStoresNothing() async throws {
@@ -258,7 +288,7 @@ private func opened(_ server: ActivityServer) async throws -> (MeerkatClient, Se
         draft.participants = [alice, ContactID(rawValue: 99)]
 
         await #expect(throws: Failure.gone) {
-            try await server.client().create(ActivityResource.self, draft, in: alice, knownKeys: [])
+            try await server.client().create(ActivityResource.self, draft, in: .contact(alice), knownKeys: [])
         }
         #expect(server.activity(101) == nil)
     }
@@ -300,7 +330,7 @@ private func opened(_ server: ActivityServer) async throws -> (MeerkatClient, Se
     @Test func aNewActivityShowsOnEveryParticipantsPage() async throws {
         let server = ActivityServer(activities: [], contacts: people)
         let model = await signedIn(server)
-        let editor = try #require(model.editor(EditTarget<ActivityResource>.new(in: alice)))
+        let editor = try #require(model.editor(EditTarget<ActivityResource>.new(in: .contact(alice))))
         #expect(editor.draft.participants == [alice])
         #expect(!editor.hasChanges, "the chosen page contact is not a change")
 
@@ -329,10 +359,50 @@ private func opened(_ server: ActivityServer) async throws -> (MeerkatClient, Se
         #expect(titles(on: bob, in: model).isEmpty)
     }
 
+    @Test func anActivityWithNoPeopleIsCreatedEditedAndDeleted() async throws {
+        let server = ActivityServer(activities: [hike()], contacts: people)
+        let model = await signedIn(server)
+        let adding = try #require(model.editor(EditTarget<ActivityResource>.new(in: .tab)))
+        adding.draft.title = "Museum"
+        await adding.save()
+        #expect(adding.phase == .finished)
+        let id = try #require(adding.savedKey)
+        #expect(server.participants(id) == [])
+        #expect(Set(model.directory.activities.map(\.title)) == ["Hike", "Museum"])
+
+        let editing = try #require(model.editor(EditTarget<ActivityResource>.existing(id)))
+        await editing.open()
+        editing.draft.location = "Boston"
+        await editing.save()
+        await model.refresh()
+        #expect(model.directory.activities.first { $0.id == id }?.location == "Boston", "a refresh keeps it")
+
+        let deleting = try #require(model.editor(EditTarget<ActivityResource>.existing(id)))
+        await deleting.open()
+        await deleting.delete()
+        #expect(server.activity(id) == nil)
+        #expect(model.directory.activities.map(\.title) == ["Hike"])
+    }
+
+    @Test func removingEveryoneKeepsTheActivityOffEveryPage() async throws {
+        let server = ActivityServer(activities: [hike()], contacts: people)
+        let model = await signedIn(server)
+        let editor = try #require(model.editor(EditTarget<ActivityResource>.existing(7)))
+        await editor.open()
+
+        editor.draft.participants = []
+        await editor.save()
+
+        #expect(editor.phase == .finished)
+        #expect(server.participants(7) == [])
+        #expect(titles(on: alice, in: model).isEmpty)
+        #expect(model.directory.activities.map(\.title) == ["Hike"])
+    }
+
     @Test func aGoneNewActivityKeepsItsDraft() async throws {
         let server = ActivityServer(activities: [], contacts: people)
         let model = await signedIn(server)
-        let editor = try #require(model.editor(EditTarget<ActivityResource>.new(in: alice)))
+        let editor = try #require(model.editor(EditTarget<ActivityResource>.new(in: .contact(alice))))
         editor.draft.title = "Dinner"
         editor.draft.participants.insert(ContactID(rawValue: 99))
 

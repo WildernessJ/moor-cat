@@ -103,9 +103,20 @@ import Testing
         let alice = try #require(restored.page(for: ContactID(rawValue: 1))).activities
         #expect(alice.map(\.id) == [31, 30])
         #expect(alice[0].activity == Sample.family.activities[0])
-        #expect(alice[0].others.map(\.firstName) == ["Anna", "Bob"])
-        #expect(alice[1].others.isEmpty)
+        #expect(alice[0].people.map(\.firstName) == ["Anna", "Bob"])
+        #expect(alice[1].people.isEmpty)
         #expect(restored.activities == Sample.family.activities)
+    }
+
+    @Test func roundTripKeepsAnActivityWithNoParticipants() throws {
+        let alone = Activity(id: 40, title: "Museum", date: Date(timeIntervalSince1970: 1_796_157_600), location: "Boston",
+                             description: "", participants: [])
+        let directory = Directory(people: [Sample.person(1, "Alice")], rows: [], activities: [alone])
+        let key = SnapshotKey(Sample.credentials)
+
+        let restored = try SnapshotFile.open(try SnapshotFile.seal(Sample.snapshot(directory), key: key), key: key)
+
+        #expect(restored.directory.activities == [alone])
     }
 
     @Test func photoRefRoundTripsThroughTheSealedFile() throws {

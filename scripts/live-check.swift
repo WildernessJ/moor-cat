@@ -80,8 +80,8 @@ struct LiveCheck {
             return date
         }
 
-        // GET /activities sends each activity once with its participants, newest first, in a few
-        // pages: it checks the participants the snapshot derived without a request per contact.
+        // The app downloads the same endpoint, so this checks its paging, parsing and order, and that
+        // it keeps an activity with no participants.
         var listed: [EndpointActivity] = []
         var activityPage = 1
         while true {
@@ -95,39 +95,38 @@ struct LiveCheck {
             guard !batch.isEmpty, listed.count < reply.total else { break }
             activityPage += 1
         }
-        // An activity whose every participant was deleted is on no contact page.
-        let shared = listed.filter { !($0.contacts ?? []).isEmpty }
         var activityProblems: [String] = []
-        let endpointIDs = Set(shared.map(\.ID)), derivedIDs = Set(directory.activities.map(\.id))
-        if endpointIDs != derivedIDs {
-            activityProblems.append("activities only derived \(sorted(derivedIDs.subtracting(endpointIDs))), "
-                + "only endpoint \(sorted(endpointIDs.subtracting(derivedIDs)))")
-        } else if shared.map(\.ID) != directory.activities.map(\.id) {
+        let endpointIDs = Set(listed.map(\.ID)), heldIDs = Set(directory.activities.map(\.id))
+        if endpointIDs != heldIDs {
+            activityProblems.append("activities only in the snapshot \(sorted(heldIDs.subtracting(endpointIDs))), "
+                + "only endpoint \(sorted(endpointIDs.subtracting(heldIDs)))")
+        } else if listed.map(\.ID) != directory.activities.map(\.id) {
             activityProblems.append("activity order differs from the endpoint's date DESC, id DESC")
         }
-        let derivedActivities = Dictionary(uniqueKeysWithValues: directory.activities.map { ($0.id, $0) })
+        let heldActivities = Dictionary(uniqueKeysWithValues: directory.activities.map { ($0.id, $0) })
+        let peopleless = listed.filter { ($0.contacts ?? []).isEmpty }.count
         var participants = 0
-        for endpoint in shared {
+        for endpoint in listed {
             let endpointParticipants = Set((endpoint.contacts ?? []).map(\.ID))
             participants += endpointParticipants.count
-            guard let derived = derivedActivities[endpoint.ID] else { continue }
+            guard let held = heldActivities[endpoint.ID] else { continue }
             var differs: [String] = []
-            if derived.title != endpoint.title { differs.append("title") }
-            if derived.location != endpoint.location { differs.append("location") }
-            if derived.description != endpoint.description { differs.append("description") }
-            if abs(derived.date.timeIntervalSince(time(endpoint.date))) >= 0.001 { differs.append("date") }
-            let derivedParticipants = Set(derived.participants.map(\.rawValue))
-            if derivedParticipants != endpointParticipants {
-                differs.append("participants only derived "
-                    + "\(sorted(derivedParticipants.subtracting(endpointParticipants))), "
-                    + "only endpoint \(sorted(endpointParticipants.subtracting(derivedParticipants)))")
+            if held.title != endpoint.title { differs.append("title") }
+            if held.location != endpoint.location { differs.append("location") }
+            if held.description != endpoint.description { differs.append("description") }
+            if abs(held.date.timeIntervalSince(time(endpoint.date))) >= 0.001 { differs.append("date") }
+            let heldParticipants = Set(held.participants.map(\.rawValue))
+            if heldParticipants != endpointParticipants {
+                differs.append("participants only in the snapshot "
+                    + "\(sorted(heldParticipants.subtracting(endpointParticipants))), "
+                    + "only endpoint \(sorted(endpointParticipants.subtracting(heldParticipants)))")
             }
             if !differs.isEmpty {
                 activityProblems.append("activity \(endpoint.ID): " + differs.joined(separator: ", "))
             }
         }
         for problem in activityProblems { print("MISMATCH \(problem)") }
-        print("activities (endpoint): \(listed.count), with participants: \(shared.count), "
+        print("activities (endpoint): \(listed.count), with no participants: \(peopleless), "
             + "participants: \(participants), activity mismatches: \(activityProblems.count)")
 
         // GET /reminders sends every reminder of the account in one request, remind_at ascending.
@@ -327,7 +326,7 @@ struct LiveCheck {
             incoming rows (endpoint): \(incomingRows), collapsed as reciprocal: \(collapsedRows)
             jobs (endpoint): \(jobs)
             notes (endpoint): \(notes)
-            activities (endpoint): \(listed.count), with participants: \(shared.count), participants: \(participants)
+            activities (endpoint): \(listed.count), with no participants: \(peopleless), participants: \(participants)
             reminders (endpoint): \(endpointReminders.count), overdue now: \(overdue)
             circles (endpoint): \(endpointCircles.count), memberships: \(memberships)
             journal notes (endpoint): \(endpointJournal.count)
@@ -591,19 +590,19 @@ struct LiveCheck {
         let description: String
     }
 
-    /// Creates, edits and deletes one activity with three contacts through the app's write layer,
-    /// checking each step with a GET. Deletes what it made if a step fails.
+    /// Creates, edits and deletes one activity with three contacts, and one with no people, through
+    /// the app's write layer, checking each step with a GET. Deletes what it made if a step fails.
     static func checkActivityWrites(_ client: MeerkatClient, _ snapshot: Snapshot) async {
         let people = snapshot.directory.people.filter { !$0.isArchived }.prefix(3).map(\.id)
         guard people.count == 3 else { exit("activity writes: the account needs three unarchived contacts.", 2) }
-        var made: UInt?
+        var made: [UInt] = []
         do {
-            try await activityRoundTrip(client, people: people, known: ActivityResource.knownKeys(in: people[0], of: snapshot)) {
-                made = $0
+            try await activityRoundTrip(client, people: people, known: ActivityResource.knownKeys(in: .tab, of: snapshot)) {
+                made.append($0)
             }
         } catch {
             print("MISMATCH activity writes (contacts \(people.map(\.rawValue))): \(error)")
-            if let id = made {
+            for id in made {
                 try? await Task.sleep(for: pause)
                 if let copy = try? await client.fetch(ActivityResource.self, id) {
                     do throws(WriteFailure<ActivityResource>) {
@@ -636,12 +635,25 @@ struct LiveCheck {
             }
             try await check(id, draft, step)
         }
+        func delete(_ id: UInt) async throws {
+            try? await Task.sleep(for: pause)
+            try await client.delete(try await client.fetch(ActivityResource.self, id))
+            try? await Task.sleep(for: pause)
+            let gone: Bool
+            do throws(MeerkatError) {
+                _ = try await client.fetch(ActivityResource.self, id)
+                gone = false
+            } catch .notFound {
+                gone = true
+            }
+            if !gone { throw WriteCheckFailed(description: "GET activities/\(id) still answers after the delete") }
+        }
         let (a, b, c) = (people[0], people[1], people[2])
         var draft = ActivityDraft(title: "Moor Cat live-check \(Date.now.formatted(.iso8601))",
                                   day: CalendarDay(.now, in: .current), location: "Live-check place",
                                   description: "Made by live-check", participants: [a, b])
         try? await Task.sleep(for: pause)
-        let created = try await client.create(ActivityResource.self, draft, in: a, knownKeys: known)
+        let created = try await client.create(ActivityResource.self, draft, in: .contact(a), knownKeys: known)
         made(created.key)
         guard ActivityResource.draft(of: created.value) == draft else {
             throw WriteCheckFailed(description: "the POST reply holds \(created.value), expected \(draft)")
@@ -656,20 +668,34 @@ struct LiveCheck {
         try await edit(created.key, draft, "adding a person")
         draft.location = ""
         try await edit(created.key, draft, "clearing the location")
-
+        draft.participants = []
+        try await edit(created.key, draft, "removing every person")
         try? await Task.sleep(for: pause)
-        try await client.delete(try await client.fetch(ActivityResource.self, created.key))
-        try? await Task.sleep(for: pause)
-        let gone: Bool
-        do throws(MeerkatError) {
-            _ = try await client.fetch(ActivityResource.self, created.key)
-            gone = false
-        } catch .notFound {
-            gone = true
+        guard let held = try await client.activities().first(where: { $0.id == created.key }),
+              ActivityResource.draft(of: held) == draft
+        else {
+            throw WriteCheckFailed(description: "the app's activities download doesn't hold activity \(created.key) with no people")
         }
-        if !gone { throw WriteCheckFailed(description: "GET activities/\(created.key) still answers after the delete") }
+        try await delete(created.key)
+
+        var alone = draft
+        alone.title = "Moor Cat live-check \(Date.now.formatted(.iso8601)), no people"
+        try? await Task.sleep(for: pause)
+        let peopleless = try await client.create(ActivityResource.self, alone, in: .tab, knownKeys: known)
+        made(peopleless.key)
+        try await check(peopleless.key, alone, "create with no people")
+        // As after a POST whose outcome was unknown: the list check must find it, not post again.
+        try? await Task.sleep(for: pause)
+        let found = try await client.findCreated(ActivityResource.self, alone, in: .tab, knownKeys: known)
+        guard found?.key == peopleless.key else {
+            throw WriteCheckFailed(description: "the failed-POST check returned \(found.map { "\($0.key)" } ?? "nothing"), "
+                + "not the new activity \(peopleless.key)")
+        }
+        try await delete(peopleless.key)
         print("activity writes: created with two people, edited the title (people kept), removed a person, "
-            + "added one, cleared the location, deleted, each checked with a GET: ok")
+            + "added one, cleared the location, removed everyone (still in the app's download), deleted, "
+            + "created one with no people (found again by the failed-POST check), deleted it, "
+            + "each checked with a GET: ok")
     }
 
     /// Creates, edits, links, unlinks and deletes one relationship on the first unarchived contact
@@ -1217,8 +1243,8 @@ struct LiveCheck {
                                           day: CalendarDay(.now, in: .current), location: "",
                                           description: "Made by live-check", participants: [other.id, id])
         try? await Task.sleep(for: pause)
-        let activity = try await client.create(ActivityResource.self, activityDraft, in: other.id,
-                                               knownKeys: ActivityResource.knownKeys(in: other.id, of: snapshot))
+        let activity = try await client.create(ActivityResource.self, activityDraft, in: .contact(other.id),
+                                               knownKeys: ActivityResource.knownKeys(in: .contact(other.id), of: snapshot))
         made(.activity(activity.key))
 
         // As the app's editor does: a fresh GET, then the write layer's check and DELETE.

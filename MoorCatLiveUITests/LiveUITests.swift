@@ -160,7 +160,8 @@ final class LiveUITests: XCTestCase {
         let mixed = openContactByLabel(app, rows: rows, showing: detail("activity-row", app), timelineNote)
         XCTAssertTrue(mixed, "a contact with both notes and activities")
         if mixed {
-            XCTAssertFalse(app.staticTexts["Activities"].exists, "no Activities header in the timeline")
+            XCTAssertFalse(app.collectionViews.firstMatch.staticTexts["Activities"].exists,
+                           "no Activities header in the timeline")
             // With editing on, Add Note and Add Activity end the timeline with no header (#77, #79).
             let notesHeader = app.staticTexts["Notes"]
             XCTAssertTrue(!notesHeader.exists || timelineNote.frame.maxY < notesHeader.frame.minY,
@@ -237,6 +238,19 @@ final class LiveUITests: XCTestCase {
             XCTAssertFalse(app.navigationBars["Birthdays"].exists, "left the Birthdays list")
             attach("14c birthday contact")
             backToRoot("Birthdays", app)
+        }
+        app.tabBars.buttons["Contacts"].tap()
+
+        // #157: the Activities tab lists every activity, and a tap opens the whole activity.
+        app.tabBars.buttons["Activities"].tap()
+        let activity = detail("activity-list-row", app)
+        XCTAssertTrue(activity.waitForExistence(timeout: 5), "an activity on the Activities tab")
+        if activity.exists {
+            attach("14d activities tab")
+            activity.tap()
+            XCTAssertTrue(detail("activity-row", app).waitForExistence(timeout: 3), "the activity opened on its own page")
+            XCTAssertFalse(app.navigationBars["Activities"].exists, "left the Activities list")
+            backToRoot("Activities", app)
         }
         app.tabBars.buttons["Contacts"].tap()
 
@@ -426,6 +440,10 @@ final class LiveUITests: XCTestCase {
 
         let mine = app.descendants(matching: .any).matching(identifier: "activity-row")
             .matching(NSPredicate(format: "label CONTAINS %@", title)).firstMatch
+        XCTAssertTrue(field.waitForNonExistence(timeout: 15), "saving closes the editor")
+        // The newest activity is the first, and the page can be scrolled past it: a List builds only
+        // the rows near the screen.
+        for _ in 0..<15 where !mine.exists { app.collectionViews.firstMatch.swipeDown(velocity: .slow) }
         XCTAssertTrue(mine.waitForExistence(timeout: 15), "the saved activity shows on the contact page")
         guard mine.exists else { return }
         for _ in 0..<15 where !mine.isHittable { app.collectionViews.firstMatch.swipeUp() }
@@ -443,6 +461,73 @@ final class LiveUITests: XCTestCase {
         XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: gone, object: mine)], timeout: 15),
                        .completed, "deleting removes the row; delete \"\(title)\" by hand if not")
         attach("a4 deleted")
+    }
+
+    /// #157: an activity with only a title, made, opened and deleted on the Activities tab, so a
+    /// passing run leaves nothing behind.
+    @MainActor
+    func testActivityWithNoPeople() throws {
+        let env = ProcessInfo.processInfo.environment.filter { !$0.value.isEmpty }
+        let url = try XCTUnwrap(env["MEERKAT_URL"], "Run with make live-ui-test and MEERKAT_URL set.")
+        let token = try XCTUnwrap(env["MEERKAT_TOKEN"], "Run with make live-ui-test and MEERKAT_TOKEN set.")
+        guard env["MEERKAT_ALLOW_WRITES"] == "1" else {
+            throw XCTSkip("Set MEERKAT_ALLOW_WRITES=1 to add and delete a test activity on this server.")
+        }
+
+        let app = XCUIApplication()
+        app.launch()
+        let serverField = app.textFields["server-field"]
+        if !serverField.waitForExistence(timeout: 5) {
+            signOut(app)
+            XCTAssertTrue(serverField.waitForExistence(timeout: 5), "sign-in form after sign-out")
+        }
+        replaceText(in: serverField, with: url)
+        app.buttons["sign-in-method-button"].tap()
+        paste(token, into: app.secureTextFields["token-field"], app)
+        tapSignIn(server: url, app)
+        let rows = app.descendants(matching: .any).matching(identifier: "contact-row")
+        XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 60), "contact list loaded")
+        guard rows.firstMatch.exists else { return }
+
+        app.tabBars.buttons["Activities"].tap()
+        let add = app.buttons["activities-new"]
+        XCTAssertTrue(add.waitForExistence(timeout: 5), "New Activity on the Activities tab")
+        add.tap()
+        let title = "Moor Cat UI test \(Date.now.formatted(.iso8601))"
+        let field = detail("activity-editor-title", app)
+        XCTAssertTrue(field.waitForExistence(timeout: 3), "the activity editor opened")
+        replaceText(in: field, with: title)
+        attach("n1 new activity")
+        app.buttons["Save"].tap()
+        XCTAssertTrue(field.waitForNonExistence(timeout: 15), "a title is enough to save")
+
+        // Activities dated after today come first, so the new one can start below the screen.
+        let mine = app.descendants(matching: .any).matching(identifier: "activity-list-row")
+            .matching(NSPredicate(format: "label CONTAINS %@", title)).firstMatch
+        let tabBar = app.tabBars.firstMatch
+        func reachable() -> Bool { mine.exists && mine.isHittable && !mine.frame.intersects(tabBar.frame) }
+        for _ in 0..<15 where !reachable() { app.collectionViews.firstMatch.swipeUp(velocity: .slow) }
+        XCTAssertTrue(reachable(), "the new activity on the Activities tab; delete \"\(title)\" by hand")
+        guard reachable() else { return }
+        attach("n2 activity with no people")
+        mine.tap()
+        let edit = app.buttons["activity-edit"]
+        XCTAssertTrue(edit.waitForExistence(timeout: 3), "the activity opened on its own page")
+        XCTAssertFalse(detail("activity-participant", app).exists, "no people on the page")
+        attach("n3 activity page")
+        edit.tap()
+        let delete = app.buttons["Delete Activity"]
+        XCTAssertTrue(delete.waitForExistence(timeout: 10), "the editor opened the activity")
+        for _ in 0..<5 where !delete.isHittable { app.swipeUp() }
+        delete.tap()
+        let confirm = detail("activity-editor-confirm-delete", app)
+        XCTAssertTrue(confirm.waitForExistence(timeout: 3), "Delete asks first; delete \"\(title)\" by hand if not")
+        XCTAssertFalse(app.staticTexts["It is deleted for everyone who took part."].exists, "no one took part")
+        attach("n4 confirm delete")
+        confirm.tap()
+        XCTAssertTrue(app.navigationBars["Activities"].waitForExistence(timeout: 15), "back on the list after the delete")
+        XCTAssertTrue(mine.waitForNonExistence(timeout: 5), "the row is gone; delete \"\(title)\" by hand if not")
+        attach("n5 deleted")
     }
 
     /// Never run with a wrong password: Meerkat locks the account from the 5th failure.

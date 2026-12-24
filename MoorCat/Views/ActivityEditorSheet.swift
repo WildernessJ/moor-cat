@@ -37,7 +37,9 @@ struct ActivityEditorSheet: View {
                 Button("Delete Activity", role: .destructive) { Task { await editor.delete() } }
                     .accessibilityIdentifier("activity-editor-confirm-delete")
             } message: {
-                Text("It is deleted for everyone who took part.")
+                if editor.record?.participants.isEmpty == false {
+                    Text("It is deleted for everyone who took part.")
+                }
             }
         }
         .interactiveDismissDisabled(editor.hasChanges || editor.phase == .saving || editor.phase == .deleting)
@@ -55,9 +57,7 @@ struct ActivityEditorSheet: View {
                 TextField("Title", text: $editor.draft.title, axis: .vertical)
                     .accessibilityIdentifier("activity-editor-title")
             } footer: {
-                // The people problem shows under People.
-                let fieldProblems = editor.problems.count - (editor.draft.participants.isEmpty ? 1 : 0)
-                if editor.hasChanges, fieldProblems > 0, let problem = editor.problems.first { Text(problem) }
+                if editor.hasChanges, let problem = editor.problems.first { Text(problem) }
             }
             Section {
                 DatePicker("Date", selection: $editor.draft.pickedDate, displayedComponents: .date)
@@ -65,7 +65,7 @@ struct ActivityEditorSheet: View {
                 TextField("Description", text: $editor.draft.description, axis: .vertical)
                     .lineLimit(3...8)
             }
-            Section {
+            Section("People") {
                 ForEach(choices.pinned) { person in
                     Label(person.displayName, systemImage: "person")
                 }
@@ -79,10 +79,6 @@ struct ActivityEditorSheet: View {
                     ParticipantPicker(chosen: $editor.draft.participants)
                 }
                 .accessibilityIdentifier("activity-editor-people")
-            } header: {
-                Text("People")
-            } footer: {
-                if editor.draft.participants.isEmpty, let problem = editor.problems.last { Text(problem) }
             }
             if !editor.isNew {
                 Section {

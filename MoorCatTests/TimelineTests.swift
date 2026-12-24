@@ -74,24 +74,24 @@ import Testing
     }
 
     @Test func anActivityKeepsItsOtherParticipants() {
-        let shared = activity(1, "2026-05-01T00:00:00Z", others: [person(2, "Grace"), person(3, "Alan")])
+        let shared = activity(1, "2026-05-01T00:00:00Z", people: [person(2, "Grace"), person(3, "Alan")])
         let items = contactTimeline(notes: .empty, activities: [shared])
         guard case .activity(let item) = items.first else {
             Issue.record("expected an activity, got \(items)")
             return
         }
-        #expect(item.others.map(\.displayName) == ["Grace Smith", "Alan Smith"])
+        #expect(item.people.map(\.displayName) == ["Grace Smith", "Alan Smith"])
     }
 
     private func note(_ id: UInt, _ date: String, _ content: String? = nil) -> Note {
         Note(id: id, date: try! Date.ISO8601FormatStyle().parse(date), content: content ?? "n\(id)")
     }
 
-    private func activity(_ id: UInt, _ date: String, others: [Person] = []) -> ContactActivity {
-        ContactActivity(
+    private func activity(_ id: UInt, _ date: String, people: [Person] = []) -> ActivityEntry {
+        ActivityEntry(
             activity: Activity(id: id, title: "a\(id)", date: try! Date.ISO8601FormatStyle().parse(date), location: "",
-                               description: "", participants: Set(others.map(\.id))),
-            others: others
+                               description: "", participants: Set(people.map(\.id))),
+            people: people
         )
     }
 

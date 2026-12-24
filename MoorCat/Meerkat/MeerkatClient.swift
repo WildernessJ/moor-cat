@@ -223,9 +223,10 @@ struct MeerkatClient: Sendable {
         if !contacts.isEmpty, contacts.allSatisfy({ $0.anniversary == nil }) {
             fieldSettings = fieldSettings.without(.anniversary)
         }
+        let activities = try await activities()
         let journal = try await journal()
-        return Snapshot(directory: Self.directory(of: contacts), journal: journal, fieldSettings: fieldSettings,
-                        fetchedAt: .now)
+        return Snapshot(directory: Self.directory(of: contacts, activities: activities), journal: journal,
+                        fieldSettings: fieldSettings, fetchedAt: .now)
     }
 
     func fieldSettings() async throws(MeerkatError) -> FieldSettings {
@@ -242,7 +243,8 @@ struct MeerkatClient: Sendable {
     }
 
     func directory() async throws(MeerkatError) -> Directory {
-        Self.directory(of: try await contacts())
+        let contacts = try await contacts()
+        return Self.directory(of: contacts, activities: try await activities())
     }
 
     private func contacts() async throws(MeerkatError) -> [WireContact] {
@@ -250,17 +252,24 @@ struct MeerkatClient: Sendable {
             URLQueryItem(name: "sort", value: "id"),
             URLQueryItem(name: "order", value: "asc"),
             URLQueryItem(name: "include_archived", value: "true"),
-            URLQueryItem(name: "includes", value: "relationships,employment_history,notes,activities,reminders"),
+            URLQueryItem(name: "includes", value: "relationships,employment_history,notes,reminders"),
             URLQueryItem(name: "fields", value: Self.contactFields),
         ], as: WireContactPage.self)
     }
 
-    private static func directory(of contacts: [WireContact]) -> Directory {
+    private static func directory(of contacts: [WireContact], activities: [Activity]) -> Directory {
         Directory(
             people: contacts.map(Person.init(wire:)),
             rows: contacts.flatMap { ($0.relationships ?? []).map(RelationshipRow.init(wire:)) },
-            activities: Self.activities(of: contacts)
+            activities: activities
         )
+    }
+
+    /// Every activity, those with no participants too, which no contact's list holds (#157).
+    /// Without `include=contacts` Meerkat sends no participants.
+    func activities() async throws(MeerkatError) -> [Activity] {
+        try await allPages("activities", query: [URLQueryItem(name: "include", value: "contacts")],
+                           as: WireActivityPage.self).map(Activity.init(wire:))
     }
 
     /// `GET /notes` lists only the notes that belong to no contact.
@@ -283,25 +292,6 @@ struct MeerkatClient: Sendable {
             page += 1
         }
         return items
-    }
-
-    /// The list sends each contact's activities without their `contacts`, so an activity's
-    /// participants are the contacts whose lists hold its id. The refresh downloads every contact,
-    /// archived ones too, so none is missing.
-    private static func activities(of contacts: [WireContact]) -> [Activity] {
-        let latest = Dictionary(contacts.map { ($0.ID, $0) }, uniquingKeysWith: { _, last in last })
-        var records: [UInt: WireActivity] = [:]
-        var participants: [UInt: Set<ContactID>] = [:]
-        for contact in latest.values {
-            for activity in contact.activities ?? [] {
-                records[activity.ID] = activity
-                participants[activity.ID, default: []].insert(ContactID(rawValue: contact.ID))
-            }
-        }
-        return records.values.map { wire in
-            Activity(id: wire.ID, title: wire.title, date: wire.date.date, location: wire.location,
-                     description: wire.description, participants: participants[wire.ID] ?? [])
-        }
     }
 
     private static let pageSize = 100
@@ -511,6 +501,12 @@ private struct WireNotePage: WirePage {
     var items: [WireNote]? { notes }
 }
 
+private struct WireActivityPage: WirePage {
+    let activities: [WireActivity]?
+    let total: Int
+    var items: [WireActivity]? { activities }
+}
+
 private struct WireContact: Decodable {
     let ID: UInt
     let firstname: String
@@ -545,7 +541,6 @@ private struct WireContact: Decodable {
     let relationships: [WireRelationship]?
     let employment_histories: [WireJob]?
     let notes: [WireNote]?
-    let activities: [WireActivity]?
     let reminders: [WireReminder]?
 }
 
@@ -606,6 +601,12 @@ private struct WireActivity: Decodable {
     let description: String
     let location: String
     let date: WireTime
+    /// The participants; `omitempty` drops an empty list.
+    let contacts: [WireParticipant]?
+}
+
+private struct WireParticipant: Decodable {
+    let ID: UInt
 }
 
 /// Go's `time.Time` in JSON: RFC 3339, with fractional seconds only when they aren't zero. Go
@@ -763,6 +764,14 @@ private extension Thumbnail {
 
 private extension Note {
     init(wire: WireNote) { self.init(id: wire.ID, date: wire.date.date, content: wire.content) }
+}
+
+private extension Activity {
+    init(wire: WireActivity) {
+        self.init(id: wire.ID, title: wire.title, date: wire.date.date, location: wire.location,
+                  description: wire.description,
+                  participants: Set((wire.contacts ?? []).map { ContactID(rawValue: $0.ID) }))
+    }
 }
 
 private extension LabeledValue {

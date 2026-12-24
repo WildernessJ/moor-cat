@@ -54,7 +54,8 @@ WildernessJ/moor-cat (public since 2026-12-19); MIT license (ADR-0001). Meant fo
   and the "VPN" and "Tailscale" text in the app. If App Review asks again, give the same answer.
 - **Live checks** (real server; `MEERKAT_URL` and `MEERKAT_TOKEN` in the environment, never as
   arguments): `make live-check` compares derived relationships (with their gender), job order and
-  notes with Meerkat's per-contact endpoints, derived activity participants with `GET /activities`,
+  notes with Meerkat's per-contact endpoints, every activity and its participants, also those
+  with no participants, with `GET /activities`,
   reminders with `GET /reminders`, circle members with `GET /contacts?circle=`, and journal notes
   with `GET /notes`, and checks that every contact with a photo has a thumbnail, fetching each one
   a server sends as a path (#118);
@@ -67,7 +68,9 @@ WildernessJ/moor-cat (public since 2026-12-19); MIT license (ADR-0001). Meant fo
   completes, skips and deletes test reminders on a contact (a skip must add no record to
   `GET /contacts/:id/reminder-completions`; a completion must add one), then creates a test
   activity with two of the first three unarchived contacts, edits it (title only, then each
-  change of participants and a cleared location) and deletes it, then creates an unlinked test relationship on the first
+  change of participants, a cleared location and no participants, when the app's activities
+  download must still hold it) and deletes it, then creates one with no participants, runs the
+  failed-POST check on it and deletes it (#157), then creates an unlinked test relationship on the first
   unarchived contact, runs the failed-POST check on it, edits it, links it to the second contact,
   unlinks it and deletes it, then on a test contact of its own creates two current jobs, runs the
   failed-POST check, edits the later job, ends it and deletes both, checking after each step that
@@ -88,8 +91,8 @@ WildernessJ/moor-cat (public since 2026-12-19); MIT license (ADR-0001). Meant fo
   contact answers 404, the relationship stays unlinked and the activity stays without it, as the
   app's delete patch predicts. Last it deletes the relationship and the activity. After a failed step it deletes what it made, the contact with
   a plain `DELETE /contacts/:id`; `MEERKAT_WRITES_ONLY=1` stops after that. The same
-  flag makes the live UI test add a reminder and complete it with a swipe, and add an activity and
-  delete it. Writes are off by default because live-check is sometimes pointed at a server with
+  flag makes the live UI test add a reminder and complete it with a swipe, add an activity on a contact
+  and delete it, and add one with no people on the Activities tab and delete it (#157). Writes are off by default because live-check is sometimes pointed at a server with
   real data.
 - **App Store screenshots:** `make screenshots` (`MEERKAT_URL` and `MEERKAT_TOKEN` of the seeded dev
   server) runs `ScreenshotTests` on a new iPhone 17 Pro Max simulator, deletes the simulator, and

@@ -38,33 +38,33 @@ import Testing
         let pages = (1...3).map { page in
             Fixture.page(Array(all.dropFirst((page - 1) * 100).prefix(100)), total: all.count, page: page)
         }
-        let server = StubServer { request in
+        let server = StubServer(contacts: { request in
             let page = Int(query(request)["page"] ?? "") ?? 0
             return .init(status: 200, body: pages.indices.contains(page - 1) ? pages[page - 1] : Data())
-        }
+        })
         let directory = try await server.client().directory()
 
         #expect(directory.contactIDs.count == 250)
-        #expect(server.requests.map { query($0)["page"] } == ["1", "2", "3"])
+        #expect(contactRequests(server).map { query($0)["page"] } == ["1", "2", "3"])
         let first = query(try #require(server.requests.first))
         #expect(first["limit"] == "100")
         #expect(first["sort"] == "id")
         #expect(first["order"] == "asc")
         #expect(first["include_archived"] == "true")
-        #expect(first["includes"] == "relationships,employment_history,notes,activities,reminders")
+        #expect(first["includes"] == "relationships,employment_history,notes,reminders")
         #expect(server.requests.allSatisfy {
             $0.value(forHTTPHeaderField: "Authorization") == "Bearer \(StubServer.token)"
         })
     }
 
     @Test func emptyPageEndsPagingWhenTotalShrinks() async throws {
-        let server = StubServer { request in
+        let server = StubServer(contacts: { request in
             let page = Int(query(request)["page"] ?? "") ?? 0
             let contacts = page == 1 ? (1...100).map { Fixture.contact($0, "P\($0)") } : []
             return .init(status: 200, body: Fixture.page(contacts, total: 250, page: page))
-        }
+        })
         let directory = try await server.client().directory()
-        #expect(server.requests.count == 2)
+        #expect(contactRequests(server).count == 2)
         #expect(directory.contactIDs.count == 100)
     }
 
@@ -109,7 +109,7 @@ import Testing
             Fixture.contact(2, "Bob", birthday: "1979-02-30", relationships: nil),
         ]
         let body = Fixture.page(contacts, total: 2)
-        let server = StubServer { _ in .init(status: 200, body: body) }
+        let server = StubServer(contacts: { _ in .init(status: 200, body: body) })
         let directory = try await server.client().directory()
 
         let alice = try #require(directory.page(for: ContactID(rawValue: 1)))
@@ -133,7 +133,7 @@ import Testing
             Fixture.contact(2, "Bob"),
         ]
         let body = Fixture.page(contacts, total: 2)
-        let server = StubServer { _ in .init(status: 200, body: body) }
+        let server = StubServer(contacts: { _ in .init(status: 200, body: body) })
         let directory = try await server.client().directory()
 
         let alice = try #require(directory.page(for: ContactID(rawValue: 1)))
@@ -151,7 +151,7 @@ import Testing
             Fixture.contact(2, "Bob", photo: ""),
         ]
         let body = Fixture.page(contacts, total: 2)
-        let server = StubServer { _ in .init(status: 200, body: body) }
+        let server = StubServer(contacts: { _ in .init(status: 200, body: body) })
         let directory = try await server.client().directory()
 
         #expect(directory.page(for: ContactID(rawValue: 1))?.person.photo?.serverName
@@ -161,7 +161,7 @@ import Testing
     }
 
     @Test func directoryRequestsPhotoField() async throws {
-        let server = StubServer { _ in .init(status: 200, body: Fixture.page([], total: 0)) }
+        let server = StubServer(contacts: { _ in .init(status: 200, body: Fixture.page([], total: 0)) })
         _ = try await server.client().directory()
         let asked = (query(try #require(server.requests.first))["fields"] ?? "").split(separator: ",")
         #expect(asked.contains("photo"))
@@ -200,7 +200,7 @@ import Testing
             ],
         ])
         let body = Fixture.page([contact], total: 1)
-        let server = StubServer { _ in .init(status: 200, body: body) }
+        let server = StubServer(contacts: { _ in .init(status: 200, body: body) })
         let directory = try await server.client().directory()
 
         #expect(directory.page(for: ContactID(rawValue: 7))?.person.details == Sample.fullDetails)
@@ -223,7 +223,7 @@ import Testing
             ],
         ])
         let body = Fixture.page([contact], total: 1)
-        let server = StubServer { _ in .init(status: 200, body: body) }
+        let server = StubServer(contacts: { _ in .init(status: 200, body: body) })
         let directory = try await server.client().directory()
 
         let jobs = try #require(directory.page(for: ContactID(rawValue: 10))).person.details.employment.jobs
@@ -248,7 +248,7 @@ import Testing
             Fixture.contact(11, "Bob"),
         ]
         let body = Fixture.page(contacts, total: 2)
-        let server = StubServer { _ in .init(status: 200, body: body) }
+        let server = StubServer(contacts: { _ in .init(status: 200, body: body) })
         let directory = try await server.client().directory()
 
         let notes = try #require(directory.page(for: ContactID(rawValue: 10))).person.details.notes.notes
@@ -266,7 +266,7 @@ import Testing
             Fixture.note(5, owner: 1, date: date, content: "Hi"),
         ]])
         let body = Fixture.page([contact], total: 1)
-        let server = StubServer { _ in .init(status: 200, body: body) }
+        let server = StubServer(contacts: { _ in .init(status: 200, body: body) })
         await #expect(throws: MeerkatError.unexpectedResponse(context: "contacts.0.notes.0.date")) {
             try await server.client().directory()
         }
@@ -286,7 +286,7 @@ import Testing
             Fixture.contact(11, "Bob"),
         ]
         let body = Fixture.page(contacts, total: 2)
-        let server = StubServer { _ in .init(status: 200, body: body) }
+        let server = StubServer(contacts: { _ in .init(status: 200, body: body) })
         let directory = try await server.client().directory()
 
         let ada = try #require(directory.page(for: ContactID(rawValue: 10))).person.details.reminders.reminders
@@ -306,70 +306,77 @@ import Testing
             Fixture.reminder(5, owner: 1, message: "Call", remindAt: date),
         ]])
         let body = Fixture.page([contact], total: 1)
-        let server = StubServer { _ in .init(status: 200, body: body) }
+        let server = StubServer(contacts: { _ in .init(status: 200, body: body) })
         await #expect(throws: MeerkatError.unexpectedResponse(context: "contacts.0.reminders.0.remind_at")) {
             try await server.client().directory()
         }
     }
 
-    @Test func activityParticipantsAreTheContactsThatListIt() async throws {
-        let dinner = Fixture.activity(30, title: "Dinner", date: "2026-11-15T00:00:00Z", location: "Luigi's",
-                                      description: "Birthday dinner.\nBring a card.")
-        let walk = Fixture.activity(31, title: "Walk", date: "2027-01-20T00:00:00.5Z")
-        let contacts = [
-            Fixture.contact(1, "Alice", details: ["activities": [dinner, walk]]),
-            Fixture.contact(2, "Bob", details: ["activities": [dinner]]),
-            Fixture.contact(3, "Gran", archived: true, details: ["activities": [dinner]]),
+    @Test func activitiesComeWithTheParticipantsTheirEndpointSends() async throws {
+        let activities = Fixture.activities([
+            Fixture.activity(31, title: "Walk", date: "2027-01-20T00:00:00.5Z", with: [1]),
+            Fixture.activity(30, title: "Dinner", date: "2026-11-15T00:00:00Z", location: "Luigi's",
+                             description: "Birthday dinner.\nBring a card.", with: [3, 1, 2]),
+            Fixture.activity(29, title: "Alone", date: "2026-10-01T00:00:00Z"),
+        ])
+        let contacts = Fixture.page([
+            Fixture.contact(1, "Alice"), Fixture.contact(2, "Bob"), Fixture.contact(3, "Gran", archived: true),
             Fixture.contact(4, "Dave"),
-        ]
-        let body = Fixture.page(contacts, total: 4)
-        let server = StubServer { _ in .init(status: 200, body: body) }
-        let directory = try await server.client().directory()
+        ], total: 4)
+        let server = StubServer(activities: { _ in .init(status: 200, body: activities) },
+                                contacts: { _ in .init(status: 200, body: contacts) })
+        let directory = try await server.client().snapshot().directory
 
         func others(_ contact: UInt) -> [[String]] {
-            (directory.page(for: ContactID(rawValue: contact))?.activities ?? []).map { $0.others.map(\.firstName) }
+            (directory.page(for: ContactID(rawValue: contact))?.activities ?? []).map { $0.people.map(\.firstName) }
         }
         #expect(others(1) == [[], ["Bob", "Gran"]])
         #expect(others(2) == [["Alice", "Gran"]])
         #expect(others(3) == [["Alice", "Bob"]])
         #expect(others(4) == [])
 
-        let alice = try #require(directory.page(for: ContactID(rawValue: 1))).activities.map(\.activity)
-        #expect(alice.map(\.id) == [31, 30])
-        #expect(alice[0].date == Date(timeIntervalSince1970: 1_800_403_200.5))
-        #expect(alice[1].title == "Dinner")
-        #expect(alice[1].date == Date(timeIntervalSince1970: 1_794_700_800))
-        #expect(alice[1].location == "Luigi's")
-        #expect(alice[1].description == "Birthday dinner.\nBring a card.")
-        #expect(alice[0].location.isEmpty && alice[0].description.isEmpty)
+        #expect(directory.activities == [
+            Activity(id: 31, title: "Walk", date: Date(timeIntervalSince1970: 1_800_403_200.5), location: "",
+                     description: "", participants: [ContactID(rawValue: 1)]),
+            Activity(id: 30, title: "Dinner", date: Date(timeIntervalSince1970: 1_794_700_800), location: "Luigi's",
+                     description: "Birthday dinner.\nBring a card.",
+                     participants: Set([1, 2, 3].map(ContactID.init(rawValue:)))),
+            Activity(id: 29, title: "Alone", date: Date(timeIntervalSince1970: 1_790_812_800), location: "",
+                     description: "", participants: []),
+        ])
     }
 
-    /// Offset paging can send a contact twice when the list changes mid-refresh; its last copy wins,
-    /// as it does for the contact's other fields.
-    @Test func aContactRepeatedByPagingKeepsItsLastActivities() async throws {
-        let dinner = Fixture.activity(30, title: "Dinner", date: "2026-11-15T00:00:00Z")
-        let pages = [
-            Fixture.page([Fixture.contact(1, "Alice", details: ["activities": [dinner]])], total: 3, page: 1),
-            Fixture.page([Fixture.contact(1, "Alice"),
-                          Fixture.contact(2, "Bob", details: ["activities": [dinner]])], total: 3, page: 2),
-        ]
-        let server = StubServer { request in
-            let page = Int(query(request)["page"] ?? "") ?? 0
-            return .init(status: 200, body: pages.indices.contains(page - 1) ? pages[page - 1] : Fixture.page([], total: 3))
+    @Test func pagesThroughEveryActivity() async throws {
+        let all = (1...250).map { Fixture.activity($0, title: "a\($0)", date: "2026-11-15T00:00:00Z", with: [1]) }
+        let pages = (1...3).map { page in
+            Fixture.activities(Array(all.dropFirst((page - 1) * 100).prefix(100)), total: all.count, page: page)
         }
+        let server = StubServer(activities: { request in
+            let page = Int(query(request)["page"] ?? "") ?? 0
+            return .init(status: 200, body: pages.indices.contains(page - 1) ? pages[page - 1] : Data())
+        }, contacts: { _ in .init(status: 200, body: Fixture.page([Fixture.contact(1, "Alice")], total: 1)) })
         let directory = try await server.client().directory()
 
-        #expect(directory.page(for: ContactID(rawValue: 1))?.activities.isEmpty == true)
-        #expect(directory.page(for: ContactID(rawValue: 2))?.activities.map { $0.others.map(\.firstName) } == [[]])
+        #expect(directory.activities.count == 250)
+        #expect(directory.page(for: ContactID(rawValue: 1))?.activities.count == 250)
+        let asked = server.requests.filter { StubServer.path($0) == "/api/v1/activities" }.map(query)
+        #expect(asked.map { $0["page"] } == ["1", "2", "3"])
+        #expect(asked.allSatisfy { $0["limit"] == "100" && $0["include"] == "contacts" })
+    }
+
+    @Test func nullActivitiesIsNone() async throws {
+        let server = StubServer(activities: { _ in .init(status: 200, body: Fixture.activities(nil)) },
+                                contacts: { _ in .init(status: 200, body: Fixture.page([Fixture.contact(1, "Alice")], total: 1)) })
+        let directory = try await server.client().directory()
+        #expect(directory.activities.isEmpty)
+        #expect(directory.contactIDs.count == 1)
     }
 
     @Test func unreadableActivityDateFailsTheRefresh() async {
-        let contact = Fixture.contact(1, "Alice", details: ["activities": [
-            Fixture.activity(30, title: "Dinner", date: "2026-11-15"),
-        ]])
-        let body = Fixture.page([contact], total: 1)
-        let server = StubServer { _ in .init(status: 200, body: body) }
-        await #expect(throws: MeerkatError.unexpectedResponse(context: "contacts.0.activities.0.date")) {
+        let server = StubServer(activities: { _ in
+            .init(status: 200, body: Fixture.activities([Fixture.activity(30, title: "Dinner", date: "2026-11-15")]))
+        }, contacts: { _ in .init(status: 200, body: Fixture.page([Fixture.contact(1, "Alice")], total: 1)) })
+        await #expect(throws: MeerkatError.unexpectedResponse(context: "activities.0.date")) {
             try await server.client().directory()
         }
     }
@@ -419,7 +426,7 @@ import Testing
         ]
         let contacts = thumbnails.enumerated().map { Fixture.contact($0 + 1, "C\($0 + 1)", thumbnail: $1) }
         let body = Fixture.page(contacts, total: contacts.count)
-        let server = StubServer { _ in .init(status: 200, body: body) }
+        let server = StubServer(contacts: { _ in .init(status: 200, body: body) })
 
         let directory = try await server.client().directory()
 
@@ -432,7 +439,7 @@ import Testing
         for id: UInt in 4...10 {
             #expect(thumbnail(id) == Thumbnail.none, "contact \(id)")
         }
-        #expect(server.requests.count == 1, "decoding fetches nothing")
+        #expect(!server.requests.contains { StubServer.path($0).hasSuffix("/profile_picture") }, "decoding fetches nothing")
     }
 
     @Test func thumbnailFetchesThisContactsVersionWithTheToken() async throws {
@@ -459,7 +466,7 @@ import Testing
 
     @Test func nullListsAndCustomFieldsDecodeAsEmpty() async throws {
         let body = Fixture.page([Fixture.contact(1, "Alice")], total: 1)
-        let server = StubServer { _ in .init(status: 200, body: body) }
+        let server = StubServer(contacts: { _ in .init(status: 200, body: body) })
         let directory = try await server.client().directory()
         #expect(directory.page(for: ContactID(rawValue: 1))?.person.details == ContactDetails())
     }
@@ -484,7 +491,7 @@ import Testing
     }
 
     @Test func nullContactsSliceIsAnEmptyDirectory() async throws {
-        let server = StubServer { _ in .init(status: 200, body: Fixture.page(nil, total: 0)) }
+        let server = StubServer(contacts: { _ in .init(status: 200, body: Fixture.page(nil, total: 0)) })
         let directory = try await server.client().directory()
         #expect(directory.contactIDs.isEmpty)
     }
@@ -544,7 +551,7 @@ import Testing
         var broken = Fixture.contact(1, "Alice")
         broken.removeValue(forKey: "firstname")
         let body = Fixture.page([broken], total: 1)
-        let server = StubServer { _ in .init(status: 200, body: body) }
+        let server = StubServer(contacts: { _ in .init(status: 200, body: body) })
         await #expect(throws: MeerkatError.unexpectedResponse(context: "contacts.0.firstname")) {
             try await server.client().directory()
         }
@@ -886,6 +893,10 @@ import Testing
             try await client(server, origin: minted).revokeOwnToken()
         }
     }
+}
+
+private func contactRequests(_ server: StubServer) -> [URLRequest] {
+    server.requests.filter { StubServer.path($0) == "/api/v1/contacts" }
 }
 
 private func query(_ request: URLRequest) -> [String: String] {

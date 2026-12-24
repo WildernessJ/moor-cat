@@ -120,6 +120,7 @@ private final class ContactTable: Sendable {
         let method = request.httpMethod ?? "GET"
         let route = "\(method) " + StubServer.path(request).replacingOccurrences(of: "/api/v1/", with: "")
         if route == "GET users/me" { return .init(status: 200, body: me) }
+        if route == "GET activities" { return .init(status: 200, body: Fixture.activities([])) }
         if route == "GET notes" { return .init(status: 200, body: Fixture.journal([])) }
         let query = Dictionary(
             (URLComponents(url: request.url!, resolvingAgainstBaseURL: false)?.queryItems ?? []).map { ($0.name, $0.value ?? "") },

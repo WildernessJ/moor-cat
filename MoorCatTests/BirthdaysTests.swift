@@ -231,7 +231,7 @@ private func row(_ rowID: UInt, owner: UInt, _ label: String, linked: UInt? = ni
 }
 
 @Suite struct RootTabTests {
-    private static let all: [RootTab] = [.contacts, .reminders, .birthdays, .journal]
+    private static let all: [RootTab] = [.contacts, .reminders, .birthdays, .activities, .journal]
     private static let noBirthdayField = FieldSettings(
         enabled: FieldSettings.default.enabled.subtracting([.birthday]), customFieldNames: [])
 
@@ -250,9 +250,9 @@ private func row(_ rowID: UInt, owner: UInt, _ label: String, linked: UInt? = ni
     }
 
     @Test func birthdayFieldOffHidesBirthdaysWhateverItsSwitchSays() {
-        #expect(RootTab.visible(for: snapshot(Self.noBirthdayField)) == [.contacts, .reminders, .journal])
+        #expect(RootTab.visible(for: snapshot(Self.noBirthdayField)) == [.contacts, .reminders, .activities, .journal])
         let none = FieldSettings(enabled: [], customFieldNames: [])
-        #expect(RootTab.visible(for: snapshot(none)) == [.contacts, .reminders, .journal])
+        #expect(RootTab.visible(for: snapshot(none)) == [.contacts, .reminders, .activities, .journal])
     }
 
     @Test(arguments: RootTab.optional)
@@ -263,9 +263,9 @@ private func row(_ rowID: UInt, owner: UInt, _ label: String, linked: UInt? = ni
     @Test func onlyContactsShowsNoTabBar() {
         let onlyContacts = RootTab.visible(for: snapshot(.default), hidden: Set(RootTab.optional))
         #expect(!RootTab.showsTabBar(onlyContacts))
-        let birthdaysOnly = RootTab.visible(for: snapshot(Self.noBirthdayField), hidden: [.reminders, .journal])
+        let birthdaysOnly = RootTab.visible(for: snapshot(Self.noBirthdayField), hidden: [.reminders, .activities, .journal])
         #expect(!RootTab.showsTabBar(birthdaysOnly), "the birthday field off leaves only Contacts")
-        #expect(RootTab.showsTabBar(RootTab.visible(for: snapshot(.default), hidden: [.reminders, .birthdays])))
+        #expect(RootTab.showsTabBar(RootTab.visible(for: snapshot(.default), hidden: [.reminders, .birthdays, .activities])))
     }
 
     @Test func contactsCantBeHidden() {
