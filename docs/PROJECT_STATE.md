@@ -28,11 +28,17 @@ Jason, 2026-12-18: ship the public 1.0, whatever upstream does. Do the groups in
 1. Approval: when App Review answers, record it on `[session]` #29 and close it. On approval, run
    `gh release edit v1.0.0 --prerelease=false`, close `[session]` #120, Jason releases 1.0 in App
    Store Connect, and tear down the demo server (`CLAUDE.local.md`). On rejection, fix and resubmit.
-2. 1.1: `[session]` #126 parity groups B and C.
-3. iOS integration (Later): `[pstack]` #143 widgets and `[pstack]` #142 App Intents first (they
+2. 1.1, activities and reminders: `[pstack]` #157 Activities tab, then `[pstack]` #158 reminder
+   completion history.
+3. 1.1, contacts: `[session]` #159 new contact from the relationship editor; `[session]` #160 list
+   sort orders.
+4. 1.1, settings: `[pstack]` #161 contact fields, custom field names and hide empty fields;
+   `[pstack]` #162 change password.
+5. iOS integration (Later): `[pstack]` #143 widgets and `[pstack]` #142 App Intents first (they
    share the App Group and Keychain access group question); then `[pstack]` #140 Spotlight and
    `[session]` #141 share a contact card.
-4. Accessibility (Later, low priority): `[pstack]` #139, with an appearance setting.
+6. Accessibility (Later, low priority): `[pstack]` #139, with an appearance setting.
+7. Parity group C (later or never): `[session]` #126, the audit list. Split an item out when it is next.
 
 ## Holds
 - The next Meerkat release. Build each against the release tag, not `main` (ADR-0019). `[session]`
