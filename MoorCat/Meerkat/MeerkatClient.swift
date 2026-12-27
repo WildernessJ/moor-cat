@@ -211,35 +211,29 @@ struct MeerkatClient: Sendable {
 
     /// Also refuses a server older than Meerkat 1.8.0.
     func verify() async throws(MeerkatError) {
-        _ = try await me()
+        _ = try await storedFieldSettings()
     }
 
     /// The app's one download. One request at a time, because Meerkat's rate limit counts them
     /// all; the first failed request throws, so no caller gets half a snapshot.
     func snapshot() async throws(MeerkatError) -> Snapshot {
-        var fieldSettings = try await fieldSettings()
+        let stored = try await storedFieldSettings()
         let contacts = try await contacts()
         // Meerkat after 1.8.0 has no anniversary field and ignores one in a write (#150).
-        if !contacts.isEmpty, contacts.allSatisfy({ $0.anniversary == nil }) {
-            fieldSettings = fieldSettings.without(.anniversary)
-        }
+        let fieldSettings = FieldSettings(stored, hasAnniversary: contacts.isEmpty || contacts.contains { $0.anniversary != nil })
         let activities = try await activities()
         let journal = try await journal()
         return Snapshot(directory: Self.directory(of: contacts, activities: activities), journal: journal,
                         fieldSettings: fieldSettings, fetchedAt: .now)
     }
 
-    func fieldSettings() async throws(MeerkatError) -> FieldSettings {
-        let me = try await me()
-        return FieldSettings(meerkatEnabled: me.enabled_contact_fields, customFieldNames: me.custom_field_names)
-    }
-
     /// Meerkat added `hide_empty_contact_fields` in 1.8.0, with no `omitempty`: every reply from
     /// 1.8.0 has it, and Meerkat reports no version (ADR-0012).
-    private func me() async throws(MeerkatError) -> WireMe {
+    func storedFieldSettings() async throws(MeerkatError) -> StoredFieldSettings {
         let me = try await get("users/me", query: [], as: WireMe.self)
-        guard me.isMeerkat18OrLater else { throw .serverTooOld }
-        return me
+        guard let hidesEmpty = me.hide_empty_contact_fields else { throw .serverTooOld }
+        return StoredFieldSettings(enabled: me.enabled_contact_fields, customFieldNames: me.custom_field_names,
+                                   hidesEmpty: hidesEmpty)
     }
 
     func directory() async throws(MeerkatError) -> Directory {
@@ -648,23 +642,12 @@ struct WireTime: Decodable {
 }
 
 private struct WireMe: Decodable {
+    /// Required: a JSON reply with no username is not Meerkat's `/users/me`.
+    let username: String
     let custom_field_names: [String]?
     let enabled_contact_fields: [String]?
-    /// False when `hide_empty_contact_fields` is absent, as before Meerkat 1.8.0.
-    let isMeerkat18OrLater: Bool
-
-    private enum CodingKeys: String, CodingKey {
-        case username, custom_field_names, enabled_contact_fields, hide_empty_contact_fields
-    }
-
-    init(from decoder: any Decoder) throws {
-        let c = try decoder.container(keyedBy: CodingKeys.self)
-        // Required, as before: a JSON reply with no username is not Meerkat's `/users/me`.
-        _ = try c.decode(String.self, forKey: .username)
-        custom_field_names = try c.decodeIfPresent([String].self, forKey: .custom_field_names)
-        enabled_contact_fields = try c.decodeIfPresent([String].self, forKey: .enabled_contact_fields)
-        isMeerkat18OrLater = c.contains(.hide_empty_contact_fields)
-    }
+    /// Absent before Meerkat 1.8.0.
+    let hide_empty_contact_fields: Bool?
 }
 
 private struct WireErrorEnvelope: Decodable {

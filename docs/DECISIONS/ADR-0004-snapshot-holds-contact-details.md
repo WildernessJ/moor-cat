@@ -1,5 +1,5 @@
 ---
-status: Accepted
+status: Accepted (2026-12-27: its "hides empty fields" part is superseded by ADR-0021)
 date: 2026-12-04
 deciders: Jason (approved the direction 2026-12-04, before the probe); Claude (issue #11)
 phase: —

@@ -90,6 +90,7 @@ struct SettingsView: View {
                 } footer: {
                     Text("Shows notes, activities and completed reminders in one list, newest first, as Meerkat's web page does.")
                 }
+                if model.canEdit { FieldSettingsSection() }
                 Section {
                     Toggle("Reminders", isOn: $showReminders)
                         .accessibilityIdentifier("show-reminders-tab")
@@ -102,7 +103,7 @@ struct SettingsView: View {
                 } header: {
                     Text("Tabs")
                 } footer: {
-                    if !(model.snapshot?.fieldSettings ?? .default).enabled.contains(.birthday) {
+                    if !model.fieldSettings.enabled.contains(.birthday) {
                         Text("Birthdays stays hidden while the birthday field is off in Meerkat.")
                     }
                 }
@@ -121,6 +122,7 @@ struct SettingsView: View {
                 }
             }
         }
+        .fieldSettingsAlert(model.fieldSettingsEditor)
     }
 
     private static var version: String {

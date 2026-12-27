@@ -42,7 +42,7 @@ struct ContactView: View {
 
     @ViewBuilder private var content: some View {
         if let page = model.directory.page(for: id) {
-            let settings = model.snapshot?.fieldSettings ?? .default
+            let settings = model.fieldSettings
             let sections = detailSections(for: page.person, settings: settings,
                                           maps: installedMaps.effective(mapsChoice),
                                           editable: model.canEdit ? [.employment] : [])
@@ -347,15 +347,24 @@ private struct DetailRowView: View {
     var onTap: (() -> Void)?
 
     var body: some View {
+        if row.isEmpty {
+            content(Text(row.value).foregroundStyle(Color.secondary).accessibilityLabel("Empty"))
+                .accessibilityIdentifier("detail-empty")
+        } else {
+            filled
+        }
+    }
+
+    private var filled: some View {
         Group {
             if let url = row.action?.url {
-                Link(destination: url) { content }
+                Link(destination: url) { content(Text(row.value)) }
             } else if let onTap {
                 // Color.primary, not .primary: inside a Button, .primary resolves to the tint.
-                Button(action: onTap) { content.foregroundStyle(Color.primary) }
+                Button(action: onTap) { content(Text(row.value)).foregroundStyle(Color.primary) }
                     .accessibilityHint("Opens the editor")
             } else {
-                content
+                content(Text(row.value))
             }
         }
         .contextMenu {
@@ -370,12 +379,12 @@ private struct DetailRowView: View {
         .accessibilityIdentifier(identifier)
     }
 
-    private var content: some View {
+    private func content(_ value: Text) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(row.label)
                 .font(.subheadline)
                 .foregroundStyle(Color.secondary)
-            Text(row.value)
+            value
         }
         .accessibilityElement(children: .combine)
     }

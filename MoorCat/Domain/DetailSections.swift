@@ -10,6 +10,10 @@ struct DetailRow: Hashable, Sendable {
     let label: String
     let value: String
     let action: DetailAction?
+    /// A field with no value. A flag, because a contact can hold "—" as a value.
+    var isEmpty = false
+
+    static func empty(_ label: String) -> DetailRow { DetailRow(label: label, value: "—", action: nil, isEmpty: true) }
 }
 
 struct MenuLink: Hashable, Sendable {
@@ -95,30 +99,31 @@ enum DetailAction: Hashable, Sendable {
 }
 
 /// What the contact page shows below its header, in order. The only place that decides which
-/// fields show: a field shows when the account enables it and it holds more than whitespace.
+/// fields show: a field shows when the account enables it, and one that holds only whitespace shows
+/// as "—", or not at all when the account hides empty fields.
 /// `maps` has no default, so a caller can't ignore the chosen app by leaving it out. A group in
 /// `editable` shows even when it is empty, so the page has a place for its Add button.
 func detailSections(for person: Person, settings: FieldSettings, maps: MapsApp,
                     editable: Set<DetailGroup> = []) -> [DetailSection] {
-    let groups: [(DetailGroup, String)] = [
-        (.communication, "Communication"), (.name, "Name"), (.work, "Work"),
-        (.employment, "Employment History"), (.personal, "Personal"), (.about, "About"),
-    ]
-    var sections = groups.map { group, title in
+    func orEmpty(_ rows: [DetailRow], _ label: String) -> [DetailRow] {
+        rows.isEmpty && !settings.hidesEmpty ? [.empty(label)] : rows
+    }
+    let groups: [DetailGroup] = [.communication, .name, .work, .employment, .personal, .about]
+    var sections = groups.map { group in
         let fieldRows = ContactField.allCases
             .filter { $0.group == group && settings.enabled.contains($0) }
-            .flatMap { rows(for: $0, of: person, maps: maps) }
+            .flatMap { field in rows(for: field, of: person, maps: maps).map { orEmpty($0, field.label) } ?? [] }
         let extra: [DetailRow] = switch group {
         case .name: fullNameRow(person, settings: settings)
         case .employment: person.details.employment.jobs.map(jobRow)
         default: []
         }
-        return DetailSection(group: group, title: title, rows: extra + fieldRows)
+        return DetailSection(group: group, title: group.title, rows: extra + fieldRows)
     }
     let custom = settings.customFieldNames.flatMap { name in
-        textRow(name, person.details.customFields[name] ?? "")
+        orEmpty(textRow(name, person.details.customFields[name] ?? ""), name)
     }
-    sections.append(DetailSection(group: .custom, title: "Custom Fields", rows: custom))
+    sections.append(DetailSection(group: .custom, title: DetailGroup.custom.title, rows: custom))
     return sections.filter { !$0.rows.isEmpty || editable.contains($0.group) }
 }
 
@@ -177,30 +182,34 @@ func listedCompletions(_ completions: [ReminderCompletion], showsAll: Bool) -> [
     showsAll ? completions : Array(completions.prefix(5))
 }
 
-private func rows(for field: ContactField, of person: Person, maps: MapsApp) -> [DetailRow] {
+/// Empty when the field holds nothing, nil when the page shows its value in another place.
+private func rows(for field: ContactField, of person: Person, maps: MapsApp) -> [DetailRow]? {
     let details = person.details
+    func inFullName(_ part: String) -> [DetailRow]? { trimmed(part).isEmpty ? [] : nil }
     switch field {
-    case .emails: return details.emails.flatMap { typedRow($0, fallback: "Email", action: DetailAction.mail) }
-    case .phones: return details.phones.flatMap { typedRow($0, fallback: "Phone", action: DetailAction.call) }
+    case .emails: return details.emails.flatMap { typedRow($0, fallback: field.label, action: DetailAction.mail) }
+    case .phones: return details.phones.flatMap { typedRow($0, fallback: field.label, action: DetailAction.call) }
     case .addresses: return details.addresses.flatMap { addressRow($0, maps: maps) }
     case .urls: return details.urls.flatMap { typedRow($0, fallback: "Website", action: DetailAction.open) }
-    case .impps: return details.impps.flatMap { typedRow($0, fallback: "Messaging", action: nil) }
-    case .prefix, .middleName, .suffix: return [] // Parts of the Full Name row.
-    case .nickname: return textRow("Nickname", person.nickname)
-    case .organization: return textRow("Organization", details.organization)
-    case .department: return textRow("Department", details.department)
-    case .jobTitle: return textRow("Job Title", details.jobTitle)
-    case .role: return textRow("Role", details.role)
-    case .workInformation: return textRow("Work Information", details.workInformation)
-    case .gender: return textRow("Gender", genderLabel(details.gender))
-    case .birthday: return [] // The header shows it.
-    case .anniversary: return textRow("Anniversary", details.anniversary?.formattedDate() ?? "")
+    case .impps: return details.impps.flatMap { typedRow($0, fallback: field.label, action: nil) }
+    case .prefix: return inFullName(details.prefix)
+    case .middleName: return inFullName(details.middleName)
+    case .suffix: return inFullName(details.suffix)
+    case .nickname: return textRow(field.label, person.nickname)
+    case .organization: return textRow(field.label, details.organization)
+    case .department: return textRow(field.label, details.department)
+    case .jobTitle: return textRow(field.label, details.jobTitle)
+    case .role: return textRow(field.label, details.role)
+    case .workInformation: return textRow(field.label, details.workInformation)
+    case .gender: return textRow(field.label, genderLabel(details.gender))
+    case .birthday: return person.birthday == nil ? [] : nil // The header shows it.
+    case .anniversary: return textRow(field.label, details.anniversary?.formattedDate() ?? "")
     case .isDeceased:
         guard details.isDeceased else { return [] }
-        return textRow("Deceased", details.deceasedDate?.formattedDate() ?? "Yes")
-    case .howWeMet: return textRow("How We Met", details.howWeMet)
-    case .foodPreference: return textRow("Food Preferences", details.foodPreference)
-    case .contactInformation: return textRow("Additional Contact Information", details.contactInformation)
+        return textRow(field.label, details.deceasedDate?.formattedDate() ?? "Yes")
+    case .howWeMet: return textRow(field.label, details.howWeMet)
+    case .foodPreference: return textRow(field.label, details.foodPreference)
+    case .contactInformation: return textRow(field.label, details.contactInformation)
     }
 }
 
@@ -240,7 +249,7 @@ private func addressRow(_ address: PostalAddress, maps: MapsApp) -> [DetailRow] 
         .filter { !$0.isEmpty }
     let oneLine = [address.street, address.city, address.region, address.postal, address.country]
         .map(trimmed).filter { !$0.isEmpty }.joined(separator: ", ")
-    return textRow(typeLabel(address.label, fallback: "Address"), lines.joined(separator: "\n"),
+    return textRow(typeLabel(address.label, fallback: ContactField.addresses.label), lines.joined(separator: "\n"),
                    action: .map(oneLine, maps))
 }
 

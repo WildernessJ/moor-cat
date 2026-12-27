@@ -43,7 +43,8 @@ final class LiveUITests: XCTestCase {
         XCTAssertTrue(rows.firstMatch.isHittable, "contact rows accept taps")
 
         let linked = app.descendants(matching: .any).matching(identifier: "tie-row-linked").firstMatch
-        let opened = openFirstContact(app, rows: rows, showing: linked)
+        // Scrolls: with empty fields shown, the relationships can start below the screen (#161).
+        let opened = openContact(app, rows: rows, showing: linked)
         XCTAssertTrue(opened, "a contact with a linked relative among the first rows")
         guard opened else { return }
         attach("3 contact page")
@@ -187,7 +188,7 @@ final class LiveUITests: XCTestCase {
             agendaOverdue.tap()
             let overdue = detail("reminder-overdue", app)
             _ = app.navigationBars.firstMatch.waitForExistence(timeout: 2)
-            for _ in 0..<5 where !overdue.exists { app.collectionViews.firstMatch.swipeUp() }
+            for _ in 0..<8 where !overdue.exists { app.collectionViews.firstMatch.swipeUp() }
             for _ in 0..<4 where !overdue.isHittable { app.collectionViews.firstMatch.swipeUp(velocity: .slow) }
             XCTAssertTrue(overdue.isHittable, "overdue reminder on the contact page")
             XCTAssertTrue(overdue.label.contains("Overdue"), "overdue said in words: \(overdue.label)")
@@ -212,7 +213,7 @@ final class LiveUITests: XCTestCase {
             upcoming.tap()
             let row = detail("reminder-row", app)
             _ = app.navigationBars.firstMatch.waitForExistence(timeout: 2)
-            for _ in 0..<5 where !row.exists { app.collectionViews.firstMatch.swipeUp() }
+            for _ in 0..<8 where !row.exists { app.collectionViews.firstMatch.swipeUp() }
             XCTAssertTrue(row.exists, "the upcoming reminder opened a contact page with a reminder")
             attach("13d upcoming reminder")
         }
@@ -393,7 +394,7 @@ final class LiveUITests: XCTestCase {
 
         rows.firstMatch.tap()
         let add = app.buttons["Add Reminder"]
-        for _ in 0..<10 where !(add.exists && add.isHittable) {
+        for _ in 0..<15 where !(add.exists && add.isHittable) {
             app.collectionViews.firstMatch.swipeUp()
         }
         XCTAssertTrue(add.isHittable, "Add Reminder on the contact page")
@@ -681,6 +682,119 @@ final class LiveUITests: XCTestCase {
         attach("r6 deleted")
     }
 
+    /// #161: Hide Empty Fields changes a contact page, and a custom field is added, renamed and
+    /// removed. Each setting goes back, so a passing run leaves the account as it was.
+    @MainActor
+    func testFieldSettings() throws {
+        let env = ProcessInfo.processInfo.environment.filter { !$0.value.isEmpty }
+        let url = try XCTUnwrap(env["MEERKAT_URL"], "Run with make live-ui-test and MEERKAT_URL set.")
+        let token = try XCTUnwrap(env["MEERKAT_TOKEN"], "Run with make live-ui-test and MEERKAT_TOKEN set.")
+        guard env["MEERKAT_ALLOW_WRITES"] == "1" else {
+            throw XCTSkip("Set MEERKAT_ALLOW_WRITES=1 to change this account's field settings and put them back.")
+        }
+
+        let app = XCUIApplication()
+        app.launch()
+        let serverField = app.textFields["server-field"]
+        if !serverField.waitForExistence(timeout: 5) {
+            signOut(app)
+            XCTAssertTrue(serverField.waitForExistence(timeout: 5), "sign-in form after sign-out")
+        }
+        replaceText(in: serverField, with: url)
+        app.buttons["sign-in-method-button"].tap()
+        paste(token, into: app.secureTextFields["token-field"], app)
+        tapSignIn(server: url, app)
+        let rows = app.descendants(matching: .any).matching(identifier: "contact-row")
+        XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 60), "contact list loaded")
+        guard rows.firstMatch.exists else { return }
+
+        openSettingsScreen("settings-contact-fields", titled: "Contact Fields", app)
+        attach("f1 contact fields")
+        let hideEmpty = detail("hide-empty-fields", app)
+        let wasHiding = hideEmpty.value as? String == "1"
+        for hides in [!wasHiding, wasHiding] {
+            let wanted = NSPredicate(format: "value == %@", hides ? "1" : "0")
+            for _ in 0..<3 where !wanted.evaluate(with: hideEmpty) {
+                hideEmpty.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
+                _ = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: wanted, object: hideEmpty)], timeout: 3)
+            }
+            XCTAssertTrue(wanted.evaluate(with: hideEmpty), "Hide Empty Fields \(hides ? "on" : "off"); "
+                + "put it back to \(wasHiding ? "on" : "off") by hand if not")
+            closeSettingsScreen(app)
+
+            rows.firstMatch.tap()
+            let empty = detail("detail-empty", app)
+            _ = app.staticTexts["Relationships"].waitForExistence(timeout: 3)
+            for _ in 0..<6 where !empty.exists { app.collectionViews.firstMatch.swipeUp() }
+            XCTAssertEqual(empty.exists, !hides, "empty fields \(hides ? "hidden" : "shown") on the contact page")
+            attach("f2 contact page, empty fields \(hides ? "hidden" : "shown")")
+            backToList(app)
+            openSettingsScreen("settings-contact-fields", titled: "Contact Fields", app)
+        }
+        closeSettingsScreen(app)
+
+        openSettingsScreen("settings-custom-fields", titled: "Custom Fields", app)
+        attach("f3 custom fields")
+        let name = "UI test \(Int(Date.now.timeIntervalSince1970))"
+        let nameField = detail("custom-field-name", app)
+        func row(_ name: String) -> XCUIElement {
+            app.descendants(matching: .any).matching(identifier: "custom-field-row")
+                .matching(NSPredicate(format: "label == %@", name)).firstMatch
+        }
+        func save(_ name: String) {
+            XCTAssertTrue(nameField.waitForExistence(timeout: 3), "the name sheet opened")
+            replaceText(in: nameField, with: name)
+            attach("f4 name sheet, \(name)")
+            app.buttons["custom-field-save"].tap()
+            XCTAssertTrue(nameField.waitForNonExistence(timeout: 5), "Save closes the sheet")
+            for _ in 0..<5 where !(row(name).exists && row(name).isHittable) { app.swipeUp() }
+            XCTAssertTrue(row(name).isHittable, "\(name) in the list; remove it by hand if the test stops")
+        }
+        let add = app.buttons["custom-field-add"]
+        for _ in 0..<5 where !(add.exists && add.isHittable) { app.swipeUp() }
+        add.tap()
+        save(name)
+        row(name).tap()
+        save(name + " B")
+        XCTAssertFalse(row(name).exists, "the rename replaced the old name")
+
+        let renamed = row(name + " B")
+        guard renamed.exists else { return }
+        renamed.swipeLeft()
+        let remove = app.buttons["Remove"].firstMatch
+        XCTAssertTrue(remove.waitForExistence(timeout: 3), "Remove behind a trailing swipe")
+        remove.tap()
+        let confirm = detail("custom-field-confirm-remove", app)
+        XCTAssertTrue(confirm.waitForExistence(timeout: 3), "Remove asks first; remove \(name) B by hand if not")
+        attach("f5 confirm remove")
+        confirm.tap()
+        XCTAssertTrue(renamed.waitForNonExistence(timeout: 5), "the row is gone; remove \(name) B by hand if not")
+        // The list shows a change before the server has it. A change that didn't land shows an alert.
+        XCTAssertFalse(app.alerts.firstMatch.waitForExistence(timeout: 6), "every change landed")
+        attach("f6 removed")
+        closeSettingsScreen(app)
+    }
+
+    /// Opens Settings from a tab's root and then one of its two field screens.
+    @MainActor
+    private func openSettingsScreen(_ link: String, titled title: String, _ app: XCUIApplication) {
+        app.buttons["settings-button"].tap()
+        let row = detail(link, app)
+        XCTAssertTrue(app.buttons["settings-done"].waitForExistence(timeout: 3), "Settings opened")
+        for _ in 0..<4 where !(row.exists && row.isHittable) { app.swipeUp() }
+        row.tap()
+        XCTAssertTrue(app.navigationBars[title].waitForExistence(timeout: 3), "\(title) opened")
+    }
+
+    @MainActor
+    private func closeSettingsScreen(_ app: XCUIApplication) {
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        let done = app.buttons["settings-done"]
+        XCTAssertTrue(done.waitForExistence(timeout: 3), "back on Settings")
+        done.tap()
+        XCTAssertTrue(app.navigationBars["Contacts"].waitForExistence(timeout: 3), "Done closes Settings")
+    }
+
     /// Never run with a wrong password: Meerkat locks the account from the 5th failure.
     @MainActor
     func testPasswordSignIn() throws {
@@ -795,7 +909,7 @@ final class LiveUITests: XCTestCase {
                 row.tap()
                 _ = app.navigationBars.firstMatch.waitForExistence(timeout: 2)
                 var seen = elements.map(\.exists)
-                for _ in 0..<5 where seen.contains(false) {
+                for _ in 0..<8 where seen.contains(false) {
                     app.collectionViews.firstMatch.swipeUp()
                     seen = zip(seen, elements).map { $0 || $1.exists }
                 }
@@ -831,10 +945,11 @@ final class LiveUITests: XCTestCase {
         return false
     }
 
-    /// Scrolls the page down until the element is on screen, up to three swipes.
+    /// Scrolls the page down until the element is on screen, up to five swipes: enough to reach the
+    /// jobs on a page that shows its empty fields.
     @MainActor
     private func scrollTo(_ element: XCUIElement, _ app: XCUIApplication) {
-        for _ in 0..<3 where !(element.exists && element.isHittable) {
+        for _ in 0..<5 where !(element.exists && element.isHittable) {
             app.collectionViews.firstMatch.swipeUp()
         }
     }

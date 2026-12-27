@@ -5,7 +5,7 @@
 | [ADR-0001](ADR-0001-name-scope-license.md) | Name, scope, code provenance and license | Accepted | 2026-12-02 |
 | [ADR-0002](ADR-0002-directory-snapshot.md) | One directory snapshot feeds search and the contact page | Accepted | 2026-12-03 |
 | [ADR-0003](ADR-0003-sealed-offline-snapshot.md) | The offline snapshot is a sealed file, keyed by the account's credentials | Accepted | 2026-12-03 |
-| [ADR-0004](ADR-0004-snapshot-holds-contact-details.md) | The snapshot holds each contact's details, and edits never start from it (addendum 2026-12-23: activities come from `GET /activities`) | Accepted | 2026-12-04 |
+| [ADR-0004](ADR-0004-snapshot-holds-contact-details.md) | The snapshot holds each contact's details, and edits never start from it (addendum 2026-12-23: activities come from `GET /activities`) (2026-12-27: the "hides empty fields" part is superseded by ADR-0021) | Accepted | 2026-12-04 |
 | [ADR-0005](ADR-0005-sealed-photo-cache.md) | Full photos are sealed files, one per photo, fetched on demand | Accepted | 2026-12-04 |
 | [ADR-0006](ADR-0006-export-compliance.md) | Export compliance: no non-exempt encryption, and no App Store in France for now | Accepted | 2026-12-04 |
 | [ADR-0007](ADR-0007-tab-bar-root.md) | Top-level screens are tabs, and a tab shows only when the account uses its field (addendum 2026-12-06: Reminders has no field and always shows; addendum 2026-12-07: Journal shows only with a journal note; addendum 2026-12-09: Journal always shows, Settings can hide Reminders, Birthdays and Journal; addendum 2026-12-10: no tab bar when Contacts is the only tab; addendum 2026-12-23: the Activities tab, five tabs at most) | Accepted | 2026-12-06 |
@@ -22,3 +22,4 @@
 | [ADR-0018](ADR-0018-route-labels-and-milestones.md) | Route labels, milestones and issue forms, because the repo is public | Accepted | 2026-12-20 |
 | [ADR-0019](ADR-0019-track-upstream-main.md) | Track upstream Meerkat `main` on a test server, and contribute upstream (supersedes ADR-0014) | Accepted | 2026-12-21 |
 | [ADR-0020](ADR-0020-reminder-history-on-demand.md) | Completed reminders are loaded when the contact page opens, and are not in the snapshot | Accepted | 2026-12-24 |
+| [ADR-0021](ADR-0021-field-settings.md) | The contact page follows "hide empty fields", and a settings write is one change to the server's list | Accepted | 2026-12-27 |

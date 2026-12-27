@@ -16,6 +16,13 @@ final class AppModel {
     private(set) var refreshError: MeerkatError?
     var isRefreshing: Bool { inFlight != nil }
     var directory: Directory { snapshot?.directory ?? .empty }
+    /// Nil when signed out. One for the whole session: it keeps the order of the changes.
+    private(set) var fieldSettingsEditor: FieldSettingsEditor?
+    /// The snapshot's field settings with the changes still on their way.
+    var fieldSettings: FieldSettings {
+        let held = snapshot?.fieldSettings ?? .default
+        return fieldSettingsEditor?.shown(held) ?? held
+    }
 
     private let store: any CredentialStore
     private let file: SnapshotFile
@@ -46,6 +53,7 @@ final class AppModel {
             let client = MeerkatClient(credentials: credentials, stubProtocols: stubProtocols)
             account = Account(credentials, client: client, snapshotFolder: snapshotFolder)
             phase = .signedIn(server: credentials.server)
+            fieldSettingsEditor = makeFieldSettingsEditor(client)
         } else {
             phase = .signedOut(server: nil, notice: nil)
         }
@@ -102,6 +110,7 @@ final class AppModel {
         }
         resetSession()
         account = Account(credentials, client: client, snapshotFolder: file.folder)
+        fieldSettingsEditor = makeFieldSettingsEditor(client)
         phase = .signedIn(server: credentials.server)
         return nil
     }
@@ -210,6 +219,13 @@ final class AppModel {
             await self?.land(for: credentials) { snapshot in
                 patch(snapshot.directory).map { snapshot.replacing(directory: $0) }
             }
+        }
+    }
+
+    /// Lands like a contact editor, so a change that finishes after a sign-out changes nothing.
+    private func makeFieldSettingsEditor(_ client: MeerkatClient) -> FieldSettingsEditor {
+        FieldSettingsEditor(client: client) { [weak self] value in
+            await self?.land(for: client.credentials) { $0.replacing(fieldSettings: $0.fieldSettings.replacing(value)) }
         }
     }
 
@@ -360,6 +376,7 @@ final class AppModel {
         thumbnailFill?.cancel()
         thumbnailFill = nil
         account = nil
+        fieldSettingsEditor = nil
         snapshot = nil
         refreshError = nil
         rateLimitedAt = nil

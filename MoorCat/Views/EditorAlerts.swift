@@ -16,6 +16,11 @@ extension View {
         modifier(ArchiveAlertModifier(archiver: archiver, closed: closed))
     }
 
+    /// The alert after a field settings change that didn't land.
+    func fieldSettingsAlert(_ editor: FieldSettingsEditor?) -> some View {
+        modifier(FieldSettingsAlertModifier(editor: editor))
+    }
+
     /// The alert after a delete of a completed reminder that didn't land.
     func reminderHistoryAlert(_ history: ReminderHistory?) -> some View {
         modifier(ReminderHistoryAlertModifier(history: history))
@@ -270,6 +275,62 @@ private struct ArchiveAlertModifier: ViewModifier {
             AppModel.message(for: error)
         case .outcomeUnknown(let error):
             "Moor Cat can't tell whether the server \(done.lowercased()) the contact. Try Again sends it again. "
+                + AppModel.message(for: error)
+        }
+    }
+}
+
+private struct FieldSettingsAlertModifier: ViewModifier {
+    let editor: FieldSettingsEditor?
+
+    func body(content: Content) -> some View {
+        let failure: FieldSettingsFailure? = if case .failed(let failure, let unsent)? = editor?.phase {
+            FieldSettingsFailure(failure: failure, unsent: unsent)
+        } else {
+            nil
+        }
+        content.alert(failure?.title ?? "", isPresented: shown, presenting: failure) { failure in
+            if failure.failure.canResend, let editor {
+                Button("Try Again") { editor.send(failure.unsent) }
+                Button("Cancel", role: .cancel) {}
+            } else {
+                Button("OK", role: .cancel) {}
+            }
+        } message: { failure in
+            Text(failure.message)
+        }
+    }
+
+    private var shown: Binding<Bool> {
+        Binding(get: { if case .failed? = editor?.phase { true } else { false } },
+                set: { if !$0 { editor?.dismiss() } })
+    }
+}
+
+/// What `FieldSettingsAlertModifier` shows for one failure.
+@MainActor private struct FieldSettingsFailure {
+    let failure: SendFailure
+    /// The failed change and the later ones.
+    let unsent: [FieldSettingsChange]
+
+    var title: String {
+        switch failure {
+        case .gone: "Not Found"
+        case .rejected, .notSaved: "Settings Not Saved"
+        case .outcomeUnknown: "Settings Maybe Not Saved"
+        }
+    }
+
+    var message: String {
+        switch failure {
+        case .gone:
+            "This account was deleted on the server."
+        case .rejected(let reason):
+            "The server refused the change: \(reason)"
+        case .notSaved(let error):
+            AppModel.message(for: error)
+        case .outcomeUnknown(let error):
+            "Moor Cat can't tell whether the server saved the change. Try Again checks first. "
                 + AppModel.message(for: error)
         }
     }

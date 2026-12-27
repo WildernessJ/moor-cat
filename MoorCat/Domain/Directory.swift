@@ -372,6 +372,11 @@ struct Directory: Sendable {
     /// Every person once, in display order.
     var people: [Person] { sortedIDs.compactMap { peopleByID[$0] } }
 
+    /// How many contacts, archived ones too, hold a value that shows under this custom field name.
+    func contactCount(withCustomField name: String) -> Int {
+        peopleByID.values.count { !($0.details.customFields[name] ?? "").allSatisfy(\.isWhitespace) }
+    }
+
     /// With a circle, only its members; the circle name must match exactly. An empty query lists
     /// archived contacts only with `includeArchived`, in their place; a search lists them after the others.
     func search(_ query: String, circle: String? = nil, includeArchived: Bool = false,
@@ -560,8 +565,8 @@ struct Snapshot: Sendable {
     let fetchedAt: Date
 
     /// `fetchedAt` stays: it says when the server last sent everything.
-    func replacing(directory: Directory? = nil, journal: Journal? = nil) -> Snapshot {
-        Snapshot(directory: directory ?? self.directory, journal: journal ?? self.journal, fieldSettings: fieldSettings,
-                 fetchedAt: fetchedAt)
+    func replacing(directory: Directory? = nil, journal: Journal? = nil, fieldSettings: FieldSettings? = nil) -> Snapshot {
+        Snapshot(directory: directory ?? self.directory, journal: journal ?? self.journal,
+                 fieldSettings: fieldSettings ?? self.fieldSettings, fetchedAt: fetchedAt)
     }
 }
