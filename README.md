@@ -34,6 +34,8 @@ The screenshots show made-up people from a test server.
 - **Contact pages.** Phone numbers, emails, addresses (opened in the maps app you choose), web
   links, custom fields, the profile photo, employment history, notes, activities, reminders and
   completed reminders.
+- **Field settings.** Choose which contact fields show, name your custom fields, and show or hide
+  empty fields. These settings belong to your Meerkat account, so the web app follows them too.
 - **Relationships.** Each contact's family, partners, friends and colleagues, with their gender
   and birthday. Tap a relative to go to their page.
 - **Birthdays.** Upcoming birthdays and ages, including relatives who are not contacts of their
@@ -73,8 +75,8 @@ The screenshots show made-up people from a test server.
 
 ### Limits of the app
 
-- **Some web-app pages are not in the app yet:** Meerkat's settings pages, duplicates and
-  merge, and the network graph. They are planned after 1.0.
+- **Some web-app pages are not in the app yet:** most of Meerkat's settings (such as the
+  password), duplicates and merge, and the network graph. They are planned after 1.0.
 - **Editing and completed reminders need a connection.** Offline, the app shows your saved copy.
   It does not edit, and the saved copy does not hold completed reminders.
 - **No notifications.** The app does not send reminder notifications. Meerkat sends reminders

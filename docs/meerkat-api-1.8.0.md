@@ -509,6 +509,15 @@ Returns the bytes with upstream content type. Error 503 `EXTERNAL_SERVICE_ERROR`
   validate them against a list)**.
 - Writes: `PATCH /users/language`, `/users/date-format`, `/users/custom-fields`,
   `/users/enabled-contact-fields`, `/users/contact-field-display`, `POST /users/change-password`.
+- The three field settings (controllers/user_controller.go, models/dtos.go) each replace the whole
+  value and reply `{"message", "<key>": <new value>}`, with the key that `/users/me` uses:
+  - `PATCH /users/enabled-contact-fields` takes `{"fields": [string] | null}`, each at most 50
+    characters. The server accepts any key.
+  - `PATCH /users/custom-fields` takes `{"names": [string]}`, each at most 100 characters. The
+    server accepts duplicates; only the web UI refuses them (case-insensitive). The handler
+    changes no contact: after a rename or a removal, a contact keeps its value in `custom_fields`
+    under the old name. The web UI's delete text says otherwise.
+  - `PATCH /users/contact-field-display` takes `{"hide_empty_contact_fields": bool}`, required.
 
 ---
 
