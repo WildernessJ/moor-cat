@@ -63,7 +63,14 @@ WildernessJ/moor-cat (public since 2026-12-19); MIT license (ADR-0001). Meant fo
   `build/LiveUI-*.xcresult`. With `MEERKAT_USERNAME` and `MEERKAT_PASSWORD` also set, live-check
   creates a token by password sign-in, uses it, revokes it and expects 401, and the live UI test
   signs in with the password and signs out. Never run either with a wrong password: Meerkat locks
-  the account from the 5th failed sign-in. With `MEERKAT_ALLOW_WRITES=1`, live-check first
+  the account from the 5th failed sign-in. With the password and `MEERKAT_ALLOW_WRITES=1`,
+  live-check also changes that account's password to a temporary one through the app's client,
+  checks that the first token still works, signs in with the temporary password, changes it back,
+  signs in with the old one and revokes its test tokens (#162). It changes the password back after a
+  failed step too. The live UI test changes the password in Settings and changes it back. The
+  temporary password is `MEERKAT_PASSWORD` followed by ` moorcat-live-check` or ` moorcat-ui-test`
+  (each starts with a space). If a run stops before it changes the password back, sign in with that
+  one. With `MEERKAT_ALLOW_WRITES=1`, live-check then
   creates, edits and deletes a test note on a contact and one in the journal, then creates, edits,
   completes, skips and deletes test reminders on a contact (a skip must add no record to
   `GET /contacts/:id/reminder-completions`; a completion must add one) and deletes the completion

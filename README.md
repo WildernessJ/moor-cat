@@ -51,6 +51,7 @@ The screenshots show made-up people from a test server.
   people up with no connection.
 - **Sign-in.** With your Meerkat username and password, or with an API token. With a password,
   the app creates its own API token and deletes it again when you sign out.
+- **Password.** Change your Meerkat password in Settings. The iPhone stays signed in.
 
 ## Requirements
 
@@ -76,7 +77,7 @@ The screenshots show made-up people from a test server.
 ### Limits of the app
 
 - **Some web-app pages are not in the app yet:** most of Meerkat's settings (such as the
-  password), duplicates and merge, and the network graph. They are planned after 1.0.
+  language), duplicates and merge, and the network graph. They are planned after 1.0.
 - **Editing and completed reminders need a connection.** Offline, the app shows your saved copy.
   It does not edit, and the saved copy does not hold completed reminders.
 - **No notifications.** The app does not send reminder notifications. Meerkat sends reminders
@@ -96,7 +97,8 @@ The screenshots show made-up people from a test server.
   in its API or its web app. A later Meerkat release adds this.
 - **Single sign-on (OIDC) accounts paste a token.** Meerkat's OIDC sign-in is made for its web
   app, so an OIDC account signs in to Moor Cat with an API token from Meerkat's settings
-  ([meerkat-crm#348](https://github.com/meerkatcrm/meerkat-crm/issues/348)).
+  ([meerkat-crm#348](https://github.com/meerkatcrm/meerkat-crm/issues/348)). An account that signs
+  in only this way has no password, so Change Password does not work for it.
 - **A rate limit.** Meerkat accepts about 100 requests a minute. The first download of a large
   account, and its photos, takes longer for that reason. When the limit is reached, the app
   asks you to wait a minute.
