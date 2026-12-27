@@ -21,13 +21,13 @@ Moor Cat collects no data about you or your contacts.
 - A copy of your Meerkat data and contact photos is kept on your iPhone, encrypted, so that
   you can look people up when the server is not reachable. It is not included in iCloud or
   computer backups.
-- For the widgets, the app keeps a second, smaller encrypted copy on your iPhone. It holds names,
-  birthdays and reminders, and nothing else. It is not included in backups. A widget that you put on
-  your Lock Screen shows those names and reminders there.
+- In version 1.1 and later, the app keeps a second, smaller encrypted copy on your iPhone for the
+  widgets. It holds names, birthdays and reminders, and nothing else. It is not included in backups.
+  A widget that you put on your Lock Screen shows those names and reminders there.
 - A few display settings (your maps app, the contact history layout and which tabs show) are
   kept in the app's own settings storage.
 
-When you sign out, Moor Cat deletes the token, the server address and both copies of your data
+When you sign out, Moor Cat deletes the token, the server address and every copy of your data
 from your iPhone.
 
 ## Changes and contact
