@@ -58,6 +58,8 @@ final class ScreenshotTests: XCTestCase {
         for swipe in 1...7 {
             page.swipeUp(velocity: .slow)
             sleep(1)
+            // Rows for empty fields move everything below them, so the shots would miss their sections.
+            XCTAssertFalse(detail("detail-empty", app).exists, "Turn on Hide Empty Fields for this account first (#161).")
             if let name = shots[swipe] { attach(name) }
         }
 
