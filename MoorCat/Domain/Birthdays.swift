@@ -1,17 +1,5 @@
 import Foundation
 
-extension PartialDate {
-    /// The first day on or after `today` this date is celebrated. A Feb 29 birthday falls on
-    /// Mar 1 in a common year, the day `age(on:calendar:)` counts the year as reached.
-    func nextOccurrence(onOrAfter today: CalendarDay) -> CalendarDay {
-        func on(_ year: Int) -> CalendarDay {
-            day <= daysIn(month: month, year: year) ? CalendarDay(year, month, day) : CalendarDay(year, month + 1, 1)
-        }
-        let thisYear = on(today.year)
-        return thisYear >= today ? thisYear : on(today.year + 1)
-    }
-}
-
 /// How an unlinked relative is reached: through one contact's relationship row.
 struct Via: Hashable, Sendable {
     let owner: Person
@@ -61,7 +49,7 @@ struct UpcomingBirthday: Identifiable, Hashable, Sendable {
     let birthday: PartialDate
     let date: CalendarDay
     let daysAway: Int
-    /// The age reached on `date`; nil when the year is unknown or the result is under 1.
+    /// `PartialDate.turning(on:)` of `date`.
     let turning: Int?
 
     var id: ID {
@@ -124,9 +112,8 @@ extension Snapshot {
 
         let entries = celebrants.map { celebrant, birthday in
             let date = birthday.nextOccurrence(onOrAfter: today)
-            let turning = birthday.year.map { date.year - $0 }.flatMap { $0 >= 1 ? $0 : nil }
             return UpcomingBirthday(celebrant: celebrant, birthday: birthday, date: date,
-                                    daysAway: today.days(until: date), turning: turning)
+                                    daysAway: today.days(until: date), turning: birthday.turning(on: date))
         }
         return entries.sorted { a, b in
             if a.date != b.date { return a.date < b.date }

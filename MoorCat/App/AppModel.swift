@@ -12,7 +12,15 @@ final class AppModel {
 
     private(set) var phase: Phase
     /// Nil until the saved copy or the server has supplied contacts in this session.
-    private(set) var snapshot: Snapshot?
+    private(set) var snapshot: Snapshot? {
+        didSet {
+            if let account, let snapshot {
+                widgets?.publish(snapshot, for: account.client.credentials)
+            } else {
+                widgets?.clear()
+            }
+        }
+    }
     private(set) var refreshError: MeerkatError?
     var isRefreshing: Bool { inFlight != nil }
     var directory: Directory { snapshot?.directory ?? .empty }
@@ -26,6 +34,8 @@ final class AppModel {
 
     private let store: any CredentialStore
     private let file: SnapshotFile
+    /// Nil in unit tests that don't look at the widgets, and in a build with no App Group.
+    private let widgets: WidgetPublisher?
     private let stubProtocols: [AnyClass]
     private var account: Account?
     private var inFlight: Task<Void, Never>?
@@ -43,10 +53,11 @@ final class AppModel {
     private static let log = Logger(subsystem: "org.holdy.moorcat", category: "snapshot")
 
     /// Does no file I/O: the unit-test host builds one too.
-    init(store: any CredentialStore = KeychainCredentialStore(), snapshotFolder: URL,
+    init(store: any CredentialStore = KeychainCredentialStore(), snapshotFolder: URL, widgets: WidgetPublisher? = nil,
          stubProtocols: [AnyClass] = [], thumbnailPacing: ThumbnailPacing = .meerkat) {
         self.store = store
         file = SnapshotFile(folder: snapshotFolder)
+        self.widgets = widgets
         self.stubProtocols = stubProtocols
         self.thumbnailPacing = thumbnailPacing
         if let credentials = try? store.load() {

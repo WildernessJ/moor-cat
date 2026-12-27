@@ -321,6 +321,10 @@ final class LiveUITests: XCTestCase {
             attach("17d sort choices, \(current)")
             choice.tap()
         }
+        // A tap on the selected tab scrolls to the top. The first row is the first contact only there,
+        // and a new sort order keeps the scroll position.
+        app.tabBars.buttons["Contacts"].tap()
+        XCTAssertTrue(rows.firstMatch.waitForHittable(timeout: 5), "the list is back at the top")
         let byName = rows.firstMatch.label
         choose("Recently Added", over: "Name A–Z")
         let changed = NSPredicate(format: "label != %@", byName)

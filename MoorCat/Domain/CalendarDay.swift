@@ -36,6 +36,15 @@ struct CalendarDay: Hashable, Comparable, Sendable {
         return utcMidnight.formatted(style)
     }
 
+    /// How a list names this day when it is `daysAway` days from today, for the days to come.
+    func upcomingText(daysAway: Int) -> String {
+        switch daysAway {
+        case 0: "Today"
+        case 1: "Tomorrow"
+        default: formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
+        }
+    }
+
     private var utcMidnight: Date {
         Self.utc.date(from: DateComponents(year: year, month: month, day: day))!
     }
@@ -45,4 +54,15 @@ struct CalendarDay: Hashable, Comparable, Sendable {
         calendar.timeZone = .gmt
         return calendar
     }()
+}
+
+func daysIn(month: Int, year: Int?) -> Int {
+    switch month {
+    case 2:
+        guard let year else { return 29 }
+        let leap = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0)
+        return leap ? 29 : 28
+    case 4, 6, 9, 11: return 30
+    default: return 31
+    }
 }

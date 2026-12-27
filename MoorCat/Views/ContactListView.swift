@@ -2,6 +2,8 @@ import SwiftUI
 
 struct ContactListView: View {
     @Environment(AppModel.self) private var model
+    /// The contact pages open above the list, from `RootView`, which a widget's link adds to.
+    @Binding var path: [ContactID]
     @State private var query = ""
     @State private var chosenCircle: String?
     @State private var showArchived = false
@@ -12,7 +14,6 @@ struct ContactListView: View {
     /// The new contact's birthday reminder being made, handed to its page, which shows its progress
     /// and alert.
     @State private var createdReminder: BirthdayReminderWriter?
-    @State private var openedContact: ContactID?
 
     var body: some View {
         let circles = model.directory.circles
@@ -65,7 +66,7 @@ struct ContactListView: View {
             SettingsButton()
         }
         .sheet(item: $newContact, onDismiss: {
-            openedContact = created
+            if let created { path.append(created) }
             created = nil
         }) { editor in
             ContactEditorSheet(editor: editor) { id, addsReminder in
@@ -73,7 +74,9 @@ struct ContactListView: View {
                 createdReminder = addsReminder ? addBirthdayReminder(to: id) : nil
             }
         }
-        .navigationDestination(item: $openedContact) { ContactView(id: $0, birthdayReminder: createdReminder) }
+        .navigationDestination(for: ContactID.self) { id in
+            ContactView(id: id, birthdayReminder: createdReminder?.contact == id ? createdReminder : nil)
+        }
     }
 
     /// Makes the new contact's birthday reminder in its own task, as the web app does after the

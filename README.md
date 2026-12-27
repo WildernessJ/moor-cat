@@ -42,6 +42,8 @@ The screenshots show made-up people from a test server.
   own. A contact's yearly birthday reminder follows a birthday edit, and a switch turns it on or off.
 - **Reminders.** Overdue and upcoming reminders, with a badge for the ones due today or earlier.
   Swipe to mark a reminder done, or to skip a recurring reminder to its next date.
+- **Widgets.** Upcoming birthdays, and reminders that are due, on the Home Screen and the Lock
+  Screen. They show the data of the app's last refresh. A tap opens the tab or the contact.
 - **Activities.** Every activity, newest first, also those with no people. Search by title,
   description, location or a person's name.
 - **Journal.** Notes that belong to no contact, with search.

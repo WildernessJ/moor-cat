@@ -161,6 +161,9 @@ struct ContactView: View {
                     Task { await photoUpload.choose(crop) }
                 })
             }
+        } else if model.snapshot == nil {
+            // A widget can open this page before the launch's first snapshot (#143).
+            FirstLoadView()
         } else {
             ContentUnavailableView(
                 "Contact Not Found",

@@ -23,6 +23,8 @@
 		<string>comgooglemaps</string>
 		<string>waze</string>
 	</array>
+	<key>MoorCatAppGroup</key>
+	<string>$(MOORCAT_APP_GROUP)</string>
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSAllowsLocalNetworking</key>

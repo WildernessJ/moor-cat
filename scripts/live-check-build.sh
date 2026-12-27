@@ -8,6 +8,8 @@ mkdir -p "$root/build"
 swiftc -swift-version 6 -warnings-as-errors -parse-as-library -O \
   -target "$(uname -m)-apple-macosx26.0" -module-name LiveCheck \
   "$root/MoorCat/Domain/CalendarDay.swift" \
+  "$root/MoorCat/Domain/ContactID.swift" \
+  "$root/MoorCat/Domain/PartialDate.swift" \
   "$root/MoorCat/Domain/Directory.swift" \
   "$root/MoorCat/Domain/ContactDetails.swift" \
   "$root/MoorCat/Domain/Employment.swift" \
