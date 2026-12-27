@@ -15,6 +15,12 @@ settings:
     CURRENT_PROJECT_VERSION: "1"
     DEVELOPMENT_TEAM: MX84KC73KP
     CODE_SIGN_STYLE: Automatic
+    # The app writes the widgets' file here and the extension reads it (ADR-0022). Debug and
+    # TestFlight builds never share data. This setting feeds both entitlements and both Info.plists.
+    MOORCAT_APP_GROUP: group.org.holdy.moorcat
+  configs:
+    Debug:
+      MOORCAT_APP_GROUP: group.org.holdy.moorcat.dev
 
 targets:
   MoorCat:
@@ -27,6 +33,7 @@ targets:
       properties:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        MoorCatAppGroup: $(MOORCAT_APP_GROUP)
         LSApplicationQueriesSchemes: [comgooglemaps, waze]
         # Plain HTTP only to a server on the local network or Tailscale (ADR-0017).
         NSAppTransportSecurity:
@@ -34,6 +41,10 @@ targets:
           NSExceptionDomains:
             100.64.0.0/10:
               NSExceptionAllowsInsecureHTTPLoads: true
+    entitlements:
+      path: MoorCat/MoorCat.entitlements
+      properties:
+        com.apple.security.application-groups: [$(MOORCAT_APP_GROUP)]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: org.holdy.moorcat
