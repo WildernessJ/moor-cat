@@ -43,10 +43,12 @@ struct LiveCheck {
             await checkJobWrites(client)
             await checkBirthdayReminderWrites(client)
             await checkContactWrites(client, snapshot)
+            await checkFieldSettingsWrites(client, server: server, secret: secret)
         } else {
-            print("note, reminder, activity, relationship, job, birthday reminder and contact writes: skipped; "
-                + "MEERKAT_ALLOW_WRITES=1 creates, edits, completes and deletes test notes, reminders, activities, "
-                + "a relationship, jobs and contacts on this server")
+            print("note, reminder, activity, relationship, job, birthday reminder, contact and field settings writes: "
+                + "skipped; MEERKAT_ALLOW_WRITES=1 creates, edits, completes and deletes test notes, reminders, "
+                + "activities, a relationship, jobs and contacts on this server, and changes the account's field "
+                + "settings and restores them")
         }
         if writesOnly { Foundation.exit(0) }
         let directory = snapshot.directory
@@ -1124,6 +1126,103 @@ struct LiveCheck {
             }
             Foundation.exit(1)
         }
+    }
+
+    /// Makes each kind of field settings change through the app's client method, checking all three
+    /// settings with a GET each time (#161). Then, also after a failed step, it puts the account's old
+    /// values back exactly, null included, and checks that.
+    static func checkFieldSettingsWrites(_ client: MeerkatClient, server: ServerURL, secret: String) async {
+        let old: JSONObject
+        do {
+            old = try await rawFieldSettings(client)
+        } catch {
+            exit("field settings writes: GET users/me failed: \(error)", 1)
+        }
+        var failure: (any Error)?
+        do {
+            try await fieldSettingsRoundTrip(client, old)
+        } catch {
+            failure = error
+        }
+        do {
+            for (path, key, replyKey) in [("enabled-contact-fields", "fields", "enabled_contact_fields"),
+                                          ("custom-fields", "names", "custom_field_names"),
+                                          ("contact-field-display", "hide_empty_contact_fields", "hide_empty_contact_fields")] {
+                try await patchUser(path, [key: old[replyKey] ?? .null], server: server, secret: secret)
+            }
+            let restored = try await rawFieldSettings(client)
+            guard restored == old else {
+                throw WriteCheckFailed(description: "after the restore, GET users/me holds \(restored)")
+            }
+        } catch {
+            print("live-check: put the account's field settings back by hand to \(old): \(error)")
+            failure = failure ?? error
+        }
+        if let failure {
+            print("MISMATCH field settings writes: \(failure)")
+            Foundation.exit(1)
+        }
+        print("field settings writes: switched a field off and on, flipped hide empty fields, added, renamed and "
+            + "removed a custom field name, each checked with a GET, then restored the old values: ok")
+    }
+
+    /// The three settings as `GET /users/me` sends them, before the app reads them.
+    private static func rawFieldSettings(_ client: MeerkatClient) async throws -> JSONObject {
+        try? await Task.sleep(for: pause)
+        let me = try await client.get("users/me", query: [], as: JSONObject.self)
+        return me.filter { ["enabled_contact_fields", "custom_field_names", "hide_empty_contact_fields"].contains($0.key) }
+    }
+
+    /// A plain PATCH, because the app never sends null.
+    private static func patchUser(_ path: String, _ body: JSONObject, server: ServerURL, secret: String) async throws {
+        try? await Task.sleep(for: pause)
+        var request = URLRequest(url: server.url.appending(path: "api/v1/users/\(path)"))
+        request.httpMethod = "PATCH"
+        request.setValue("Bearer \(secret)", forHTTPHeaderField: "Authorization")
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try JSONEncoder().encode(body)
+        let (_, response) = try await URLSession(configuration: MeerkatClient.sessionConfiguration()).data(for: request)
+        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        guard status == 200 else { throw WriteCheckFailed(description: "PATCH users/\(path) answered HTTP \(status)") }
+    }
+
+    private static func fieldSettingsRoundTrip(_ client: MeerkatClient, _ old: JSONObject) async throws {
+        func strings(_ key: String) -> [String]? {
+            guard case .array(let items)? = old[key] else { return nil }
+            return items.compactMap { if case .string(let text) = $0 { text } else { nil } }
+        }
+        var expected = old
+        func change(_ change: FieldSettingsChange, _ key: String, _ value: JSONValue, _ step: String) async throws {
+            expected[key] = value
+            try? await Task.sleep(for: pause)
+            _ = try await client.changeFieldSettings(change)
+            let held = try await rawFieldSettings(client)
+            guard held == expected else {
+                throw WriteCheckFailed(description: "after \(step), GET users/me holds \(held), expected \(expected)")
+            }
+        }
+        func list(_ items: [String]) -> JSONValue { .array(items.map(JSONValue.string)) }
+
+        let field = ContactField.howWeMet
+        let enabled = StoredFieldSettings(enabled: strings("enabled_contact_fields"), customFieldNames: nil, hidesEmpty: false).enabled
+        let others = enabled.filter { $0 != field.rawValue }
+        let wasOn = others != enabled
+        for on in [!wasOn, wasOn] {
+            try await change(.field(field, on: on), "enabled_contact_fields", list(on ? others + [field.rawValue] : others),
+                             "switching \(field.rawValue) \(on ? "on" : "off")")
+        }
+
+        guard case .bool(let hidesEmpty)? = old["hide_empty_contact_fields"] else {
+            throw WriteCheckFailed(description: "GET users/me has no hide_empty_contact_fields")
+        }
+        try await change(.hidesEmpty(!hidesEmpty), "hide_empty_contact_fields", .bool(!hidesEmpty), "flipping hide empty fields")
+
+        let names = strings("custom_field_names") ?? []
+        let name = "Moor Cat live-check \(Date.now.formatted(.iso8601))"
+        try await change(.customFields(.add(name)), "custom_field_names", list(names + [name]), "adding a custom field")
+        try await change(.customFields(.rename(name, to: name + " B")), "custom_field_names", list(names + [name + " B"]),
+                         "renaming the custom field")
+        try await change(.customFields(.remove(name + " B")), "custom_field_names", list(names), "removing the custom field")
     }
 
     /// What `contactRoundTrip` made, for the cleanup after a failed step.
