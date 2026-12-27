@@ -19,7 +19,8 @@ _Last updated: 2026-12-27_
   no people (#157); completed reminders on the contact page, not offline (#158, ADR-0020); New
   Contact in the relationship editor's contact picker (#159); contact list
   sort orders (#160); field settings, and a contact page that follows Hide Empty Fields (#161,
-  ADR-0021, snapshot format 14); Change Password in Settings (#162).
+  ADR-0021, snapshot format 14); Change Password in Settings (#162); Birthdays and Reminders widgets
+  for the Home Screen and the Lock Screen (#143, ADR-0022). Moor Cat Dev on the phone has them.
 - Supported Meerkat: 1.8.0 and later (ADR-0012). Upstream merges into `main` daily; no release
   after 1.8.0 as of 2026-12-23.
 - Upstream `main` test server (ADR-0019; access in `CLAUDE.local.md`): runs `main` at `8f12585`,
@@ -27,15 +28,16 @@ _Last updated: 2026-12-27_
   it. Read-only live-check 2026-12-23: 1,009 contacts, 0 mismatches.
 - Dev server (#32, 1.8.0): 1,008 contacts. Last full live-check, with writes, 2026-12-24:
   0 mismatches. Its writes alone passed 2026-12-27, password change and back
-  included. The live UI test with writes passed the same day; after #162 only its password test ran.
+  included. The live UI test with writes passed the same day, before #162. After #143 its family test
+  and the widget tests passed, without writes.
 
 ## Next up
 Jason, 2026-12-18: ship the public 1.0, whatever upstream does. Do the groups in order.
 1. Approval: when App Review answers, record it on `[session]` #29 and close it. On approval, run
    `gh release edit v1.0.0 --prerelease=false`, close `[session]` #120, Jason releases 1.0 in App
    Store Connect, and tear down the demo server (`CLAUDE.local.md`). On rejection, fix and resubmit.
-2. iOS integration (Later): `[pstack]` #143 widgets and `[pstack]` #142 App Intents first (they
-   share the App Group and Keychain access group question); then `[pstack]` #140 Spotlight and
+2. iOS integration (Later): `[pstack]` #142 App Intents first (they can run in the app's own process,
+   so they may not need the widgets' App Group, ADR-0022); then `[pstack]` #140 Spotlight and
    `[session]` #141 share a contact card.
 3. Accessibility (Later, low priority): `[pstack]` #139, with an appearance setting.
 4. Parity group C (later or never): `[session]` #126, the audit list. Split an item out when it is next.
@@ -53,8 +55,12 @@ Jason, 2026-12-18: ship the public 1.0, whatever upstream does. Do the groups in
 - Jason's own Meerkat use (off Baikal) waits on a release with upstream #365 and #366.
 
 ## Unverified
-- The workflow that runs Test again when GitHub gave it no runner (PR #170): checked against past
-  runs only. No live rerun has happened yet.
+- Widgets (#143), for Jason on the phone: the three Lock Screen widgets and their taps; the data
+  comes back after a restart and an unlock (up to about 15 minutes); the page opens after New
+  Contact is saved, which now uses the same navigation path; VoiceOver on a widget.
+- Widgets (#143): no signed Release build yet. The first `make testflight` must register the App Group
+  `group.org.holdy.moorcat` and the id `org.holdy.moorcat.widgets`. A tap on a contact that the app no
+  longer holds was read in the code, not tried.
 - App Review can still question ADR-0006 and ADR-0010, or the demo server sign-in, or ask
   about VPN again (CLAUDE.md, Release).
 - Change Password (#162), neither filed: the sheet's title is cut off at the largest text sizes, and
