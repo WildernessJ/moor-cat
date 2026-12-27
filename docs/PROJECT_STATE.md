@@ -1,9 +1,9 @@
 # Project State — Moor Cat
 
-_Last updated: 2026-12-24_
+_Last updated: 2026-12-27_
 
 ## Live now
-- 1.0.0 is Waiting for Review (submitted 2026-12-20, checked 2026-12-23): build
+- 1.0.0 is Waiting for Review (submitted 2026-12-20, checked 2026-12-27): build
   `20261220.1736`, commit `fa44885`, tag `v1.0.0`, GitHub pre-release. Release is manual after
   approval. Not offered in China mainland or France (ADR-0006). App Review signs in to a demo
   server; its details are only in `CLAUDE.local.md`. The no-VPN answer is in App Review Notes
@@ -18,22 +18,22 @@ _Last updated: 2026-12-24_
 - On `main` for 1.1, in no TestFlight build yet: the Activities tab, and activities with
   no people (#157); completed reminders on the contact page, not offline (#158, ADR-0020); New
   Contact in the relationship editor's contact picker (#159); contact list
-  sort orders (#160).
+  sort orders (#160); field settings, and a contact page that follows Hide Empty Fields (#161,
+  ADR-0021, snapshot format 14).
 - Supported Meerkat: 1.8.0 and later (ADR-0012). Upstream merges into `main` daily; no release
   after 1.8.0 as of 2026-12-23.
 - Upstream `main` test server (ADR-0019; access in `CLAUDE.local.md`): runs `main` at `8f12585`,
   rebuilt by hand 2026-12-23. The app works with it since #150; build 1.0.0 cannot refresh against
   it. Read-only live-check 2026-12-23: 1,009 contacts, 0 mismatches.
 - Dev server (#32, 1.8.0): 1,008 contacts. Last full live-check, with writes, 2026-12-24:
-  0 mismatches.
+  0 mismatches. Its writes alone, and the live UI test with writes, passed 2026-12-27.
 
 ## Next up
 Jason, 2026-12-18: ship the public 1.0, whatever upstream does. Do the groups in order.
 1. Approval: when App Review answers, record it on `[session]` #29 and close it. On approval, run
    `gh release edit v1.0.0 --prerelease=false`, close `[session]` #120, Jason releases 1.0 in App
    Store Connect, and tear down the demo server (`CLAUDE.local.md`). On rejection, fix and resubmit.
-2. 1.1, settings: `[pstack]` #161 contact fields, custom field names and hide empty fields;
-   `[pstack]` #162 change password.
+2. 1.1, settings: `[pstack]` #162 change password.
 3. iOS integration (Later): `[pstack]` #143 widgets and `[pstack]` #142 App Intents first (they
    share the App Group and Keychain access group question); then `[pstack]` #140 Spotlight and
    `[session]` #141 share a contact card.
@@ -56,7 +56,14 @@ Jason, 2026-12-18: ship the public 1.0, whatever upstream does. Do the groups in
 - On the phone, not checked by Jason: the VoiceOver Delete action on a completed reminder (#158).
   He checked the rest of #158, saw the Activities tab (#157), and checked
   #159 and #160, large text included, 2026-12-24.
-- The README and App Store screenshots show four tabs; the app now has five. Retake them for 1.1.
+- On the phone, not checked by Jason: the field settings (#161): both screens in Settings, a contact
+  page with Hide Empty Fields off and on, large text, and VoiceOver ("Empty").
+- The README and App Store screenshots show four tabs; the app now has five. Retake them for 1.1,
+  with Hide Empty Fields on for the dev account (CLAUDE.md, App Store screenshots).
+- Field settings on an account with no contacts: the Anniversary switch shows on every server, because
+  the app finds the field from contacts (#161, not filed).
+- Unit test flake, not filed: `PhotoStoreTests.fileNamesRevealNothing` fails when the random hex file
+  name holds "4242".
 - The weekly rebuild of the `main` test server: both paths were run by hand; no scheduled run
   has happened yet. Nobody acts on its notification unless a session runs live-check.
 - Live-check with writes (`MEERKAT_ALLOW_WRITES=1`) and the live UI test were not run against
