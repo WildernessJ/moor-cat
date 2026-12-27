@@ -35,18 +35,22 @@ struct AgendaSection: Identifiable, Hashable, Sendable {
 
 extension Snapshot {
     /// Every reminder of every contact once, by day, then by the contact's place in the contact
-    /// list, then by id. Overdue ones come first, then today's, then one section per month.
-    /// Archived and deceased contacts are not left out: Meerkat deletes an archived contact's
-    /// reminders and keeps a deceased contact's, and the snapshot holds what the server holds.
-    func reminderAgenda(today: CalendarDay) -> [AgendaSection] {
-        let entries = directory.people.enumerated().flatMap { rank, person in
+    /// list, then by id. The order does not depend on today.
+    func remindersInAgendaOrder() -> [(person: Person, reminder: Reminder)] {
+        directory.people.enumerated().flatMap { rank, person in
             person.details.reminders.reminders.map { (rank: rank, person: person, reminder: $0) }
         }
         .sorted { a, b in (a.reminder.day, a.rank, a.reminder.id) < (b.reminder.day, b.rank, b.reminder.id) }
+        .map { ($0.person, $0.reminder) }
+    }
 
+    /// Overdue reminders come first, then today's, then one section per month.
+    /// Archived and deceased contacts are not left out: Meerkat deletes an archived contact's
+    /// reminders and keeps a deceased contact's, and the snapshot holds what the server holds.
+    func reminderAgenda(today: CalendarDay) -> [AgendaSection] {
         var sections: [AgendaSection] = []
         var run: (kind: AgendaSection.Kind, reminders: [DueReminder])?
-        for entry in entries {
+        for entry in remindersInAgendaOrder() {
             let day = entry.reminder.day
             let kind: AgendaSection.Kind = day < today ? .overdue
                 : day == today ? .today

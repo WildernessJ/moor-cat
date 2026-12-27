@@ -111,11 +111,5 @@ private struct BirthdayRow: View {
         return vias.map { "\($0.label) of \($0.owner.displayName)" }.formatted(.list(type: .and))
     }
 
-    private var when: String {
-        switch entry.daysAway {
-        case 0: "Today"
-        case 1: "Tomorrow"
-        default: entry.date.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
-        }
-    }
+    private var when: String { entry.date.upcomingText(daysAway: entry.daysAway) }
 }
