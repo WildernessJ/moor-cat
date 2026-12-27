@@ -23,3 +23,4 @@
 | [ADR-0019](ADR-0019-track-upstream-main.md) | Track upstream Meerkat `main` on a test server, and contribute upstream (supersedes ADR-0014) | Accepted | 2026-12-21 |
 | [ADR-0020](ADR-0020-reminder-history-on-demand.md) | Completed reminders are loaded when the contact page opens, and are not in the snapshot | Accepted | 2026-12-24 |
 | [ADR-0021](ADR-0021-field-settings.md) | The contact page follows "hide empty fields", and a settings write is one change to the server's list | Accepted | 2026-12-27 |
+| [ADR-0022](ADR-0022-widget-digest.md) | Widgets read a small sealed digest in an App Group, never the snapshot | Accepted | 2026-12-27 |

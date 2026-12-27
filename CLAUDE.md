@@ -64,7 +64,9 @@ WildernessJ/moor-cat (public since 2026-12-19); MIT license (ADR-0001). Meant fo
   with `GET /notes`, and checks that every contact with a photo has a thumbnail, fetching each one
   a server sends as a path (#118);
   `make live-ui-test` drives the app on the simulator and saves screenshots to
-  `build/LiveUI-*.xcresult`. With `MEERKAT_USERNAME` and `MEERKAT_PASSWORD` also set, live-check
+  `build/LiveUI-*.xcresult`. `WidgetUITests` adds the two widgets to the simulator's Home Screen,
+  taps them and leaves them there (#143). A new simulator lists the app in the widget gallery only
+  after a few minutes. With `MEERKAT_USERNAME` and `MEERKAT_PASSWORD` also set, live-check
   creates a token by password sign-in, uses it, revokes it and expects 401, and the live UI test
   signs in with the password and signs out. Never run either with a wrong password: Meerkat locks
   the account from the 5th failed sign-in. With the password and `MEERKAT_ALLOW_WRITES=1`,
@@ -111,6 +113,13 @@ WildernessJ/moor-cat (public since 2026-12-19); MIT license (ADR-0001). Meant fo
   relationship whose contact it makes in the picker, then delete both (#159), and flip Hide Empty
   Fields and back, then add, rename and remove a custom field (#161). Writes are off by default because live-check is sometimes pointed at a server with
   real data.
+- **Widgets** (#143, ADR-0022): the extension target `MoorCatWidgets` compiles `MoorCatWidgets/`,
+  `MoorCat/Widgets/` and three files of `MoorCat/Domain/`. Never add `MeerkatClient.swift` or
+  `CredentialStore.swift` to it (convention, not enforced). The app and the extension share the App
+  Group in the build setting `MOORCAT_APP_GROUP`: `group.org.holdy.moorcat`, or
+  `group.org.holdy.moorcat.dev` in Debug. Never rename a widget's `kind`: iOS then drops the widgets
+  that users placed. iOS sends a widget's URL to the app with no registered scheme, so
+  `simctl openurl` can't open one.
 - **App Store screenshots:** `make screenshots` (`MEERKAT_URL` and `MEERKAT_TOKEN` of the seeded dev
   server) runs `ScreenshotTests` on a new iPhone 17 Pro Max simulator, deletes the simulator, and
   replaces `build/AppStoreShots/` with shots 01 to 09 (1320×2868) when all nine exist (#117). Look
