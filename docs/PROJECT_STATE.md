@@ -53,6 +53,8 @@ Jason, 2026-12-18: ship the public 1.0, whatever upstream does. Do the groups in
 - Jason's own Meerkat use (off Baikal) waits on a release with upstream #365 and #366.
 
 ## Unverified
+- The workflow that runs Test again when GitHub gave it no runner (PR #170): checked against past
+  runs only. No live rerun has happened yet.
 - App Review can still question ADR-0006 and ADR-0010, or the demo server sign-in, or ask
   about VPN again (CLAUDE.md, Release).
 - Change Password (#162), neither filed: the sheet's title is cut off at the largest text sizes, and
