@@ -795,7 +795,8 @@ final class LiveUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Contacts"].waitForExistence(timeout: 3), "Done closes Settings")
     }
 
-    /// Never run with a wrong password: Meerkat locks the account from the 5th failure.
+    /// Never run with a wrong password: Meerkat locks the account from the 5th failure. With
+    /// MEERKAT_ALLOW_WRITES=1 it also changes the password in Settings and changes it back (#162).
     @MainActor
     func testPasswordSignIn() throws {
         let env = ProcessInfo.processInfo.environment.filter { !$0.value.isEmpty }
@@ -833,11 +834,67 @@ final class LiveUITests: XCTestCase {
         dismissSavePasswordPrompt(app)
         attach("p3 contact list")
 
+        if env["MEERKAT_ALLOW_WRITES"] == "1" {
+            // Fixed, so that a person can sign in after a run that stopped between the two changes.
+            let suffix = " moorcat-ui-test"
+            guard changePassword(from: password, to: password + suffix, app, ifItFails: """
+                The password is MEERKAT_PASSWORD, or MEERKAT_PASSWORD followed by "\(suffix)" if the change \
+                landed. Change it back by hand.
+                """) else { return }
+            guard changePassword(from: password + suffix, to: password, app, ifItFails: """
+                The password is MEERKAT_PASSWORD followed by "\(suffix)", or MEERKAT_PASSWORD if the change \
+                back landed. Change it back by hand.
+                """) else { return }
+        }
+
         signOut(app)
         XCTAssertTrue(serverField.waitForExistence(timeout: 5), "signed out")
         XCTAssertFalse(detail("sign-in-notice", app).waitForExistence(timeout: 5),
                        "the token was revoked: no notice to delete it by hand")
-        attach("p4 signed out")
+        attach("p6 signed out")
+    }
+
+    /// Changes the password through Settings, from the Contacts tab's root and back to it. `state`
+    /// tells which password the account may have after a failure.
+    @MainActor
+    private func changePassword(from old: String, to new: String, _ app: XCUIApplication,
+                                ifItFails state: String) -> Bool {
+        app.buttons["settings-button"].tap()
+        let row = app.buttons["change-password-button"]
+        guard row.waitForExistence(timeout: 3), row.waitForHittable(timeout: 3) else {
+            XCTFail("Change Password in Settings. \(state)")
+            return false
+        }
+        row.tap()
+        let save = app.buttons["change-password-save"]
+        guard save.waitForExistence(timeout: 3) else {
+            attach("p4 no change password sheet")
+            XCTFail("the Change Password sheet opened. \(state)")
+            return false
+        }
+        for (field, text) in [("current-password-field", old), ("new-password-field", new), ("confirm-password-field", new)] {
+            paste(text, into: app.secureTextFields[field], app)
+        }
+        attach("p4 change password sheet")
+        guard save.isEnabled else {
+            XCTFail("Save is on once the fields are filled. \(state)")
+            return false
+        }
+        save.tap()
+        let done = app.alerts["Password Changed"]
+        guard done.waitForExistence(timeout: 40) else {
+            attach("p5 password not changed")
+            let error = app.staticTexts["change-password-error"]
+            XCTFail("The change failed: \(error.exists ? error.label : "no error shown"). \(state)")
+            return false
+        }
+        attach("p5 password changed")
+        done.buttons["OK"].tap()
+        XCTAssertTrue(save.waitForNonExistence(timeout: 5), "OK closes the sheet")
+        dismissSavePasswordPrompt(app)
+        app.buttons["settings-done"].tap()
+        XCTAssertTrue(app.navigationBars["Contacts"].waitForExistence(timeout: 3), "Done closes Settings")
+        return true
     }
 
     /// iOS offers to save the password about 5 s after a password sign-in, and the prompt takes the
