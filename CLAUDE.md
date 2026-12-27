@@ -90,19 +90,23 @@ WildernessJ/moor-cat (public since 2026-12-19); MIT license (ADR-0001). Meant fo
   Then it links a test relationship of the first unarchived contact to it and makes a test
   activity with both, deletes the test contact through the write layer, and checks that the
   contact answers 404, the relationship stays unlinked and the activity stays without it, as the
-  app's delete patch predicts. Last it deletes the relationship and the activity. After a failed step it deletes what it made, the contact with
+  app's delete patch predicts. Then it deletes the relationship and the activity. Last it changes
+  each of the account's three field settings through the app's client, checks each with a GET, and
+  puts the exact old values back, also after a failed step (#161). After a failed step it deletes what it made, the contact with
   a plain `DELETE /contacts/:id`; `MEERKAT_WRITES_ONLY=1` stops after that. The same
   flag makes the live UI test add a reminder, complete it with a swipe and delete its record on the
   contact page (#158), add an activity on a contact
   and delete it, add one with no people on the Activities tab and delete it (#157), and add a
-  relationship whose contact it makes in the picker, then delete both (#159). Writes are off by default because live-check is sometimes pointed at a server with
+  relationship whose contact it makes in the picker, then delete both (#159), and flip Hide Empty
+  Fields and back, then add, rename and remove a custom field (#161). Writes are off by default because live-check is sometimes pointed at a server with
   real data.
 - **App Store screenshots:** `make screenshots` (`MEERKAT_URL` and `MEERKAT_TOKEN` of the seeded dev
   server) runs `ScreenshotTests` on a new iPhone 17 Pro Max simulator, deletes the simulator, and
   replaces `build/AppStoreShots/` with shots 01 to 09 (1320×2868) when all nine exist (#117). Look
   at each shot before you upload it: the scroll positions depend on the seeded contact Inés Park,
   and the Birthdays and Reminders shots change with the date. The scheme is `MoorCatScreenshots`;
-  `make live-ui-test` skips this test. For the 6.3-inch slot, scale copies to 1206×2622 with
+  `make live-ui-test` skips this test. It fails while the account shows empty fields, because they
+  move the scroll positions: turn on Hide Empty Fields for the dev account first (#161). For the 6.3-inch slot, scale copies to 1206×2622 with
   `sips -z 2622 1206`.
 - **Test data:** `make seed-dev` fills an empty Meerkat account with made-up contacts, links,
   notes, activities, reminders, jobs and pictures (`SEED_CONTACTS`, default 1000). It refuses an
