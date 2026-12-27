@@ -102,7 +102,7 @@ struct SettingsView: View {
                 } header: {
                     Text("Tabs")
                 } footer: {
-                    if !(model.snapshot?.fieldSettings ?? .default).enabled.contains(.birthday) {
+                    if !model.fieldSettings.enabled.contains(.birthday) {
                         Text("Birthdays stays hidden while the birthday field is off in Meerkat.")
                     }
                 }

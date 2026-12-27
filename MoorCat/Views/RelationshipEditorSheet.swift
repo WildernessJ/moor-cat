@@ -52,7 +52,7 @@ struct RelationshipEditorSheet: View {
     }
 
     private var form: some View {
-        let settings = model.snapshot?.fieldSettings ?? .default
+        let settings = model.fieldSettings
         let unlinked = editor.draft.linked == nil
         return Form {
             Section {

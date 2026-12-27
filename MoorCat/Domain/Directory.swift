@@ -565,8 +565,8 @@ struct Snapshot: Sendable {
     let fetchedAt: Date
 
     /// `fetchedAt` stays: it says when the server last sent everything.
-    func replacing(directory: Directory? = nil, journal: Journal? = nil) -> Snapshot {
-        Snapshot(directory: directory ?? self.directory, journal: journal ?? self.journal, fieldSettings: fieldSettings,
-                 fetchedAt: fetchedAt)
+    func replacing(directory: Directory? = nil, journal: Journal? = nil, fieldSettings: FieldSettings? = nil) -> Snapshot {
+        Snapshot(directory: directory ?? self.directory, journal: journal ?? self.journal,
+                 fieldSettings: fieldSettings ?? self.fieldSettings, fetchedAt: fetchedAt)
     }
 }

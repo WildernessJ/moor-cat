@@ -59,7 +59,7 @@ struct ContactEditorSheet: View {
     }
 
     private var form: some View {
-        let settings = model.snapshot?.fieldSettings ?? .default
+        let settings = model.fieldSettings
         let shows = { (field: ContactField) in settings.enabled.contains(field) }
         return Form {
             Section {

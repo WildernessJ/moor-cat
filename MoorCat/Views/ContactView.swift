@@ -42,7 +42,7 @@ struct ContactView: View {
 
     @ViewBuilder private var content: some View {
         if let page = model.directory.page(for: id) {
-            let settings = model.snapshot?.fieldSettings ?? .default
+            let settings = model.fieldSettings
             let sections = detailSections(for: page.person, settings: settings,
                                           maps: installedMaps.effective(mapsChoice),
                                           editable: model.canEdit ? [.employment] : [])
