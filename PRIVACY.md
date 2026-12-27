@@ -1,6 +1,6 @@
 # Moor Cat privacy policy
 
-_Effective: 2026-12-12_
+_Effective: 2026-12-27_
 
 Moor Cat is an iPhone client for a Meerkat CRM server that you run or choose. The developer of
 Moor Cat collects no data about you or your contacts.
@@ -21,10 +21,13 @@ Moor Cat collects no data about you or your contacts.
 - A copy of your Meerkat data and contact photos is kept on your iPhone, encrypted, so that
   you can look people up when the server is not reachable. It is not included in iCloud or
   computer backups.
+- For the widgets, the app keeps a second, smaller encrypted copy on your iPhone. It holds names,
+  birthdays and reminders, and nothing else. It is not included in backups. A widget that you put on
+  your Lock Screen shows those names and reminders there.
 - A few display settings (your maps app, the contact history layout and which tabs show) are
   kept in the app's own settings storage.
 
-When you sign out, Moor Cat deletes the token, the server address and the copy of your data
+When you sign out, Moor Cat deletes the token, the server address and both copies of your data
 from your iPhone.
 
 ## Changes and contact
