@@ -26,6 +26,12 @@ struct LiveCheck {
         if let username = env["MEERKAT_USERNAME"], let password = env["MEERKAT_PASSWORD"],
            !username.isEmpty, !password.isEmpty {
             await checkPasswordSignIn(server: server, username: username, password: password)
+            if allowWrites {
+                await checkPasswordChange(server: server, username: username, password: password)
+            } else {
+                print("password change: skipped; MEERKAT_ALLOW_WRITES=1 changes the password of MEERKAT_USERNAME "
+                    + "and changes it back")
+            }
         }
 
         let client = MeerkatClient(credentials: Credentials(server: server, token: token))
@@ -409,6 +415,92 @@ struct LiveCheck {
         } catch {
             exit("Checking the revoked token failed: \(error). \(leftover)", 1)
         }
+    }
+
+    /// Added to MEERKAT_PASSWORD for the temporary password. Fixed, so that a person can sign in after
+    /// a run that could not change the password back.
+    private static let temporarySuffix = " moorcat-live-check"
+
+    /// Changes the account's password to a temporary one and back through the app's client, signing in
+    /// with each. It changes the password back after a failed step too, and it signs in only with a
+    /// password that Meerkat has just accepted, so no sign-in counts toward the lock.
+    static func checkPasswordChange(server: ServerURL, username: String, password: String) async {
+        let temporary = password + temporarySuffix
+        var signedIn: [MeerkatClient] = []
+        func signIn(_ password: String) async throws -> MeerkatClient {
+            guard let login = PasswordLogin(identifier: username, password: password) else {
+                throw WriteCheckFailed(description: "MEERKAT_USERNAME and MEERKAT_PASSWORD must not be blank")
+            }
+            try? await Task.sleep(for: pause)
+            let client = MeerkatClient(credentials: try await MeerkatClient.mintCredentials(
+                server: server, login: login, tokenName: MintedToken.name(signedInAt: .now)))
+            signedIn.append(client)
+            return client
+        }
+        func change(_ client: MeerkatClient, from old: String, to new: String) async throws {
+            try? await Task.sleep(for: pause)
+            try await client.changePassword(PasswordChange(current: old, new: new, confirmation: new))
+        }
+
+        let client: MeerkatClient
+        do {
+            client = try await signIn(password)
+        } catch {
+            exit("password change: the sign-in before it failed, nothing was changed: \(error)", 1)
+        }
+        var failure: String?
+        var step = "changing to the temporary password"
+        do {
+            try await change(client, from: password, to: temporary)
+            step = "using the first token after the change"
+            try? await Task.sleep(for: pause)
+            try await client.verify()
+            step = "signing in with the temporary password"
+            _ = try await signIn(temporary)
+        } catch {
+            failure = "\(step) failed: \(error)"
+        }
+
+        // If the first change never landed, the account still has the old password, and the app's
+        // method reports that as success.
+        var restored = false
+        for attempt in 1...3 where !restored {
+            do {
+                try await change(client, from: temporary, to: password)
+                restored = true
+            } catch {
+                print("live-check: changing the password back, attempt \(attempt) of 3, failed: \(error)")
+                try? await Task.sleep(for: .seconds(5))
+            }
+        }
+        if restored {
+            do {
+                _ = try await signIn(password)
+            } catch {
+                failure = failure ?? "signing in with the old password after changing back failed: \(error)"
+            }
+        }
+        for client in signedIn {
+            guard case .minted(let minted) = client.credentials.origin else { continue }
+            try? await Task.sleep(for: pause)
+            do throws(MeerkatError) {
+                try await client.revokeOwnToken()
+            } catch {
+                print("live-check: delete the token \"\(minted.name)\" in Meerkat's settings: \(error)")
+                failure = failure ?? "a test token was not revoked: \(error)"
+            }
+        }
+        if !restored {
+            exit("""
+                password change: the password was NOT changed back\(failure.map { ", after: \($0)" } ?? ""). \
+                It is now MEERKAT_PASSWORD, or MEERKAT_PASSWORD followed by "\(temporarySuffix)" (it starts with \
+                a space). Sign in to Meerkat's web app with one of the two, at most twice each: the 5th failed \
+                sign-in locks the account. Then set the password back in Meerkat's settings.
+                """, 1)
+        }
+        if let failure { exit("password change: \(failure). The old password is back.", 1) }
+        print("password change: changed it, the first token still worked, signed in with the new one, changed it "
+            + "back, signed in with the old one, revoked the \(signedIn.count) test tokens: ok")
     }
 
     /// Creates, edits and deletes one note on a contact and one in the journal through the app's

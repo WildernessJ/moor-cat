@@ -180,6 +180,35 @@ enum SignInError: Error, Equatable, Sendable {
     case meerkat(MeerkatError)
 }
 
+/// A new account password, checked for what the app can know. Meerkat judges its strength.
+struct PasswordChange: Sendable, CustomStringConvertible, CustomDebugStringConvertible, CustomReflectable {
+    enum Problem: Error, Equatable {
+        case incomplete, confirmationDiffers, sameAsCurrent
+    }
+
+    fileprivate let current: String
+    fileprivate let new: String
+
+    init(current: String, new: String, confirmation: String) throws(Problem) {
+        guard !current.isEmpty, !new.isEmpty, !confirmation.isEmpty else { throw .incomplete }
+        guard new == confirmation else { throw .confirmationDiffers }
+        guard new != current else { throw .sameAsCurrent }
+        self.current = current
+        self.new = new
+    }
+
+    var description: String { "PasswordChange(<redacted>)" }
+    var debugDescription: String { description }
+    var customMirror: Mirror { Mirror(self, children: []) }
+}
+
+enum PasswordChangeError: Error, Equatable, Sendable {
+    /// Also every change on an account that signs in only with single sign-on: it has no password,
+    /// and Meerkat's answer is the same.
+    case wrongCurrent
+    case failed(SendFailure)
+}
+
 struct MeerkatClient: Sendable {
     let credentials: Credentials
     private let session: URLSession
@@ -373,6 +402,66 @@ struct MeerkatClient: Sendable {
         } catch .tokenRejected, .notFound {
             return
         }
+    }
+
+    /// `POST /users/change-password`. Meerkat revokes no API token, so these credentials stay good.
+    ///
+    /// Try Again after any failure is a plain resend. If an earlier attempt landed and its reply was
+    /// lost, the resend's current password is now wrong. So after that refusal this asks once more,
+    /// with the new password as both. Meerkat checks the current password first, so a refusal of
+    /// `new_password` proves that the account already has it. Neither refusal counts toward the
+    /// sign-in lock.
+    func changePassword(_ change: PasswordChange) async throws(PasswordChangeError) {
+        do throws(Failure) {
+            return try await sendPassword(change.new, current: change.current)
+        } catch {
+            guard Self.refusedField(error) == "current_password" else {
+                throw .failed(Self.passwordSendFailure(error))
+            }
+        }
+        do throws(Failure) {
+            try await sendPassword(change.new, current: change.new)
+        } catch {
+            switch Self.refusedField(error) {
+            case "new_password": return
+            case "current_password": throw .wrongCurrent
+            default: throw .failed(.outcomeUnknown(Self.meerkatError(error)))
+            }
+        }
+    }
+
+    private func sendPassword(_ new: String, current: String) async throws(Failure) {
+        var request = Self.post("users/change-password", on: credentials.server,
+                                body: WirePasswordChange(current_password: current, new_password: new))
+        request.setValue("Bearer \(credentials.token.secret)", forHTTPHeaderField: "Authorization")
+        let (reply, response) = try await Self.exchange(request, on: session)
+        guard (try? JSONDecoder().decode(WireJSONObject.self, from: reply)) != nil else {
+            throw .http(status: response.statusCode, envelope: nil)
+        }
+    }
+
+    /// The field an `INVALID_INPUT` refusal names.
+    private static func refusedField(_ failure: Failure) -> String? {
+        guard case .http(_, let envelope?) = failure, envelope.error.code == "INVALID_INPUT",
+              case .string(let field)? = envelope.error.details?["field"]
+        else { return nil }
+        return field
+    }
+
+    /// Meerkat's reasons start with its own field name, "NewPassword is too weak. …" in 1.8.0 and
+    /// "new_password …" after it, or with "password".
+    private static func passwordSendFailure(_ failure: Failure) -> SendFailure {
+        guard case .http(_, let envelope?) = failure, envelope.error.code == "VALIDATION_ERROR" else {
+            return SendFailure(meerkatError(failure))
+        }
+        let names = ["NewPassword", "new_password", "password"]
+        let reasons = names.compactMap { name -> String? in
+            if case .string(let reason)? = envelope.error.details?[name] { reason } else { nil }
+        }
+        var reason = reasons.first ?? envelope.error.message
+        if !reason.hasSuffix(".") { reason += "." }
+        guard let name = names.first(where: reason.hasPrefix) else { return .rejected(message: reason) }
+        return .rejected(message: "The new password" + reason.dropFirst(name.count))
     }
 
     private static func post(_ path: String, on server: ServerURL, body: some Encodable) -> URLRequest {
@@ -673,6 +762,11 @@ private struct WireErrorEnvelope: Decodable {
 private struct WireLogin: Encodable {
     let identifier: String
     let password: String
+}
+
+private struct WirePasswordChange: Encodable {
+    let current_password: String
+    let new_password: String
 }
 
 private struct WireJSONObject: Decodable {}

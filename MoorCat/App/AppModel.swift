@@ -115,6 +115,17 @@ final class AppModel {
         return nil
     }
 
+    /// Nil when the password changed. The API token stays good, so the session goes on.
+    func changePassword(_ change: PasswordChange) async -> String? {
+        guard let account else { return "Sign in again to change your password." }
+        do throws(PasswordChangeError) {
+            try await account.client.changePassword(change)
+            return nil
+        } catch {
+            return Self.message(for: error)
+        }
+    }
+
     func signOut() {
         let client = account?.client
         forgetCredentials(notice: nil)
@@ -433,6 +444,31 @@ final class AppModel {
             "Signed in, but Moor Cat couldn't create an API token. \(message(for: error))"
         case .meerkat(let error):
             message(for: error)
+        }
+    }
+
+    /// Nil while the form still lacks a password: nothing is wrong yet.
+    static func message(for problem: PasswordChange.Problem) -> String? {
+        switch problem {
+        case .incomplete: nil
+        case .confirmationDiffers: "The new passwords don't match."
+        case .sameAsCurrent: "The new password must differ from the current one."
+        }
+    }
+
+    static func message(for error: PasswordChangeError) -> String {
+        switch error {
+        case .wrongCurrent:
+            "The current password is wrong."
+        case .failed(.gone):
+            message(for: .notFound)
+        case .failed(.rejected(let reason)):
+            reason
+        case .failed(.notSaved(let error)):
+            message(for: error)
+        case .failed(.outcomeUnknown(let error)):
+            "Moor Cat can't tell whether the server changed the password. Tap Save to check. "
+                + message(for: error)
         }
     }
 

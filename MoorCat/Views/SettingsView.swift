@@ -52,6 +52,7 @@ struct SettingsView: View {
     @AppStorage(shown: .birthdays) private var showBirthdays: Bool
     @AppStorage(shown: .activities) private var showActivities: Bool
     @AppStorage(shown: .journal) private var showJournal: Bool
+    @State private var changingPassword = false
     let server: ServerURL
 
     var body: some View {
@@ -66,6 +67,8 @@ struct SettingsView: View {
                     }
                     LabeledContent("Last updated", value: model.snapshot?.fetchedAt
                         .formatted(date: .abbreviated, time: .shortened) ?? "Not yet")
+                    Button("Change Password") { changingPassword = true }
+                        .accessibilityIdentifier("change-password-button")
                     // No dismiss: signing out removes the tab view that presents this sheet.
                     Button("Sign Out", role: .destructive) { model.signOut() }
                         .accessibilityIdentifier("sign-out-button")
@@ -123,6 +126,7 @@ struct SettingsView: View {
             }
         }
         .fieldSettingsAlert(model.fieldSettingsEditor)
+        .sheet(isPresented: $changingPassword) { ChangePasswordSheet(server: server) }
     }
 
     private static var version: String {

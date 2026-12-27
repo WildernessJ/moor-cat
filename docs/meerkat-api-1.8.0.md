@@ -518,6 +518,25 @@ Returns the bytes with upstream content type. Error 503 `EXTERNAL_SERVICE_ERROR`
     changes no contact: after a rename or a removal, a contact keeps its value in `custom_fields`
     under the old name. The web UI's delete text says otherwise.
   - `PATCH /users/contact-field-display` takes `{"hide_empty_contact_fields": bool}`, required.
+- `POST /api/v1/users/change-password` (controllers/user_controller.go:680, `ChangePasswordInput` in
+  models/dtos.go:209). Body `{"current_password", "new_password"}`, both required. Reply 200
+  `{"message"}`. Read from the source of 1.8.0; upstream `main` behaves the same (2026-12-27).
+  - It accepts an API token and revokes none. It uses the protected API rate limit (§7).
+  - The checks run in this order. Demo mode comes after the first one.
+    1. The new password: at least 8 characters, and strong enough (middleware/validation.go:87).
+       Refusal: 400 `VALIDATION_ERROR`, details `{"NewPassword": "NewPassword is too weak. …"}`.
+       Upstream `main` uses the JSON key, `new_password`, in both places (backend/api/api.go).
+    2. The current password. Refusal: 400 `INVALID_INPUT`, details `{"field": "current_password",
+       "reason": "Current password is incorrect"}`. It does not count toward the sign-in lock (§1.2).
+    3. The new password differs from the current one. Refusal: 400 `INVALID_INPUT`, details `field`
+       `"new_password"`. So this refusal proves that the account has the new password already. The app
+       uses that after a lost reply (`MeerkatClient.changePassword`).
+    4. At most 72 bytes (services/user_service.go:12). Refusal: 400 `VALIDATION_ERROR` with no
+       details, message "password must not exceed 72 characters".
+  - In demo mode the reply is 403 `FORBIDDEN`, "Password changes are disabled in demo mode".
+  - The server does not trim either password.
+  - An account that signs in only through OIDC has an empty stored password, so check 2 always
+    refuses. No reply tells a client that an account is OIDC-only.
 
 ---
 
