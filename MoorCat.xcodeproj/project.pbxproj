@@ -12,6 +12,7 @@
 		04D308C1B60233B7B21D9780 /* ReminderResource.swift in Sources */ = {isa = PBXBuildFile; fileRef = E914B312D037966AFAA1E75F /* ReminderResource.swift */; };
 		07B21E9F3F2E510ACB245894 /* FieldSettingsViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = E3801E5DC28896F37F9CB511 /* FieldSettingsViews.swift */; };
 		098D7AA174924204A7C208E1 /* PhotoStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2AD49ABCC66D71626A1E71A /* PhotoStore.swift */; };
+		09A634E2AA98FFCD4B0EE09D /* ChangePasswordSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = A5906EF5646749F5C6B01F0D /* ChangePasswordSheet.swift */; };
 		0B6FDE68BC25ECB0A12F55FB /* RelationshipWritesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 796DCC9ED1FC9D64636CF67E /* RelationshipWritesTests.swift */; };
 		0BBA1C4EA3FE63A75601B218 /* RecordEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = BF4422DDE4E5419359D3548A /* RecordEditor.swift */; };
 		0BC45C87A37B0F2D35F87201 /* ContactView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2C60E86F06A361A710155E2C /* ContactView.swift */; };
@@ -208,6 +209,7 @@
 		A2AD49ABCC66D71626A1E71A /* PhotoStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoStore.swift; sourceTree = "<group>"; };
 		A48FF555E6F8B5CDCB940C62 /* RemindersTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemindersTests.swift; sourceTree = "<group>"; };
 		A4E0C3A34E145C519474F2D8 /* FieldSettingsChangeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FieldSettingsChangeTests.swift; sourceTree = "<group>"; };
+		A5906EF5646749F5C6B01F0D /* ChangePasswordSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChangePasswordSheet.swift; sourceTree = "<group>"; };
 		A5DE526574B8820DD3530EA0 /* NotesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotesTests.swift; sourceTree = "<group>"; };
 		A80CCA9E41E58B751955D192 /* NoteEditorSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NoteEditorSheet.swift; sourceTree = "<group>"; };
 		A9566E4F8FD18EBD4449A9C4 /* FieldSettingsServer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FieldSettingsServer.swift; sourceTree = "<group>"; };
@@ -400,6 +402,7 @@
 				028B47310E79EA3CBFBD04B9 /* ActivityEditorSheet.swift */,
 				FC4C18AB9FAB0F404D42A99C /* Avatar.swift */,
 				689207150040A810171D1B24 /* BirthdaysView.swift */,
+				A5906EF5646749F5C6B01F0D /* ChangePasswordSheet.swift */,
 				C464F7C922B12C15E0D6CFFA /* ContactEditorSheet.swift */,
 				59A4356496FCE19F61877F2A /* ContactListView.swift */,
 				2C60E86F06A361A710155E2C /* ContactView.swift */,
@@ -618,6 +621,7 @@
 				8BDB2FDDD5DC642F9F8F3BB3 /* Birthdays.swift in Sources */,
 				C384F664E232F842E709ECC4 /* BirthdaysView.swift in Sources */,
 				D7C0784C594EE74D5013422B /* CalendarDay.swift in Sources */,
+				09A634E2AA98FFCD4B0EE09D /* ChangePasswordSheet.swift in Sources */,
 				4EF6C09334D62760D300D80A /* ContactArchiver.swift in Sources */,
 				166EE2038841D5E3C903051C /* ContactDetails.swift in Sources */,
 				AA4DC72FCCF68E0A1242CC8E /* ContactEditorSheet.swift in Sources */,
