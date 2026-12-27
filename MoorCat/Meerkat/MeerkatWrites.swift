@@ -288,6 +288,33 @@ extension MeerkatClient {
         }
     }
 
+    /// One change to the account's field settings, and the setting as the server now holds it
+    /// (ADR-0021).
+    ///
+    /// Not an `EditableResource`: the change is applied to the stored value that this GET reads, not
+    /// to the copy on the screen, so there is no draft to compare. A change that the server already
+    /// holds sends no PATCH, so Try Again after any failure, `.outcomeUnknown` too, is a plain resend.
+    func changeFieldSettings(_ change: FieldSettingsChange) async throws(SendFailure) -> FieldSettingValue {
+        let stored: StoredFieldSettings
+        do throws(MeerkatError) {
+            stored = try await storedFieldSettings()
+        } catch {
+            throw .notSaved(error)
+        }
+        let value = change.applied(to: stored)
+        if stored.holds(value) { return value }
+        let (path, key, replyKey, json) = value.wire
+        do throws(MeerkatError) {
+            let (data, _) = try await send(path, method: "PATCH", query: [], accept: "application/json",
+                                           body: WriteBody([key: json]))
+            guard let reply = try? JSONDecoder().decode(JSONObject.self, from: data), reply[replyKey] == json
+            else { throw .unexpectedResponse(context: "\(path).\(replyKey)") }
+            return value
+        } catch {
+            throw SendFailure(error)
+        }
+    }
+
     /// ADR-0011 step 1. 404 is `.notFound`.
     func fetch<R: EditableResource>(_: R.Type, _ key: R.Key) async throws(MeerkatError) -> ServerCopy<R> {
         switch R.locate(key) {
@@ -497,6 +524,19 @@ extension MeerkatClient {
         case .rejected(let message): .rejected(message: message)
         case .notSaved(let error): .notSaved(error)
         case .outcomeUnknown(let error): .outcomeUnknown(error)
+        }
+    }
+}
+
+private extension FieldSettingValue {
+    var wire: (path: String, key: String, replyKey: String, json: JSONValue) {
+        switch self {
+        case .enabled(let keys):
+            ("users/enabled-contact-fields", "fields", "enabled_contact_fields", .array(keys.map(JSONValue.string)))
+        case .customFieldNames(let names):
+            ("users/custom-fields", "names", "custom_field_names", .array(names.map(JSONValue.string)))
+        case .hidesEmpty(let hidesEmpty):
+            ("users/contact-field-display", "hide_empty_contact_fields", "hide_empty_contact_fields", .bool(hidesEmpty))
         }
     }
 }

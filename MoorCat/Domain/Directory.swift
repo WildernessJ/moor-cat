@@ -372,6 +372,11 @@ struct Directory: Sendable {
     /// Every person once, in display order.
     var people: [Person] { sortedIDs.compactMap { peopleByID[$0] } }
 
+    /// How many contacts, archived ones too, hold a value that shows under this custom field name.
+    func contactCount(withCustomField name: String) -> Int {
+        peopleByID.values.count { !($0.details.customFields[name] ?? "").allSatisfy(\.isWhitespace) }
+    }
+
     /// With a circle, only its members; the circle name must match exactly. An empty query lists
     /// archived contacts only with `includeArchived`, in their place; a search lists them after the others.
     func search(_ query: String, circle: String? = nil, includeArchived: Bool = false,
