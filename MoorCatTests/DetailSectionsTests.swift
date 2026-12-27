@@ -6,7 +6,7 @@ import Testing
     @Test func emptyAndWhitespaceFieldsDoNotShow() {
         let details = ContactDetails(phones: [LabeledValue(label: "cell", value: "  ")],
                                      organization: " \n", department: "Research")
-        let sections = detailSections(for: person(details), settings: .default, maps: .apple)
+        let sections = detailSections(for: person(details), settings: .hidingEmpty, maps: .apple)
         #expect(rows(sections) == [Pair("Department", "Research")])
         #expect(sections.map(\.group) == [.work])
     }
@@ -15,29 +15,29 @@ import Testing
         let details = ContactDetails(emails: [LabeledValue(label: "", value: "ada@example.org")],
                                      phones: [LabeledValue(label: "", value: "555 0100")],
                                      organization: "Analytical Society")
-        let settings = FieldSettings(enabled: [.phones], customFieldNames: [])
+        let settings = FieldSettings(enabled: [.phones], customFieldNames: [], hidesEmpty: true)
         #expect(rows(detailSections(for: person(details), settings: settings, maps: .apple)) == [Pair("Phone", "555 0100")])
     }
 
     @Test func neverChosenSettingsHideRoleAndWorkInformation() {
         let details = ContactDetails(jobTitle: "Engineer", role: "Lead", workInformation: "Night shifts")
-        let settings = FieldSettings(meerkatEnabled: nil, customFieldNames: nil)
+        let settings = FieldSettings(StoredFieldSettings(enabled: nil, customFieldNames: nil, hidesEmpty: true))
         #expect(rows(detailSections(for: person(details), settings: settings, maps: .apple)) == [Pair("Job Title", "Engineer")])
 
-        let chosen = FieldSettings(meerkatEnabled: ["role", "work_information"], customFieldNames: nil)
+        let chosen = FieldSettings(StoredFieldSettings(enabled: ["role", "work_information"], customFieldNames: nil, hidesEmpty: true))
         #expect(rows(detailSections(for: person(details), settings: chosen, maps: .apple))
             == [Pair("Role", "Lead"), Pair("Work Information", "Night shifts")])
     }
 
     @Test func unknownFieldKeysAreDropped() {
-        let settings = FieldSettings(meerkatEnabled: ["phones", "shoe_size", ""], customFieldNames: nil)
+        let settings = FieldSettings(StoredFieldSettings(enabled: ["phones", "shoe_size", ""], customFieldNames: nil, hidesEmpty: true))
         #expect(settings.enabled == [.phones])
     }
 
     @Test func customFieldsComeLastInTheAccountsOrder() {
         let details = ContactDetails(organization: "Acme",
                                      customFields: ["Allergies": "Nuts", "Shirt size": "M", "Pet": " ", "Old": "x"])
-        let settings = FieldSettings(enabled: [.organization], customFieldNames: ["Shirt size", "Pet", "Allergies"])
+        let settings = FieldSettings(enabled: [.organization], customFieldNames: ["Shirt size", "Pet", "Allergies"], hidesEmpty: true)
         let sections = detailSections(for: person(details), settings: settings, maps: .apple)
         #expect(sections.map(\.group) == [.work, .custom])
         #expect(rows(Array(sections.suffix(1))) == [Pair("Shirt size", "M"), Pair("Allergies", "Nuts")])
@@ -48,7 +48,7 @@ import Testing
                                      organization: "Acme", gender: "female", howWeMet: "School",
                                      customFields: ["Pet": "Cat"],
                                      employment: EmploymentHistory([job(1, organization: "Acme", start: "2021")]))
-        let settings = FieldSettings(enabled: FieldSettings.default.enabled, customFieldNames: ["Pet"])
+        let settings = FieldSettings(enabled: FieldSettings.default.enabled, customFieldNames: ["Pet"], hidesEmpty: true)
         let sections = detailSections(for: person(details), settings: settings, maps: .apple)
         #expect(sections.map(\.group) == [.communication, .name, .work, .employment, .personal, .about, .custom])
         #expect(sections.first { $0.group == .employment }?.title == "Employment History")
@@ -60,7 +60,7 @@ import Testing
             job(2, organization: "Acme", start: "2021"),
             job(3, organization: "Initech", start: "2016", end: "2019"),
         ])
-        #expect(rows(detailSections(for: person(ContactDetails(employment: history)), settings: .default, maps: .apple)) == [
+        #expect(rows(detailSections(for: person(ContactDetails(employment: history)), settings: .hidingEmpty, maps: .apple)) == [
             Pair("2021 – Current", "Acme"), Pair("2016 – 2019", "Initech"), Pair("2012 – 2015", "Globex"),
         ])
     }
@@ -68,7 +68,7 @@ import Testing
     @Test func jobsShowWhateverTheFieldSettings() {
         let details = ContactDetails(organization: "Acme",
                                      employment: EmploymentHistory([job(1, organization: "Acme", start: "2021")]))
-        let none = FieldSettings(enabled: [], customFieldNames: [])
+        let none = FieldSettings(enabled: [], customFieldNames: [], hidesEmpty: true)
         #expect(rows(detailSections(for: person(details), settings: none, maps: .apple)) == [Pair("2021 – Current", "Acme")])
     }
 
@@ -80,7 +80,7 @@ import Testing
             job(3, department: " ", jobTitle: "Tutor", start: "2017", end: "2018"),
             job(4, start: "2015", end: "2016"),
         ])
-        #expect(rows(detailSections(for: person(ContactDetails(employment: history)), settings: .default, maps: .apple)) == [
+        #expect(rows(detailSections(for: person(ContactDetails(employment: history)), settings: .hidingEmpty, maps: .apple)) == [
             Pair("2021 – Current", "Acme\nEngineer · Research · Lead\nBadge 7\nRemote"),
             Pair("2019 – 2020", "Sales\nCloser"),
             Pair("2017 – 2018", "Tutor"),
@@ -94,13 +94,13 @@ import Testing
             job(2, organization: "Globex", start: "2015", end: "someday"),
             job(3, organization: "Initech", start: "2015-02-30", end: "2014"),
         ])
-        #expect(rows(detailSections(for: person(ContactDetails(employment: history)), settings: .default, maps: .apple)).map(\.label)
+        #expect(rows(detailSections(for: person(ContactDetails(employment: history)), settings: .hidingEmpty, maps: .apple)).map(\.label)
             == ["Unknown – Current", "Unknown – 2014", "2015 – Unknown"])
     }
 
     @Test func monthAndDayDatesNameTheMonth() throws {
         let history = EmploymentHistory([job(1, organization: "Acme", start: "2015-03", end: "2019-11-15")])
-        let label = try #require(detailSections(for: person(ContactDetails(employment: history)), settings: .default, maps: .apple)
+        let label = try #require(detailSections(for: person(ContactDetails(employment: history)), settings: .hidingEmpty, maps: .apple)
             .first?.rows.first?.label)
         var calendar = Calendar(identifier: .gregorian)
         calendar.locale = .current
@@ -125,7 +125,7 @@ import Testing
 
     @Test func notesAreNotADetailSection() {
         let details = ContactDetails(customFields: ["Pet": "Cat"], notes: ContactNotes([note(1, "2026-11-15T12:00:00Z", "Hi")]))
-        let settings = FieldSettings(enabled: FieldSettings.default.enabled, customFieldNames: ["Pet"])
+        let settings = FieldSettings(enabled: FieldSettings.default.enabled, customFieldNames: ["Pet"], hidesEmpty: true)
         #expect(rows(detailSections(for: person(details), settings: settings, maps: .apple)) == [Pair("Pet", "Cat")])
     }
 
@@ -213,25 +213,25 @@ import Testing
 
     @Test func fullNameShowsOnlyWhenItSaysMoreThanTheDisplayName() {
         let parts = ContactDetails(prefix: "Dr.", middleName: "Jane", suffix: "Jr.")
-        #expect(rows(detailSections(for: person(parts), settings: .default, maps: .apple))
+        #expect(rows(detailSections(for: person(parts), settings: .hidingEmpty, maps: .apple))
             == [Pair("Full Name", "Dr. Ada Jane Lovelace Jr.")])
 
-        let noPrefix = FieldSettings(enabled: [.middleName, .suffix], customFieldNames: [])
+        let noPrefix = FieldSettings(enabled: [.middleName, .suffix], customFieldNames: [], hidesEmpty: true)
         #expect(rows(detailSections(for: person(parts), settings: noPrefix, maps: .apple))
             == [Pair("Full Name", "Ada Jane Lovelace Jr.")])
 
-        let hidden = FieldSettings(enabled: [], customFieldNames: [])
+        let hidden = FieldSettings(enabled: [], customFieldNames: [], hidesEmpty: true)
         #expect(detailSections(for: person(parts), settings: hidden, maps: .apple).isEmpty)
 
         let nicknamed = person(ContactDetails(), nickname: "Addie")
-        #expect(rows(detailSections(for: nicknamed, settings: .default, maps: .apple))
+        #expect(rows(detailSections(for: nicknamed, settings: .hidingEmpty, maps: .apple))
             == [Pair("Nickname", "Addie")], "the title already shows first and last name")
     }
 
     @Test func anEditableGroupShowsEmptyInItsPlace() {
         let details = ContactDetails(jobTitle: "Engineer", gender: "female")
-        #expect(detailSections(for: person(details), settings: .default, maps: .apple).map(\.group) == [.work, .personal])
-        let editable = detailSections(for: person(details), settings: .default, maps: .apple, editable: [.employment])
+        #expect(detailSections(for: person(details), settings: .hidingEmpty, maps: .apple).map(\.group) == [.work, .personal])
+        let editable = detailSections(for: person(details), settings: .hidingEmpty, maps: .apple, editable: [.employment])
         #expect(editable.map(\.group) == [.work, .employment, .personal])
         #expect(editable[1].rows.isEmpty)
         #expect(editable[1].title == "Employment History")
@@ -241,25 +241,25 @@ import Testing
         let ada = Person(id: ContactID(rawValue: 1), firstName: "Ada", lastName: "Lovelace", nickname: "",
                          birthday: PartialDate(meerkat: "1815-12-10"), isArchived: false, thumbnail: .none,
                          photo: nil, details: ContactDetails())
-        #expect(detailSections(for: ada, settings: .default, maps: .apple).isEmpty)
+        #expect(detailSections(for: ada, settings: .hidingEmpty, maps: .apple).isEmpty)
     }
 
     @Test func deceasedRowShowsTheDateOrYes() throws {
         let withDate = ContactDetails(isDeceased: true, deceasedDate: PartialDate(meerkat: "1852-11-27"))
-        let row = try #require(detailSections(for: person(withDate), settings: .default, maps: .apple).first?.rows.first)
+        let row = try #require(detailSections(for: person(withDate), settings: .hidingEmpty, maps: .apple).first?.rows.first)
         #expect(row.label == "Deceased")
         #expect(row.value.contains("1852") && !row.value.contains("age"))
 
         let noDate = ContactDetails(isDeceased: true)
-        #expect(rows(detailSections(for: person(noDate), settings: .default, maps: .apple)) == [Pair("Deceased", "Yes")])
+        #expect(rows(detailSections(for: person(noDate), settings: .hidingEmpty, maps: .apple)) == [Pair("Deceased", "Yes")])
 
         let alive = ContactDetails(isDeceased: false, deceasedDate: PartialDate(meerkat: "1852-11-27"))
-        #expect(detailSections(for: person(alive), settings: .default, maps: .apple).isEmpty)
+        #expect(detailSections(for: person(alive), settings: .hidingEmpty, maps: .apple).isEmpty)
     }
 
     @Test(arguments: [("male", "Male"), ("prefer_not_to_say", "Prefer not to say"), ("nonbinary", "nonbinary")])
     func genderShowsItsLabel(_ raw: String, _ shown: String) {
-        #expect(rows(detailSections(for: person(ContactDetails(gender: raw)), settings: .default, maps: .apple))
+        #expect(rows(detailSections(for: person(ContactDetails(gender: raw)), settings: .hidingEmpty, maps: .apple))
             == [Pair("Gender", shown)])
     }
 
@@ -272,7 +272,7 @@ import Testing
             urls: [LabeledValue(label: "", value: "example.org")],
             impps: [LabeledValue(label: "telegram", value: "@ada")]
         )
-        let rows = detailSections(for: person(details), settings: .default, maps: .apple).flatMap(\.rows)
+        let rows = detailSections(for: person(details), settings: .hidingEmpty, maps: .apple).flatMap(\.rows)
         #expect(rows.map(\.label) == ["Work", "Email", "Cell", "Address", "Website", "Telegram"])
         #expect(rows.last?.action == nil)
     }
@@ -308,7 +308,7 @@ import Testing
     func addressOpensTheChosenMapsAppWithTheWholeAddress(_ app: MapsApp, _ link: String) throws {
         let address = PostalAddress(label: "home", street: "1 Main St", city: "Springfield", region: "IL",
                                     postal: "62701", country: "USA")
-        let row = try #require(detailSections(for: person(ContactDetails(addresses: [address])), settings: .default, maps: app)
+        let row = try #require(detailSections(for: person(ContactDetails(addresses: [address])), settings: .hidingEmpty, maps: app)
             .first?.rows.first)
         #expect(row.value == "1 Main St\nSpringfield IL 62701\nUSA")
         #expect(row.action?.url?.absoluteString == link)
@@ -329,9 +329,66 @@ import Testing
                       "ftp://example.org", "https://", "two words"])
     func websiteWithAnotherSchemeShowsWithoutALink(_ value: String) throws {
         let details = ContactDetails(urls: [LabeledValue(label: "", value: value)])
-        let row = try #require(detailSections(for: person(details), settings: .default, maps: .apple).first?.rows.first)
+        let row = try #require(detailSections(for: person(details), settings: .hidingEmpty, maps: .apple).first?.rows.first)
         #expect(row.value == value)
         #expect(row.action == nil)
+    }
+}
+
+private extension FieldSettings {
+    /// Meerkat's default fields, on an account that hides the empty ones.
+    static let hidingEmpty = FieldSettings(enabled: FieldSettings.default.enabled, customFieldNames: [], hidesEmpty: true)
+}
+
+@Suite struct EmptyFieldRowTests {
+    private static let everyField = FieldSettings(enabled: Set(ContactField.allCases), customFieldNames: ["Pet", "Shirt size"])
+
+    @Test func anAccountThatShowsEmptyFieldsGetsARowForEachEnabledField() {
+        let sections = detailSections(for: person(ContactDetails()), settings: Self.everyField, maps: .apple)
+        #expect(sections.map(\.title) == ["Communication", "Name", "Work", "Personal", "About", "Custom Fields"])
+        #expect(sections.map { $0.rows.map(\.label) } == [
+            ["Email", "Phone", "Address", "Websites", "Messaging"],
+            ["Prefix", "Middle Name", "Suffix", "Nickname"],
+            ["Organization", "Department", "Job Title", "Role", "Work Information"],
+            ["Gender", "Birthday", "Anniversary", "Deceased"],
+            ["How We Met", "Food Preferences", "Additional Contact Information"],
+            ["Pet", "Shirt size"],
+        ])
+        #expect(sections.flatMap(\.rows).allSatisfy { $0.value == "—" && $0.isEmpty && $0.action == nil })
+    }
+
+    @Test func aFieldThatIsOffGetsNoRowEvenWhenItIsEmpty() {
+        let settings = FieldSettings(enabled: [.phones, .birthday], customFieldNames: [])
+        #expect(rows(detailSections(for: person(ContactDetails()), settings: settings, maps: .apple))
+            == [Pair("Phone", "—"), Pair("Birthday", "—")])
+    }
+
+    @Test func valuesKeepTheirPlaceBetweenEmptyRows() {
+        let details = ContactDetails(phones: [LabeledValue(label: "cell", value: "555 0100"), LabeledValue(label: "", value: " ")],
+                                     prefix: "Dr.", isDeceased: true, customFields: ["Pet": " ", "Shirt size": "M"])
+        let ada = person(details, birthday: PartialDate(meerkat: "1815-12-10"))
+        let settings = FieldSettings(enabled: [.emails, .phones, .prefix, .suffix, .birthday, .gender, .isDeceased],
+                                     customFieldNames: ["Pet", "Shirt size"])
+        #expect(rows(detailSections(for: ada, settings: settings, maps: .apple)) == [
+            Pair("Email", "—"), Pair("Cell", "555 0100"),
+            Pair("Full Name", "Dr. Ada Lovelace"), Pair("Suffix", "—"),
+            Pair("Gender", "—"), Pair("Deceased", "Yes"),
+            Pair("Pet", "—"), Pair("Shirt size", "M"),
+        ], "the header shows the birthday, and Full Name the prefix")
+    }
+
+    @Test func aDashThatTheUserTypedIsAValue() throws {
+        let settings = FieldSettings(enabled: [.role], customFieldNames: [])
+        let row = try #require(detailSections(for: person(ContactDetails(role: "—")), settings: settings, maps: .apple)
+            .first?.rows.first)
+        #expect(!row.isEmpty)
+    }
+
+    @Test func hidingEmptyFieldsLeavesOnlyTheValues() {
+        let settings = FieldSettings(enabled: Self.everyField.enabled, customFieldNames: ["Pet"], hidesEmpty: true)
+        #expect(detailSections(for: person(ContactDetails()), settings: settings, maps: .apple).isEmpty)
+        #expect(rows(detailSections(for: person(ContactDetails(role: "Lead")), settings: settings, maps: .apple))
+            == [Pair("Role", "Lead")])
     }
 }
 
@@ -350,8 +407,8 @@ private func rows(_ sections: [DetailSection]) -> [Pair] {
     sections.flatMap(\.rows).map { Pair($0.label, $0.value) }
 }
 
-private func person(_ details: ContactDetails, nickname: String = "") -> Person {
-    Person(id: ContactID(rawValue: 1), firstName: "Ada", lastName: "Lovelace", nickname: nickname, birthday: nil,
+private func person(_ details: ContactDetails, nickname: String = "", birthday: PartialDate? = nil) -> Person {
+    Person(id: ContactID(rawValue: 1), firstName: "Ada", lastName: "Lovelace", nickname: nickname, birthday: birthday,
            isArchived: false, thumbnail: .none, photo: nil, details: details)
 }
 
@@ -380,13 +437,13 @@ private func link(phone: String? = nil, email: String? = nil, website: String? =
     let details = ContactDetails(emails: email.map { [LabeledValue(label: "", value: $0)] } ?? [],
                                  phones: phone.map { [LabeledValue(label: "", value: $0)] } ?? [],
                                  urls: website.map { [LabeledValue(label: "", value: $0)] } ?? [])
-    return detailSections(for: person(details), settings: .default, maps: .apple).first?.rows.first?.action?.url?.absoluteString
+    return detailSections(for: person(details), settings: .hidingEmpty, maps: .apple).first?.rows.first?.action?.url?.absoluteString
 }
 
 private func menu(phone: String? = nil, email: String? = nil, website: String? = nil) -> [String] {
     let details = ContactDetails(emails: email.map { [LabeledValue(label: "", value: $0)] } ?? [],
                                  phones: phone.map { [LabeledValue(label: "", value: $0)] } ?? [],
                                  urls: website.map { [LabeledValue(label: "", value: $0)] } ?? [])
-    let action = detailSections(for: person(details), settings: .default, maps: .apple).first?.rows.first?.action
+    let action = detailSections(for: person(details), settings: .hidingEmpty, maps: .apple).first?.rows.first?.action
     return (action?.menuLinks ?? []).map { "\($0.kind) \($0.url.absoluteString)" }
 }

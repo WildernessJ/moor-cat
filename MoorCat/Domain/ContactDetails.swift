@@ -18,10 +18,64 @@ enum ContactField: String, CaseIterable, Sendable {
         case .howWeMet, .foodPreference, .contactInformation: .about
         }
     }
+
+    /// The field's name in Settings and on the contact page.
+    var label: String {
+        switch self {
+        case .emails: "Email"
+        case .phones: "Phone"
+        case .addresses: "Address"
+        case .urls: "Websites"
+        case .impps: "Messaging"
+        case .prefix: "Prefix"
+        case .middleName: "Middle Name"
+        case .suffix: "Suffix"
+        case .nickname: "Nickname"
+        case .organization: "Organization"
+        case .department: "Department"
+        case .jobTitle: "Job Title"
+        case .role: "Role"
+        case .workInformation: "Work Information"
+        case .gender: "Gender"
+        case .birthday: "Birthday"
+        case .anniversary: "Anniversary"
+        case .isDeceased: "Deceased"
+        case .howWeMet: "How We Met"
+        case .foodPreference: "Food Preferences"
+        case .contactInformation: "Additional Contact Information"
+        }
+    }
 }
 
 enum DetailGroup: Hashable, Sendable {
     case communication, name, work, employment, personal, about, custom
+
+    var title: String {
+        switch self {
+        case .communication: "Communication"
+        case .name: "Name"
+        case .work: "Work"
+        case .employment: "Employment History"
+        case .personal: "Personal"
+        case .about: "About"
+        case .custom: "Custom Fields"
+        }
+    }
+}
+
+/// The account's field settings as `GET /users/me` sends them.
+struct StoredFieldSettings: Hashable, Sendable {
+    /// Meerkat's keys, with those Moor Cat doesn't know.
+    let enabled: [String]
+    let customFieldNames: [String]
+    let hidesEmpty: Bool
+
+    /// Null enabled keys mean that the account never chose: Meerkat's default.
+    init(enabled: [String]?, customFieldNames: [String]?, hidesEmpty: Bool) {
+        self.enabled = enabled ?? ContactField.allCases.filter(FieldSettings.default.enabled.contains).map(\.rawValue)
+        self.customFieldNames = customFieldNames ?? []
+        self.hidesEmpty = hidesEmpty
+    }
 }
 
 /// The account's field choices from `GET /users/me`.
@@ -29,18 +83,27 @@ struct FieldSettings: Hashable, Sendable {
     let enabled: Set<ContactField>
     /// Custom fields are never switched off; this is their display order.
     let customFieldNames: [String]
+    /// False: the contact page shows an enabled field with no value as "—".
+    let hidesEmpty: Bool
+    /// False on Meerkat after 1.8.0, which has no anniversary field (#150). Then `enabled` never holds it.
+    let hasAnniversary: Bool
 
     /// Meerkat's default for an account that never chose: all but `role` and `work_information`.
     static let `default` = FieldSettings(enabled: Set(ContactField.allCases).subtracting([.role, .workInformation]),
                                          customFieldNames: [])
 
-    init(enabled: Set<ContactField>, customFieldNames: [String]) {
-        self.enabled = enabled
+    init(enabled: Set<ContactField>, customFieldNames: [String], hidesEmpty: Bool = false, hasAnniversary: Bool = true) {
+        self.enabled = hasAnniversary ? enabled : enabled.subtracting([.anniversary])
         self.customFieldNames = customFieldNames
+        self.hidesEmpty = hidesEmpty
+        self.hasAnniversary = hasAnniversary
     }
 
-    func without(_ field: ContactField) -> FieldSettings {
-        FieldSettings(enabled: enabled.subtracting([field]), customFieldNames: customFieldNames)
+    /// Keys Moor Cat doesn't know are dropped, as the web UI does.
+    init(_ stored: StoredFieldSettings, hasAnniversary: Bool = true) {
+        self.init(enabled: Set(stored.enabled.compactMap(ContactField.init(rawValue:))),
+                  customFieldNames: stored.customFieldNames, hidesEmpty: stored.hidesEmpty,
+                  hasAnniversary: hasAnniversary)
     }
 
     /// The birthday to show, or nil when the account switched the birthday field off. This covers
@@ -53,12 +116,6 @@ struct FieldSettings: Hashable, Sendable {
     func shownGender(_ gender: String) -> String? {
         guard enabled.contains(.gender), !gender.isEmpty else { return nil }
         return genderLabel(gender)
-    }
-
-    /// `nil` enabled keys mean the default; keys Moor Cat doesn't know are dropped, as the web UI does.
-    init(meerkatEnabled: [String]?, customFieldNames: [String]?) {
-        enabled = meerkatEnabled.map { Set($0.compactMap(ContactField.init(rawValue:))) } ?? Self.default.enabled
-        self.customFieldNames = customFieldNames ?? []
     }
 }
 

@@ -473,21 +473,23 @@ import Testing
 
     @Test func nullFieldSettingsAreMeerkatsDefault() async throws {
         let server = StubServer { _ in .init(status: 200, body: Fixture.me) }
-        let settings = try await server.client().fieldSettings()
+        let settings = FieldSettings(try await server.client().storedFieldSettings())
 
         #expect(server.requests.first?.url?.path() == "/api/v1/users/me")
         #expect(settings.enabled == Set(ContactField.allCases).subtracting([.role, .workInformation]))
         #expect(settings.customFieldNames.isEmpty)
+        #expect(!settings.hidesEmpty)
     }
 
     @Test func fieldSettingsKeepTheChosenFieldsAndCustomFieldOrder() async throws {
         let body = Fixture.user(enabledFields: ["phones", "role", "shoe_size"],
-                                customFieldNames: ["Shirt size", "Allergies"])
+                                customFieldNames: ["Shirt size", "Allergies"], hideEmptyFields: true)
         let server = StubServer { _ in .init(status: 200, body: body) }
-        let settings = try await server.client().fieldSettings()
+        let settings = FieldSettings(try await server.client().storedFieldSettings())
 
         #expect(settings.enabled == [.phones, .role])
         #expect(settings.customFieldNames == ["Shirt size", "Allergies"])
+        #expect(settings.hidesEmpty)
     }
 
     @Test func nullContactsSliceIsAnEmptyDirectory() async throws {
@@ -564,11 +566,13 @@ import Testing
 
         #expect(snapshot.directory.person(ContactID(rawValue: 1))?.firstName == "Alice")
         #expect(snapshot.fieldSettings.enabled == FieldSettings.default.enabled.subtracting([.anniversary]))
+        #expect(!snapshot.fieldSettings.hasAnniversary)
     }
 
     @Test func anEmptyAnniversaryKeepsTheFieldOn() async throws {
         let snapshot = try await ContactServer(contacts: [Fixture.contact(1, "Alice")]).client().snapshot()
         #expect(snapshot.fieldSettings.enabled.contains(.anniversary))
+        #expect(snapshot.fieldSettings.hasAnniversary)
     }
 
     @Test func failedLaterPageFailsTheWholeSnapshot() async {
