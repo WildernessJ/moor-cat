@@ -55,15 +55,10 @@ Jason, 2026-12-18: ship the public 1.0, whatever upstream does. Do the groups in
   about VPN again (CLAUDE.md, Release).
 - On the phone, not checked by Jason: the VoiceOver Delete action on a completed reminder (#158).
   He checked the rest of #158, saw the Activities tab (#157), and checked
-  #159 and #160, large text included, 2026-12-24.
-- On the phone, not checked by Jason: the field settings (#161): both screens in Settings, a contact
-  page with Hide Empty Fields off and on, large text, and VoiceOver ("Empty").
+  #159 and #160, large text included, 2026-12-24, and #161, large text and VoiceOver included,
+  2026-12-27.
 - The README and App Store screenshots show four tabs; the app now has five. Retake them for 1.1,
   with Hide Empty Fields on for the dev account (CLAUDE.md, App Store screenshots).
-- Field settings on an account with no contacts: the Anniversary switch shows on every server, because
-  the app finds the field from contacts (#161, not filed).
-- Unit test flake, not filed: `PhotoStoreTests.fileNamesRevealNothing` fails when the random hex file
-  name holds "4242".
 - The weekly rebuild of the `main` test server: both paths were run by hand; no scheduled run
   has happened yet. Nobody acts on its notification unless a session runs live-check.
 - Live-check with writes (`MEERKAT_ALLOW_WRITES=1`) and the live UI test were not run against
