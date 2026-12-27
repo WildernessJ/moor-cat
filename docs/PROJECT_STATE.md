@@ -55,12 +55,11 @@ Jason, 2026-12-18: ship the public 1.0, whatever upstream does. Do the groups in
 ## Unverified
 - App Review can still question ADR-0006 and ADR-0010, or the demo server sign-in, or ask
   about VPN again (CLAUDE.md, Release).
-- On the phone, not checked by Jason: Change Password (#162) in Moor Cat Dev, a change and a change
-  back, with large text and VoiceOver. Known: the sheet's title is cut off at the largest text
-  sizes, and after a 429 the sheet says "pull down to refresh", which it can't do (neither filed).
+- Change Password (#162), neither filed: the sheet's title is cut off at the largest text sizes, and
+  after a 429 the sheet says "pull down to refresh", which it can't do.
 - On the phone, not checked by Jason: the VoiceOver Delete action on a completed reminder (#158).
   He checked the rest of #158, saw the Activities tab (#157), and checked
-  #159 and #160, large text included, 2026-12-24, and #161, large text and VoiceOver included,
+  #159 and #160, large text included, 2026-12-24, and #161 and #162, large text and VoiceOver included,
   2026-12-27.
 - The README and App Store screenshots show four tabs; the app now has five. Retake them for 1.1,
   with Hide Empty Fields on for the dev account (CLAUDE.md, App Store screenshots).
