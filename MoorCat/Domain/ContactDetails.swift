@@ -241,8 +241,8 @@ enum CustomFieldName {
     static func keptValuesNote(_ name: String, contacts: Int) -> String? {
         guard contacts > 0 else { return nil }
         return (contacts == 1 ? "1 contact has a value" : "\(contacts.formatted()) contacts have a value")
-            + " for this field. Meerkat keeps the values under the name “\(name)”, but no screen shows them."
-            + " They show again if a custom field has that name again."
+            + " for this field. Meerkat keeps the values under the old name “\(name)”, so they stop showing."
+            + " They show again if that name returns."
     }
 }
 

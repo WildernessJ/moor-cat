@@ -53,6 +53,8 @@ struct RootView: View {
             signedIn(server: server)
                 .environment(\.showSettings, ShowSettingsAction { showsSettings = true })
                 .sheet(isPresented: $showsSettings) { SettingsView(server: server) }
+                // A change can fail after Settings closed. While it is open, it shows the alert itself.
+                .fieldSettingsAlert(showsSettings ? nil : model.fieldSettingsEditor)
                 .environment(\.installedMaps, installedMaps)
                 .task { await model.refreshIfDue() }
                 .onChange(of: scenePhase) { _, phase in
