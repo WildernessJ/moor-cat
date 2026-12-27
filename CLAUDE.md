@@ -29,6 +29,10 @@ WildernessJ/moor-cat (public since 2026-12-19); MIT license (ADR-0001). Meant fo
   `xcode-27` runner with Xcode 27.3 and XcodeGen 2.49.1. It fails when `xcodegen generate` changes
   a committed file, then runs `make test-build` and `make test`. It uses no secrets and never runs
   live-check or the live UI test. Keep its Xcode and XcodeGen versions the same as the Mac's.
+  GitHub sometimes gives the job no runner and cancels it after 15 minutes, with no steps and no log.
+  `.github/workflows/rerun-no-runner.yml` then runs it again, up to three attempts in all. Look at
+  the attempt number before you read a failed run as a code failure. After the third attempt, run
+  `gh run rerun <id>` by hand.
 - **Phone:** `make device` builds the Debug app and installs it on the one reachable iPhone
   (`DEVICE=` picks another). Debug is its own app, `org.holdy.moorcat.dev`, "Moor Cat Dev", with
   the DEV icon from `scripts/dev-icon.swift`, so it sits beside the TestFlight build with its own
