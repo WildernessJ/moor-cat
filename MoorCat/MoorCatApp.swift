@@ -2,7 +2,7 @@ import SwiftUI
 
 @main
 struct MoorCatApp: App {
-    @State private var model = AppModel(snapshotFolder: SnapshotFile.defaultFolder)
+    @State private var model = AppModel(snapshotFolder: SnapshotFile.defaultFolder, widgets: .live)
 
     private static let isHostingUnitTests =
         ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil

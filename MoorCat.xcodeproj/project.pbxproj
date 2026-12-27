@@ -65,6 +65,7 @@
 		76E0580E9E917BE2142ED941 /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D3D39165FC74080F69C956A0 /* RootView.swift */; };
 		77001810878AFBC147184E30 /* ContactResource.swift in Sources */ = {isa = PBXBuildFile; fileRef = BF260F249B39760D5F1F7344 /* ContactResource.swift */; };
 		7744B68508DA46BBD52E7444 /* ContactListView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 59A4356496FCE19F61877F2A /* ContactListView.swift */; };
+		782839376D5A000CEFB98889 /* WidgetPublisher.swift in Sources */ = {isa = PBXBuildFile; fileRef = 17D8BB07B857E7427EB6E6A2 /* WidgetPublisher.swift */; };
 		785F8058DF1BB201F754E0F8 /* SnapshotFile.swift in Sources */ = {isa = PBXBuildFile; fileRef = 95050D893A9B8DB693269D00 /* SnapshotFile.swift */; };
 		787BCE1CFB89C0B5071D0493 /* PartialDate+Formatted.swift in Sources */ = {isa = PBXBuildFile; fileRef = 593F31250E7ABCBC1B394733 /* PartialDate+Formatted.swift */; };
 		8021FF11761F2D58FF0154BD /* ParticipantChoices.swift in Sources */ = {isa = PBXBuildFile; fileRef = 68F14AA795D110355B3E0B37 /* ParticipantChoices.swift */; };
@@ -115,6 +116,7 @@
 		DF8CE7001B3C35C525E341CA /* PrivacyManifestTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 22FAA6DAB6398AC169674B22 /* PrivacyManifestTests.swift */; };
 		E12B9BFE32B038A4D4D631D6 /* NotesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A5DE526574B8820DD3530EA0 /* NotesTests.swift */; };
 		E472F52F4050392299496495 /* MoorCatApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2ACEBF3DB86D847299774DDC /* MoorCatApp.swift */; };
+		E6C5FDA936B8F0A35A3161CA /* WidgetPublisherTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E97542DACF76DB5D2B36FA8 /* WidgetPublisherTests.swift */; };
 		E908143A46702D4EB0EDC42C /* TracksToday.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0202B2819C77CCDE7841E9A6 /* TracksToday.swift */; };
 		EA270CF317092467F5A3C341 /* EmploymentTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7BE12DCE16C34DB5A4BAE8D5 /* EmploymentTests.swift */; };
 		F151219A904421F8176842CF /* RelationshipServer.swift in Sources */ = {isa = PBXBuildFile; fileRef = C079FCD7503B4695D2F3109C /* RelationshipServer.swift */; };
@@ -153,6 +155,7 @@
 		0E457B580073CC036650BEE2 /* WidgetDigestStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetDigestStoreTests.swift; sourceTree = "<group>"; };
 		106B253635F1050742476C0B /* FieldSettingsEditorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FieldSettingsEditorTests.swift; sourceTree = "<group>"; };
 		122A4983FA1EC22A05C3F5FD /* ReminderServer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReminderServer.swift; sourceTree = "<group>"; };
+		17D8BB07B857E7427EB6E6A2 /* WidgetPublisher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetPublisher.swift; sourceTree = "<group>"; };
 		1A713752228E95CA63A2294F /* AppModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppModel.swift; sourceTree = "<group>"; };
 		1C4BC054C2EE0252C0E62058 /* ReminderRowView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReminderRowView.swift; sourceTree = "<group>"; };
 		1D4B6F24D7D0C0BCD0E950C6 /* MapsAppTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MapsAppTests.swift; sourceTree = "<group>"; };
@@ -217,6 +220,7 @@
 		95871993B0BE18F3617711AA /* JobServer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JobServer.swift; sourceTree = "<group>"; };
 		97F8A11577673ADCD41738DA /* RecordEditorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecordEditorTests.swift; sourceTree = "<group>"; };
 		98CD14FC76A5EE781C877C70 /* WidgetDigest+Snapshot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "WidgetDigest+Snapshot.swift"; sourceTree = "<group>"; };
+		9E97542DACF76DB5D2B36FA8 /* WidgetPublisherTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetPublisherTests.swift; sourceTree = "<group>"; };
 		9ED3CB66FC3C8C581E59436D /* StubServer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StubServer.swift; sourceTree = "<group>"; };
 		9FC8F333E4396A27EE9426B1 /* ContactArchiveTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContactArchiveTests.swift; sourceTree = "<group>"; };
 		A1D14FB7529E36890BE4276D /* ReminderAgenda.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReminderAgenda.swift; sourceTree = "<group>"; };
@@ -284,6 +288,7 @@
 				CF3234E63D4C9E78D393F56A /* ReminderHistory.swift */,
 				95050D893A9B8DB693269D00 /* SnapshotFile.swift */,
 				98CD14FC76A5EE781C877C70 /* WidgetDigest+Snapshot.swift */,
+				17D8BB07B857E7427EB6E6A2 /* WidgetPublisher.swift */,
 			);
 			path = App;
 			sourceTree = "<group>";
@@ -343,6 +348,7 @@
 				F2A6B0C7870B169B5C3DD4F3 /* TimelineTests.swift */,
 				0E457B580073CC036650BEE2 /* WidgetDigestStoreTests.swift */,
 				2C2473D7CCB652A26E83D0BF /* WidgetDigestTests.swift */,
+				9E97542DACF76DB5D2B36FA8 /* WidgetPublisherTests.swift */,
 			);
 			path = MoorCatTests;
 			sourceTree = "<group>";
@@ -640,6 +646,7 @@
 				82F355F3981DBC6388F9F248 /* TimelineTests.swift in Sources */,
 				52FC6BB64A30BA2441A29ED3 /* WidgetDigestStoreTests.swift in Sources */,
 				D947341DC1EF5E28E7FFC496 /* WidgetDigestTests.swift in Sources */,
+				E6C5FDA936B8F0A35A3161CA /* WidgetPublisherTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -715,6 +722,7 @@
 				C4CDE8974C82235D879A709C /* WidgetDigest+Snapshot.swift in Sources */,
 				0B81BAD919EC1FB749B27FF9 /* WidgetDigest.swift in Sources */,
 				61ECAF1D5E7957BF611CC0C6 /* WidgetDigestStore.swift in Sources */,
+				782839376D5A000CEFB98889 /* WidgetPublisher.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
