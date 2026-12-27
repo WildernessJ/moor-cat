@@ -64,6 +64,43 @@ targets:
           PRODUCT_BUNDLE_IDENTIFIER: org.holdy.moorcat.dev
           INFOPLIST_KEY_CFBundleDisplayName: Moor Cat Dev
           ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon-Dev
+    dependencies:
+      - target: MoorCatWidgets
+
+  # The extension reads one sealed file (ADR-0022). Never compile MeerkatClient or the credential
+  # store into it.
+  MoorCatWidgets:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: MoorCatWidgets
+      - path: MoorCat/Widgets
+      - path: MoorCat/Domain/CalendarDay.swift
+      - path: MoorCat/Domain/ContactID.swift
+      - path: MoorCat/Domain/PartialDate.swift
+    info:
+      path: MoorCatWidgets/Info.plist
+      properties:
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        MoorCatAppGroup: $(MOORCAT_APP_GROUP)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    entitlements:
+      path: MoorCatWidgets/MoorCatWidgets.entitlements
+      properties:
+        com.apple.security.application-groups: [$(MOORCAT_APP_GROUP)]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: org.holdy.moorcat.widgets
+        TARGETED_DEVICE_FAMILY: "1"
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Moor Cat
+        INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO
+      configs:
+        Debug:
+          PRODUCT_BUNDLE_IDENTIFIER: org.holdy.moorcat.dev.widgets
+          INFOPLIST_KEY_CFBundleDisplayName: Moor Cat Dev
 
   MoorCatTests:
     type: bundle.unit-test
