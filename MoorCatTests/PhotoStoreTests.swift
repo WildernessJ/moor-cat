@@ -173,11 +173,12 @@ import Testing
         let server = StubServer { _ in .jpeg(Fixture.jpeg(9)) }
         let folder = Sample.temporaryFolder()
         let store = makeStore(server.credentials, folder: folder)
-        _ = await store.photo(for: Sample.person(4242, "Alice", photo: "secretname_photo.jpg"))
+        // Ten digits: a short id can turn up in a random hex name by chance.
+        _ = await store.photo(for: Sample.person(4_242_424_242, "Alice", photo: "secretname_photo.jpg"))
 
         let name = try #require(savedFiles(folder).first)
         #expect(name.wholeMatch(of: /[0-9a-f]{32}\.sealed/) != nil, "\(name)")
-        for revealing in ["4242", "secretname", server.host] {
+        for revealing in ["4242424242", "secretname", server.host] {
             #expect(!name.contains(revealing))
         }
         let contents = try Data(contentsOf: PhotoStore.folder(in: folder).appending(path: name))
