@@ -6,9 +6,9 @@ import Synchronization
 /// and one page of contacts that carry their rows, so a refresh works too. As Meerkat's handlers do:
 /// the owner's list is the only GET and carries `related_contact` for a linked row; a POST or PUT
 /// answers 404 for an unknown related contact before it stores anything; a POST replies wrapped and
-/// a PUT bare, neither with `related_contact`; `POST contacts` keeps only the first name; a PUT finds the row by its id alone, sets the
-/// input fields from the body and moves `UpdatedAt`; a blank name or type is a 400. Meerkat 2.0 also
-/// has `start_date` and `end_date`; it doesn't check them here.
+/// a PUT bare, neither with `related_contact`; `POST contacts` keeps only the first name; a PUT finds
+/// the row by its id alone, sets the input fields from the body and moves `UpdatedAt`; a blank name or
+/// type is a 400. Meerkat 2.0 also has `start_date` and `end_date`, stored here as sent, unchecked.
 final class RelationshipServer: Sendable {
     typealias Middleware = @Sendable (URLRequest, _ meerkat: (URLRequest) throws -> StubServer.Reply) throws
         -> StubServer.Reply

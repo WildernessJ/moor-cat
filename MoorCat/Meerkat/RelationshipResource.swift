@@ -71,9 +71,9 @@ enum RelationshipResource: EditableResource {
         Set(snapshot.directory.rows.filter { $0.owner == owner }.map(key(of:)))
     }
 
-    /// Meerkat 1.8.0 sends no dates. A birthday that isn't a real date reads as none, as on the contact page. Saving never
+    /// A birthday that isn't a real date reads as none, as on the contact page. Saving never
     /// clears it by accident: `edits` leaves an untouched birthday out, so the server's own string
-    /// goes back.
+    /// goes back. Meerkat 1.8.0 sends no start or end date.
     static func parse(_ record: JSONObject) -> RelationshipRow? {
         guard case .integer(let id)? = record["ID"], id > 0,
               case .integer(let owner)? = record["contact_id"], owner > 0,
