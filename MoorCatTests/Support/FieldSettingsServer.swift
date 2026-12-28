@@ -2,19 +2,24 @@ import Foundation
 import Synchronization
 @testable import MoorCat
 
-/// Meerkat 1.8.0's three field settings of one account over an in-memory copy, plus the contacts a
+/// Meerkat's field settings of one account over an in-memory copy, plus the contacts a
 /// refresh reads. As Meerkat's handlers do:
 /// - `GET /users/me` sends `enabled_contact_fields` and `custom_field_names`, null when never set.
 /// - Each PATCH replaces its whole setting, checks no field key, and replies with the new value.
+/// - Meerkat 2.0 also has the hidden contact page sections, where only two keys are allowed, and the
+///   contact that is the user: PUT with an id, 404 for an unknown contact, and DELETE.
 /// - A field key over 50 or a name over 100 code points is a `VALIDATION_ERROR` before anything is stored.
 final class FieldSettingsServer: Sendable {
     typealias Middleware = @Sendable (URLRequest, _ meerkat: (URLRequest) throws -> StubServer.Reply) throws
         -> StubServer.Reply
 
     struct Stored: Sendable {
+        var release = MeerkatRelease.v1
         var enabled: [String]?
         var names: [String]?
         var hidesEmpty = false
+        var hiddenTabs: [String] = []
+        var selfContact: Int?
     }
 
     let stub: StubServer
@@ -23,9 +28,11 @@ final class FieldSettingsServer: Sendable {
     private final class Table: Sendable {
         let state: Mutex<Stored>
         let contacts: Data
-        init(_ stored: Stored, contacts: Data) {
+        let contactIDs: Set<Int>
+        init(_ stored: Stored, contacts: [[String: Any]]) {
             state = Mutex(stored)
-            self.contacts = contacts
+            self.contacts = Fixture.page(contacts, total: contacts.count)
+            contactIDs = Set(contacts.compactMap { $0["ID"] as? Int })
         }
 
         func respond(_ request: URLRequest) throws -> StubServer.Reply {
@@ -42,8 +49,9 @@ final class FieldSettingsServer: Sendable {
                 let refused = StubServer.Reply(status: 400, body: Fixture.error("VALIDATION_ERROR", "Request validation failed"))
                 switch route {
                 case "GET users/me":
-                    return .init(status: 200, body: Fixture.user(enabledFields: stored.enabled, customFieldNames: stored.names,
-                                                                 hideEmptyFields: stored.hidesEmpty))
+                    return .init(status: 200, body: Fixture.user(stored.release, enabledFields: stored.enabled, customFieldNames: stored.names,
+                                                                 hideEmptyFields: stored.hidesEmpty, hiddenTabs: stored.hiddenTabs,
+                                                                 selfContact: stored.selfContact))
                 case "PATCH users/enabled-contact-fields":
                     guard let fields = strings("fields", max: 50) else { return refused }
                     stored.enabled = fields
@@ -64,6 +72,21 @@ final class FieldSettingsServer: Sendable {
                     return .init(status: 200, body: Fixture.json([
                         "message": "Contact field display updated successfully", "hide_empty_contact_fields": hides,
                     ]))
+                case "PATCH users/hidden-contact-tabs" where stored.release == .v2:
+                    guard let tabs = body["tabs"] as? [String], Set(tabs).isSubset(of: ["employment_history", "gifts"])
+                    else { return refused }
+                    stored.hiddenTabs = tabs
+                    return .init(status: 200, body: Fixture.json(["hidden_contact_tabs": tabs]))
+                case "PUT users/self-contact" where stored.release == .v2:
+                    guard let contact = body["contact_id"] as? Int, contact > 0 else { return refused }
+                    guard contactIDs.contains(contact) else {
+                        return .init(status: 404, body: Fixture.error("NOT_FOUND", "Contact not found"))
+                    }
+                    stored.selfContact = contact
+                    return .init(status: 200, body: Fixture.json(["self_contact_id": contact]))
+                case "DELETE users/self-contact" where stored.release == .v2:
+                    stored.selfContact = nil
+                    return .init(status: 200, body: Fixture.json(["self_contact_id": NSNull()]))
                 case "GET contacts": return .init(status: 200, body: contacts)
                 case "GET activities": return .init(status: 200, body: Fixture.activities([]))
                 case "GET notes": return .init(status: 200, body: Fixture.journal([]))
@@ -75,7 +98,7 @@ final class FieldSettingsServer: Sendable {
 
     init(_ stored: Stored = Stored(), contacts: [[String: Any]] = [Fixture.contact(1, "Alice")],
          middleware: Middleware? = nil) {
-        let table = Table(stored, contacts: Fixture.page(contacts, total: contacts.count))
+        let table = Table(stored, contacts: contacts)
         self.table = table
         stub = StubServer { request in
             if let middleware { return try middleware(request, table.respond) }

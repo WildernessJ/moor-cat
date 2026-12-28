@@ -20,10 +20,10 @@ struct JobDraft: Equatable, Sendable {
     var role: String
     /// Nil is no start, and also a stored start that is no date: `edits` sends neither unless the
     /// user picks a date.
-    var start: JobDate?
+    var start: PeriodDate?
     /// `.ended(nil)` only when the opened job's end is no date. It is never sent, and Save waits
     /// for a date or Current Job.
-    var end: JobEnd
+    var end: PeriodEnd
     var notes: String
 
     var isCurrent: Bool { end == .current }
@@ -69,7 +69,7 @@ enum JobResource: EditableResource {
               case .string(let notes)? = record["notes"]
         else { return nil }
         let job = Job(id: UInt(id), organization: organization, department: department, jobTitle: jobTitle, role: role,
-                      start: JobDate(meerkat: start), end: JobEnd(meerkat: end), notes: notes)
+                      start: PeriodDate(meerkat: start), end: PeriodEnd(meerkat: end), notes: notes)
         return ContactJob(contact: ContactID(rawValue: UInt(contact)), job: job)
     }
 
@@ -105,8 +105,8 @@ enum JobResource: EditableResource {
         switch draft.end {
         case .current: break
         case .ended(nil): problems.append("Choose an end date, or turn on Current Job.")
-        case .ended(let end?):
-            if let start = draft.start, end.lastDay < start.firstDay {
+        case .ended:
+            if Period(start: draft.start, end: draft.end).endsBeforeItStarts {
                 problems.append("A job can’t end before it starts.")
             }
         }

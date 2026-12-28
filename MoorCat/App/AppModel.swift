@@ -238,9 +238,7 @@ final class AppModel {
         guard let account, snapshot?.directory.person(id) != nil else { return nil }
         let credentials = account.client.credentials
         return ContactArchiver(contact: id, client: account.client) { [weak self] patch in
-            await self?.land(for: credentials) { snapshot in
-                patch(snapshot.directory).map { snapshot.replacing(directory: $0) }
-            }
+            await self?.land(for: credentials, patch)
         }
     }
 

@@ -19,10 +19,10 @@ final class ContactArchiver {
     var isBusy: Bool { if case .sending = phase { true } else { false } }
 
     private let client: MeerkatClient
-    private let land: @MainActor (_ patch: @escaping (Directory) -> Directory?) async -> Void
+    private let land: @MainActor (_ patch: @escaping (Snapshot) -> Snapshot?) async -> Void
 
     init(contact: ContactID, client: MeerkatClient,
-         land: @escaping @MainActor (_ patch: @escaping (Directory) -> Directory?) async -> Void) {
+         land: @escaping @MainActor (_ patch: @escaping (Snapshot) -> Snapshot?) async -> Void) {
         self.contact = contact
         self.client = client
         self.land = land
@@ -36,7 +36,9 @@ final class ContactArchiver {
         let id = contact
         do throws(SendFailure) {
             try await client.setArchived(archived, of: id)
-            await land { $0.settingArchived(id, archived) }
+            await land { snapshot in
+                snapshot.directory.settingArchived(id, archived).map { snapshot.replacing(directory: $0) }
+            }
             phase = .idle
         } catch {
             // The page closes, as after a delete.

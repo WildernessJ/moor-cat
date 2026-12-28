@@ -35,10 +35,10 @@ private func opened(_ server: JobServer, _ id: UInt) async throws -> (MeerkatCli
 
 private func job(_ id: UInt, _ organization: String, start: String = "", end: String = "") -> Job {
     Job(id: id, organization: organization, department: "", jobTitle: "Title \(id)",
-        role: "", start: JobDate(meerkat: start), end: JobEnd(meerkat: end), notes: "")
+        role: "", start: PeriodDate(meerkat: start), end: PeriodEnd(meerkat: end), notes: "")
 }
 
-private func draft(organization: String = "Acme", start: JobDate? = nil, end: JobEnd = .current) -> JobDraft {
+private func draft(organization: String = "Acme", start: PeriodDate? = nil, end: PeriodEnd = .current) -> JobDraft {
     JobDraft(organization: organization, department: "", jobTitle: "", role: "", start: start, end: end, notes: "")
 }
 
@@ -88,7 +88,7 @@ private func draft(organization: String = "Acme", start: JobDate? = nil, end: Jo
         ("2020-06-15", "2020-06-14", false),
     ])
     func anEndBeforeTheStartIsAProblem(_ start: String, _ end: String, _ fine: Bool) {
-        let problems = JobResource.problems(draft(start: JobDate(meerkat: start), end: JobEnd(meerkat: end)))
+        let problems = JobResource.problems(draft(start: PeriodDate(meerkat: start), end: PeriodEnd(meerkat: end)))
         #expect(problems == (fine ? [] : ["A job can’t end before it starts."]))
     }
 

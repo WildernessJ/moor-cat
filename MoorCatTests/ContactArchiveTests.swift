@@ -173,7 +173,7 @@ private func people(aliceArchived: Bool = false) -> [[String: Any]] {
     }
 
     @Test func aContactDeletedOnTheServerLeavesTheSnapshot() async throws {
-        let server = ContactServer(contacts: people())
+        let server = ContactServer(contacts: people(), release: .v2, selfContact: 3)
         let model = await signedIn(server)
         let archiver = try #require(model.contactArchiver(for: alice))
         server.remove(3)
@@ -182,6 +182,7 @@ private func people(aliceArchived: Bool = false) -> [[String: Any]] {
 
         #expect(archiver.phase == .failed(.gone, archived: true))
         #expect(model.directory.person(alice) == nil)
+        #expect(model.fieldSettings.selfContact == nil)
         #expect(model.directory.person(ContactID(rawValue: 4)) != nil)
     }
 

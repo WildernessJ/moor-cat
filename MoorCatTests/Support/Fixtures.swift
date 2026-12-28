@@ -1,4 +1,69 @@
 import Foundation
+@testable import MoorCat
+
+extension FieldSettings {
+    init(enabled: Set<ContactField>, customFieldNames: [String], hidesEmpty: Bool = false, on release: MeerkatRelease = .v1,
+         hiding hiddenTabs: Set<ContactTab> = [], me selfContact: ContactID? = nil) {
+        self.init(release: release, enabled: enabled, customFieldNames: customFieldNames, hidesEmpty: hidesEmpty,
+                  hiddenTabs: hiddenTabs, selfContact: selfContact)
+    }
+}
+
+extension StoredFieldSettings {
+    /// As Meerkat 1.8.0 sends them.
+    init(enabled: [String]?, customFieldNames: [String]?, hidesEmpty: Bool) {
+        self.init(release: .v1, enabled: enabled, customFieldNames: customFieldNames, hidesEmpty: hidesEmpty,
+                  hiddenTabs: [], selfContact: nil)
+    }
+}
+
+extension RelationshipRow {
+    init(id: UInt, owner: ContactID, label: String, linked: ContactID?, name: String, birthday: PartialDate?,
+         gender: String = "") {
+        self.init(id: id, owner: owner, label: label, linked: linked, name: name, birthday: birthday, gender: gender,
+                  period: .undated)
+    }
+}
+
+extension RelationshipDraft {
+    init(label: String, linked: ContactID?, name: String, gender: String, birthday: PartialDate?) {
+        self.init(label: label, linked: linked, name: name, gender: gender, birthday: birthday, period: .undated)
+    }
+}
+
+extension Activity {
+    init(id: UInt, title: String, date: Date, location: String, description: String, participants: Set<ContactID>) {
+        self.init(id: id, title: title, date: date, endDate: nil, location: location, description: description,
+                  participants: participants)
+    }
+}
+
+extension ActivityDraft {
+    init(title: String, day: CalendarDay, location: String, description: String, participants: Set<ContactID>) {
+        self.init(title: title, day: day, endDay: nil, location: location, description: description,
+                  participants: participants)
+    }
+}
+
+extension ContactDetails {
+    /// Details as Meerkat 1.8.0 sends them, with no pronouns and no note.
+    init(
+        emails: [LabeledValue] = [], phones: [LabeledValue] = [], addresses: [PostalAddress] = [],
+        urls: [LabeledValue] = [], impps: [LabeledValue] = [], prefix: String = "", middleName: String = "",
+        suffix: String = "", organization: String = "", department: String = "", jobTitle: String = "",
+        role: String = "", workInformation: String = "", gender: String = "", anniversary: PartialDate? = nil,
+        isDeceased: Bool = false, deceasedDate: PartialDate? = nil, howWeMet: String = "", foodPreference: String = "",
+        contactInformation: String = "", customFields: [String: String] = [:], employment: EmploymentHistory = .empty,
+        notes: ContactNotes = .empty, reminders: ContactReminders = .empty
+    ) {
+        self.init(emails: emails, phones: phones, addresses: addresses, urls: urls, impps: impps, prefix: prefix,
+                  middleName: middleName, suffix: suffix, organization: organization, department: department,
+                  jobTitle: jobTitle, role: role, workInformation: workInformation, gender: gender, pronouns: "",
+                  anniversary: anniversary, isDeceased: isDeceased, deceasedDate: deceasedDate, howWeMet: howWeMet,
+                  foodPreference: foodPreference, contactInformation: contactInformation, note: "",
+                  customFields: customFields, employment: employment, notes: notes, reminders: reminders)
+    }
+}
 
 enum Fixture {
     static func contact(
@@ -21,16 +86,20 @@ enum Fixture {
         return base.merging(details) { _, new in new }
     }
 
+    /// `start` and `end` are the dates that Meerkat 2.0 adds; 1.8.0 sends neither key.
     static func relationship(
         _ id: Int, owner: Int, type: String, name: String, linked: Int? = nil, birthday: String = "",
-        gender: String = ""
+        gender: String = "", start: String? = nil, end: String? = nil
     ) -> [String: Any] {
-        [
+        var row: [String: Any] = [
             "ID": id, "CreatedAt": "2026-12-01T21:38:05.85206637Z",
             "UpdatedAt": "2026-12-01T21:38:05.85206637Z", "DeletedAt": NSNull(),
             "name": name, "type": type, "gender": gender, "birthday": birthday, "contact_id": owner,
             "related_contact_id": linked.map { $0 as Any } ?? NSNull(),
         ]
+        if let start { row["start_date"] = start }
+        if let end { row["end_date"] = end }
+        return row
     }
 
     static func job(
@@ -114,15 +183,20 @@ enum Fixture {
         "custom_field_names": NSNull(), "created_at": "2026-05-01T10:00:00Z", "updated_at": "2026-05-01T10:00:00Z",
     ])
 
-    /// `hideEmptyFields: nil` leaves the key out, as before Meerkat 1.8.0.
-    static func user(enabledFields: [String]? = nil, customFieldNames: [String]? = nil,
-                     hideEmptyFields: Bool? = false) -> Data {
+    /// `hideEmptyFields: nil` leaves the key out, as before Meerkat 1.8.0. `hiddenTabs` and
+    /// `selfContact` are only in the reply of Meerkat 2.0.
+    static func user(_ release: MeerkatRelease = .v1, enabledFields: [String]? = nil, customFieldNames: [String]? = nil,
+                     hideEmptyFields: Bool? = false, hiddenTabs: [String] = [], selfContact: Int? = nil) -> Data {
         var body: [String: Any] = [
             "id": 1, "username": "jason", "email": "", "language": "en", "date_format": "iso",
             "is_admin": false, "custom_field_names": customFieldNames.map { $0 as Any } ?? NSNull(),
             "enabled_contact_fields": enabledFields.map { $0 as Any } ?? NSNull(),
         ]
         if let hideEmptyFields { body["hide_empty_contact_fields"] = hideEmptyFields }
+        if release == .v2 {
+            body["hidden_contact_tabs"] = hiddenTabs
+            body["self_contact_id"] = selfContact.map { $0 as Any } ?? NSNull()
+        }
         return json(body)
     }
 

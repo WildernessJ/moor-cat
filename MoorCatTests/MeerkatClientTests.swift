@@ -177,9 +177,9 @@ import Testing
             "impps": [["type": "matrix", "value": "@ada:example.org"]],
             "prefix": "Countess", "middle_name": "King", "suffix": "FRS", "organization": "Analytical Society",
             "department": "Notes", "job_title": "Mathematician", "role": "Author", "work_information": "Note G",
-            "gender": "female", "anniversary": "--07-08", "is_deceased": true, "deceased_date": "1852-11-27",
+            "gender": "female", "pronouns": "she/her", "anniversary": "--07-08", "is_deceased": true, "deceased_date": "1852-11-27",
             "how_we_met": "Babbage's salon", "food_preference": "Tea", "contact_information": "By post",
-            "custom_fields": ["Shirt size": "S"],
+            "note": "Signs as A.A.L.", "custom_fields": ["Shirt size": "S"],
             "employment_histories": [
                 Fixture.job(40, owner: 7, organization: "Babbage & Co", end: "after the Engine"),
                 Fixture.job(41, owner: 7, organization: "Analytical Society", department: "Notes",
@@ -207,8 +207,8 @@ import Testing
         let asked = Set((query(try #require(server.requests.first))["fields"] ?? "").split(separator: ","))
         #expect(asked.isSuperset(of: [
             "emails", "phones", "addresses", "urls", "impps", "prefix", "middle_name", "suffix", "organization",
-            "department", "job_title", "role", "work_information", "gender", "anniversary", "is_deceased",
-            "deceased_date", "how_we_met", "food_preference", "contact_information", "custom_fields",
+            "department", "job_title", "role", "work_information", "gender", "pronouns", "anniversary", "is_deceased",
+            "deceased_date", "how_we_met", "food_preference", "contact_information", "note", "custom_fields",
         ]))
     }
 
@@ -476,7 +476,7 @@ import Testing
         let settings = FieldSettings(try await server.client().storedFieldSettings())
 
         #expect(server.requests.first?.url?.path() == "/api/v1/users/me")
-        #expect(settings.enabled == Set(ContactField.allCases).subtracting([.role, .workInformation]))
+        #expect(settings.enabled == Set(ContactField.allCases).subtracting([.role, .workInformation, .note]))
         #expect(settings.customFieldNames.isEmpty)
         #expect(!settings.hidesEmpty)
     }
@@ -559,20 +559,27 @@ import Testing
         }
     }
 
-    @Test func aServerWithoutAnniversariesRefreshesAndTurnsTheFieldOff() async throws {
-        var alice = Fixture.contact(1, "Alice")
-        alice.removeValue(forKey: "anniversary")
-        let snapshot = try await ContactServer(contacts: [alice]).client().snapshot()
-
-        #expect(snapshot.directory.person(ContactID(rawValue: 1))?.firstName == "Alice")
-        #expect(snapshot.fieldSettings.enabled == FieldSettings.default.enabled.subtracting([.anniversary]))
-        #expect(!snapshot.fieldSettings.hasAnniversary)
+    /// `/users/me` alone tells the release, so an account with no contacts gets the right fields (ADR-0023).
+    @Test func anEmptyMeerkat2AccountHasNoAnniversaryField() async throws {
+        let snapshot = try await ContactServer(contacts: [], release: .v2).client().snapshot()
+        #expect(snapshot.fieldSettings.release == .v2)
+        #expect(snapshot.fieldSettings.enabled == FieldSettings.default.enabled.subtracting([.anniversary]).union([.note]))
     }
 
-    @Test func anEmptyAnniversaryKeepsTheFieldOn() async throws {
-        let snapshot = try await ContactServer(contacts: [Fixture.contact(1, "Alice")]).client().snapshot()
+    @Test func aMeerkat2ContactHasNoAnniversaryKey() async throws {
+        let snapshot = try await ContactServer(contacts: [Fixture.contact(1, "Alice")], release: .v2).client().snapshot()
+        #expect(snapshot.directory.person(ContactID(rawValue: 1))?.firstName == "Alice")
+    }
+
+    @Test func aNoteKeyDoesNothingOnMeerkat1() async throws {
+        let server = StubServer { _ in .init(status: 200, body: Fixture.user(enabledFields: ["note", "phones"])) }
+        #expect(FieldSettings(try await server.client().storedFieldSettings()).enabled == [.phones])
+    }
+
+    @Test func anEmptyMeerkat1AccountKeepsTheAnniversaryField() async throws {
+        let snapshot = try await ContactServer(contacts: []).client().snapshot()
+        #expect(snapshot.fieldSettings.release == .v1)
         #expect(snapshot.fieldSettings.enabled.contains(.anniversary))
-        #expect(snapshot.fieldSettings.hasAnniversary)
     }
 
     @Test func failedLaterPageFailsTheWholeSnapshot() async {

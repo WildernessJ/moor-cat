@@ -65,12 +65,15 @@ struct Journal: Hashable, Sendable {
     }
 }
 
-/// One activity, shared by every contact in `participants`. `date` is stored like a note's.
+/// One activity, shared by every contact in `participants`. `date` and `endDate` are stored like a
+/// note's date.
 struct Activity: Identifiable, Hashable, Sendable, TimelineEntry {
     let id: UInt
     let title: String
     let date: Date
+    /// The last day of an activity over several days. Nil before Meerkat 2.0.
+    let endDate: Date?
     let location: String
     let description: String
-    let participants: Set<ContactID>
+    var participants: Set<ContactID>
 }

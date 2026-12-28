@@ -37,6 +37,19 @@ private typealias Stored = FieldSettingsServer.Stored
         ])
     }
 
+    @Test func onMeerkat2AnAccountThatNeverChoseStartsFromItsOwnDefault() async throws {
+        let server = FieldSettingsServer(Stored(release: .v2))
+
+        _ = try await server.client().changeFieldSettings(.field(.role, on: true))
+
+        // DEFAULT_ENABLED_CONTACT_FIELDS in Meerkat 2.0.1's frontend, then the new key.
+        #expect(server.stored.enabled == [
+            "emails", "phones", "addresses", "urls", "impps", "prefix", "middle_name", "suffix", "nickname",
+            "organization", "department", "job_title", "gender", "birthday", "is_deceased",
+            "how_we_met", "food_preference", "contact_information", "note", "role",
+        ])
+    }
+
     @Test func hideEmptyFieldsIsItsOwnRequest() async throws {
         let server = FieldSettingsServer()
 
@@ -66,6 +79,49 @@ private typealias Stored = FieldSettingsServer.Stored
         let server = FieldSettingsServer()
         _ = try await server.client().changeFieldSettings(.customFields(.add("Pet")))
         #expect(server.writes == [#"custom-fields {"names":["Pet"]}"#])
+    }
+
+    @Test func hidingASectionKeepsTheKeysTheAppDoesNotKnow() async throws {
+        let server = FieldSettingsServer(Stored(release: .v2, hiddenTabs: ["gifts"]))
+        let client = server.client()
+
+        let hidden = try await client.changeFieldSettings(.tab(.employmentHistory, on: false))
+        #expect(hidden == .hiddenTabs(["gifts", "employment_history"]))
+        let shown = try await client.changeFieldSettings(.tab(.employmentHistory, on: true))
+        #expect(shown == .hiddenTabs(["gifts"]))
+
+        #expect(server.writes == [#"hidden-contact-tabs {"tabs":["gifts","employment_history"]}"#,
+                                  #"hidden-contact-tabs {"tabs":["gifts"]}"#])
+    }
+
+    @Test func markingAContactAsTheUserAndTakingTheMarkOff() async throws {
+        let server = FieldSettingsServer(Stored(release: .v2))
+        let client = server.client()
+
+        #expect(try await client.changeFieldSettings(.selfContact(ContactID(rawValue: 1))) == .selfContact(ContactID(rawValue: 1)))
+        #expect(server.stored.selfContact == 1)
+        #expect(server.writes == [#"self-contact {"contact_id":1}"#])
+
+        #expect(try await client.changeFieldSettings(.selfContact(nil)) == .selfContact(nil))
+        #expect(server.stored.selfContact == nil)
+        #expect(server.stub.requests.last?.httpMethod == "DELETE")
+        #expect(server.stub.requests.last?.httpBody == nil)
+    }
+
+    @Test func aContactThatIsGoneCannotBeTheUser() async throws {
+        let server = FieldSettingsServer(Stored(release: .v2))
+        await #expect(throws: SendFailure.gone) {
+            try await server.client().changeFieldSettings(.selfContact(ContactID(rawValue: 99)))
+        }
+    }
+
+    @Test(arguments: [
+        FieldSettingsChange.tab(.employmentHistory, on: false), .selfContact(ContactID(rawValue: 1)),
+    ])
+    func aMeerkat2ChangeTheServerAlreadyHoldsSendsNothing(_ change: FieldSettingsChange) async throws {
+        let server = FieldSettingsServer(Stored(release: .v2, hiddenTabs: ["employment_history"], selfContact: 1))
+        _ = try await server.client().changeFieldSettings(change)
+        #expect(server.writes.isEmpty)
     }
 
     /// What the server holds already: the change landed before, or another client made it.
@@ -132,11 +188,13 @@ private typealias Stored = FieldSettingsServer.Stored
     }
 
     @Test func aServerWithoutAnniversariesOffersNoAnniversarySwitch() {
-        let settings = FieldSettings(enabled: [.birthday, .anniversary], customFieldNames: [], hasAnniversary: false)
+        let settings = FieldSettings(enabled: [.birthday, .anniversary], customFieldNames: [], on: .v2)
         #expect(settings.fields(in: .personal) == [.gender, .birthday, .isDeceased])
         #expect(settings.enabled == [.birthday])
         #expect(settings.replacing(.enabled(["anniversary", "gender"])).enabled == [.gender])
         #expect(FieldSettings.default.fields(in: .personal) == [.gender, .birthday, .anniversary, .isDeceased])
+        #expect(settings.fields(in: .about) == [.howWeMet, .foodPreference, .contactInformation, .note])
+        #expect(FieldSettings.default.fields(in: .about) == [.howWeMet, .foodPreference, .contactInformation])
     }
 }
 

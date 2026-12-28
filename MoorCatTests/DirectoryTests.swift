@@ -342,16 +342,21 @@ import Testing
 
     /// Meerkat 1.8.0's `DeleteContactCascade`, as Bob's delete leaves the others' pages.
     @Test func removingAPersonUnlinksTheirTiesAndKeepsSharedActivities() throws {
+        let trip = Activity(id: 20, title: "Trip", date: Date(timeIntervalSince1970: 1_794_700_800),
+                            endDate: Date(timeIntervalSince1970: 1_794_873_600), location: "Moor", description: "Rain",
+                            participants: [id(1), id(2)])
+        let marriage = Period(start: .year(2010), end: .ended(.month(year: 2018, month: 6)))
         let directory = Directory(
             people: [person(1, "Alice"), person(2, "Bob"), person(3, "Carol")],
             rows: [
-                row(10, owner: 1, "Spouse", linked: 2, name: "Robert", birthday: "1980-02-03", gender: "male"),
+                RelationshipRow(id: 10, owner: id(1), label: "Spouse", linked: id(2), name: "Robert",
+                                birthday: PartialDate(meerkat: "1980-02-03"), gender: "male", period: marriage),
                 row(11, owner: 2, "Child", linked: 3, name: "Carol"),
                 row(12, owner: 2, "Friend", name: "Dan"),
                 row(13, owner: 3, "Parent", linked: 1, name: "Alice"),
             ],
             activities: [
-                activity(20, "2026-11-15T00:00:00Z", with: [1, 2]),
+                trip,
                 activity(21, "2026-11-16T00:00:00Z", with: [2]),
                 activity(22, "2026-11-17T00:00:00Z", with: [1, 3]),
             ]
@@ -368,10 +373,12 @@ import Testing
             #expect(alice.outgoing.map(\.other) == [.unlinked(name: "Robert", birthday: PartialDate(meerkat: "1980-02-03"),
                                                               gender: "male")])
             #expect(alice.outgoing.map(\.caption) == ["Spouse"])
+            #expect(alice.outgoing.map(\.period) == [marriage])
             #expect(removed.page(for: id(3))?.incoming.isEmpty == true, "Bob's own row to Carol is gone")
             #expect(removed.rows.map(\.id) == [10, 13], "Bob's own rows are gone")
             #expect(alice.activities.map(\.id) == [22, 20])
             #expect(alice.activities.first { $0.id == 20 }?.people == [])
+            #expect(alice.activities.first { $0.id == 20 }?.activity.endDate == trip.endDate)
             #expect(removed.activities.map(\.id) == [22, 21, 20], "an activity left with no one stays")
             #expect(removed.activities.first { $0.id == 21 }?.participants == [])
         }

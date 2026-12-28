@@ -53,7 +53,7 @@ struct SnapshotFile: Sendable {
     // The header is the authenticated data, so an edited header fails like any other damage.
     // Bump the version when a Stored type changes shape (convention, not enforced: a new optional
     // field would read old files without complaint).
-    private static let formatVersion: UInt16 = 14
+    private static let formatVersion: UInt16 = 15
     private static let header = Data("MCSNAP".utf8) + withUnsafeBytes(of: formatVersion.bigEndian) { Data($0) }
 
     static func seal(_ snapshot: Snapshot, key: SnapshotKey) throws -> Data {
@@ -85,7 +85,9 @@ private struct StoredSnapshot: Codable {
     let enabledFields: [String]
     let customFieldNames: [String]
     let hidesEmptyFields: Bool
-    let hasAnniversary: Bool
+    let release: Int
+    let hiddenTabs: [String]
+    let selfContact: UInt?
 
     init(_ snapshot: Snapshot) {
         fetchedAt = snapshot.fetchedAt
@@ -96,7 +98,9 @@ private struct StoredSnapshot: Codable {
         enabledFields = snapshot.fieldSettings.enabled.map(\.rawValue).sorted()
         customFieldNames = snapshot.fieldSettings.customFieldNames
         hidesEmptyFields = snapshot.fieldSettings.hidesEmpty
-        hasAnniversary = snapshot.fieldSettings.hasAnniversary
+        release = snapshot.fieldSettings.release.rawValue
+        hiddenTabs = snapshot.fieldSettings.hiddenTabs.map(\.rawValue).sorted()
+        selfContact = snapshot.fieldSettings.selfContact?.rawValue
     }
 
     func snapshot() throws -> Snapshot {
@@ -106,9 +110,16 @@ private struct StoredSnapshot: Codable {
             guard let field = ContactField(rawValue: key) else { throw SnapshotFormatError() }
             return field
         }
+        let hiddenTabs = try hiddenTabs.map { key in
+            guard let tab = ContactTab(rawValue: key) else { throw SnapshotFormatError() }
+            return tab
+        }
+        guard let release = MeerkatRelease(rawValue: release) else { throw SnapshotFormatError() }
         return Snapshot(directory: directory, journal: Journal(journal.map { $0.note() }),
-                        fieldSettings: FieldSettings(enabled: Set(enabled), customFieldNames: customFieldNames,
-                                                     hidesEmpty: hidesEmptyFields, hasAnniversary: hasAnniversary),
+                        fieldSettings: FieldSettings(release: release, enabled: Set(enabled),
+                                                     customFieldNames: customFieldNames, hidesEmpty: hidesEmptyFields,
+                                                     hiddenTabs: Set(hiddenTabs),
+                                                     selfContact: selfContact.map { ContactID(rawValue: $0) }),
                         fetchedAt: fetchedAt)
     }
 }
@@ -192,11 +203,11 @@ private struct StoredDetails: Codable {
 
     let emails, phones, urls, impps: [Value]
     let addresses: [Address]
-    let prefix, middleName, suffix, organization, department, jobTitle, role, workInformation, gender: String
+    let prefix, middleName, suffix, organization, department, jobTitle, role, workInformation, gender, pronouns: String
     let anniversary: String?
     let isDeceased: Bool
     let deceasedDate: String?
-    let howWeMet, foodPreference, contactInformation: String
+    let howWeMet, foodPreference, contactInformation, note: String
     let customFields: [String: String]
     let employment: [StoredJob]
     let notes: [StoredNote]
@@ -221,12 +232,14 @@ private struct StoredDetails: Codable {
         role = d.role
         workInformation = d.workInformation
         gender = d.gender
+        pronouns = d.pronouns
         anniversary = d.anniversary?.meerkatString
         isDeceased = d.isDeceased
         deceasedDate = d.deceasedDate?.meerkatString
         howWeMet = d.howWeMet
         foodPreference = d.foodPreference
         contactInformation = d.contactInformation
+        note = d.note
         customFields = d.customFields
         employment = d.employment.jobs.map(StoredJob.init)
         notes = d.notes.notes.map(StoredNote.init)
@@ -244,9 +257,9 @@ private struct StoredDetails: Codable {
             urls: values(urls), impps: values(impps),
             prefix: prefix, middleName: middleName, suffix: suffix, organization: organization,
             department: department, jobTitle: jobTitle, role: role, workInformation: workInformation,
-            gender: gender, anniversary: try parse(anniversary), isDeceased: isDeceased,
+            gender: gender, pronouns: pronouns, anniversary: try parse(anniversary), isDeceased: isDeceased,
             deceasedDate: try parse(deceasedDate), howWeMet: howWeMet, foodPreference: foodPreference,
-            contactInformation: contactInformation, customFields: customFields,
+            contactInformation: contactInformation, note: note, customFields: customFields,
             employment: EmploymentHistory(try employment.map { try $0.job() }),
             notes: ContactNotes(notes.map { $0.note() }),
             reminders: ContactReminders(reminders.map { $0.reminder() })
@@ -258,12 +271,7 @@ private struct StoredJob: Codable {
     let id: UInt
     let organization, department, jobTitle, role, notes: String
     let start: String?
-    let end: End
-
-    enum End: Codable {
-        case current
-        case ended(String?)
-    }
+    let end: StoredPeriodEnd
 
     init(_ job: Job) {
         id = job.id
@@ -273,19 +281,31 @@ private struct StoredJob: Codable {
         role = job.role
         notes = job.notes
         start = job.start?.meerkatString
-        end = switch job.end {
+        end = StoredPeriodEnd(job.end)
+    }
+
+    func job() throws -> Job {
+        Job(id: id, organization: organization, department: department, jobTitle: jobTitle, role: role,
+            start: try parsePeriodDate(start), end: try end.end(), notes: notes)
+    }
+}
+
+private enum StoredPeriodEnd: Codable {
+    case current
+    case ended(String?)
+
+    init(_ end: PeriodEnd) {
+        self = switch end {
         case .current: .current
         case .ended(let date): .ended(date?.meerkatString)
         }
     }
 
-    func job() throws -> Job {
-        let end: JobEnd = switch self.end {
+    func end() throws -> PeriodEnd {
+        switch self {
         case .current: .current
-        case .ended(let date): .ended(try parseJobDate(date))
+        case .ended(let date): .ended(try parsePeriodDate(date))
         }
-        return Job(id: id, organization: organization, department: department, jobTitle: jobTitle, role: role,
-                   start: try parseJobDate(start), end: end, notes: notes)
     }
 }
 
@@ -333,6 +353,7 @@ private struct StoredActivity: Codable {
     let id: UInt
     let title, location, description: String
     let date: Date
+    let endDate: Date?
     let participants: [UInt]
 
     init(_ activity: Activity) {
@@ -341,11 +362,12 @@ private struct StoredActivity: Codable {
         location = activity.location
         description = activity.description
         date = activity.date
+        endDate = activity.endDate
         participants = activity.participants.map(\.rawValue).sorted()
     }
 
     func activity() -> Activity {
-        Activity(id: id, title: title, date: date, location: location, description: description,
+        Activity(id: id, title: title, date: date, endDate: endDate, location: location, description: description,
                  participants: Set(participants.map { ContactID(rawValue: $0) }))
     }
 }
@@ -358,6 +380,8 @@ private struct StoredRow: Codable {
     let name: String
     let birthday: String?
     let gender: String
+    let start: String?
+    let end: StoredPeriodEnd
 
     init(_ row: RelationshipRow) {
         id = row.id
@@ -367,12 +391,14 @@ private struct StoredRow: Codable {
         name = row.name
         birthday = row.birthday?.meerkatString
         gender = row.gender
+        start = row.period.start?.meerkatString
+        end = StoredPeriodEnd(row.period.end)
     }
 
     func row() throws -> RelationshipRow {
         RelationshipRow(id: id, owner: ContactID(rawValue: owner), label: label,
                         linked: linked.map { ContactID(rawValue: $0) }, name: name, birthday: try parse(birthday),
-                        gender: gender)
+                        gender: gender, period: Period(start: try parsePeriodDate(start), end: try end.end()))
     }
 }
 
@@ -383,8 +409,8 @@ private func parse(_ stored: String?) throws -> PartialDate? {
     return date
 }
 
-private func parseJobDate(_ stored: String?) throws -> JobDate? {
+private func parsePeriodDate(_ stored: String?) throws -> PeriodDate? {
     guard let stored else { return nil }
-    guard let date = JobDate(meerkat: stored) else { throw SnapshotFormatError() }
+    guard let date = PeriodDate(meerkat: stored) else { throw SnapshotFormatError() }
     return date
 }

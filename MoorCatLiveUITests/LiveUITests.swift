@@ -779,7 +779,189 @@ final class LiveUITests: XCTestCase {
         closeSettingsScreen(app)
     }
 
-    /// Opens Settings from a tab's root and then one of its two field screens.
+    /// #85: the Meerkat 2.0 fields, all on a test contact of its own: note, pronouns and a typed gender,
+    /// a relationship with dates, an activity over several days, the "Me" mark and a hidden Employment
+    /// History. Deletes the activity and the contact, so a passing run leaves only the contact in
+    /// Meerkat's trash.
+    @MainActor
+    func testMeerkat2Fields() throws {
+        let env = ProcessInfo.processInfo.environment.filter { !$0.value.isEmpty }
+        let url = try XCTUnwrap(env["MEERKAT_URL"], "Run with make live-ui-test and MEERKAT_URL set.")
+        let token = try XCTUnwrap(env["MEERKAT_TOKEN"], "Run with make live-ui-test and MEERKAT_TOKEN set.")
+        guard env["MEERKAT_ALLOW_WRITES"] == "1" else {
+            throw XCTSkip("Set MEERKAT_ALLOW_WRITES=1 to add and delete a test contact on this server.")
+        }
+
+        let app = XCUIApplication()
+        app.launch()
+        let serverField = app.textFields["server-field"]
+        if !serverField.waitForExistence(timeout: 5) {
+            signOut(app)
+            XCTAssertTrue(serverField.waitForExistence(timeout: 5), "sign-in form after sign-out")
+        }
+        replaceText(in: serverField, with: url)
+        app.buttons["sign-in-method-button"].tap()
+        paste(token, into: app.secureTextFields["token-field"], app)
+        tapSignIn(server: url, app)
+        let rows = app.descendants(matching: .any).matching(identifier: "contact-row")
+        XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 60), "contact list loaded")
+        guard rows.firstMatch.exists else { return }
+
+        app.buttons["settings-button"].tap()
+        XCTAssertTrue(app.buttons["settings-done"].waitForExistence(timeout: 3), "Settings opened")
+        let selfContact = detail("settings-self-contact", app)
+        for _ in 0..<4 where !(selfContact.exists && selfContact.isHittable) { app.swipeUp() }
+        let hasSelfSection = selfContact.exists
+        let marksAnother = app.buttons["settings-self-contact-remove"].exists
+        app.buttons["settings-done"].tap()
+        guard hasSelfSection else { throw XCTSkip("This server is older than Meerkat 2.0.") }
+        guard !marksAnother else { throw XCTSkip("This account has a “Me” contact, which this test would replace.") }
+
+        func reach(_ element: XCUIElement, _ what: String) {
+            for _ in 0..<15 where !(element.exists && element.isHittable) { app.swipeUp(velocity: .slow) }
+            XCTAssertTrue(element.exists && element.isHittable, what)
+        }
+        func label(_ text: String) -> XCUIElement {
+            app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
+        }
+        let last = "UITest\(Int(Date.now.timeIntervalSince1970))"
+        XCTAssertTrue(app.buttons["contact-add"].waitForHittable(timeout: 5), "New Contact on the list")
+        app.buttons["contact-add"].tap()
+        let first = detail("contact-editor-first-name", app)
+        XCTAssertTrue(first.waitForExistence(timeout: 3), "the contact editor opened")
+        replaceText(in: first, with: "Moorcat")
+        replaceText(in: detail("contact-editor-last-name", app), with: last)
+        let gender = detail("contact-editor-gender", app)
+        reach(gender, "Gender in the editor")
+        app.buttons["contact-editor-gender-presets"].tap()
+        app.buttons["Female"].tap()
+        XCTAssertEqual(gender.value as? String, "Female", "a pick from the menu shows its label")
+        // "Male" on the way is a built-in label: the text must go on after it.
+        replaceText(in: gender, with: "Male presenting")
+        XCTAssertEqual(gender.value as? String, "Male presenting")
+        // The row is behind the keyboard; a scroll closes it.
+        nudgeUp(app)
+        replaceText(in: detail("contact-editor-pronouns", app), with: "they/them")
+        attach("m1 gender and pronouns")
+        nudgeUp(app)
+        let note = detail("contact-editor-note", app)
+        reach(note, "Note in the editor")
+        replaceText(in: note, with: "A note for \(last)")
+        attach("m2 note")
+        app.buttons["contact-editor-save"].tap()
+        let page = app.navigationBars["Moorcat \(last)"]
+        XCTAssertTrue(page.waitForExistence(timeout: 15), "the new contact's page opens")
+        guard page.exists else { return }
+
+        reach(app.buttons["relationship-add"], "Add Relationship on the contact page")
+        app.buttons["relationship-add"].tap()
+        let type = detail("relationship-editor-label", app)
+        XCTAssertTrue(type.waitForExistence(timeout: 3), "the relationship editor opened")
+        replaceText(in: type, with: "Partner")
+        replaceText(in: detail("relationship-editor-name", app), with: "Dana \(last)")
+        for id in ["relationship-start-add", "relationship-end-add"] {
+            reach(app.buttons[id], "\(id) in the editor")
+            app.buttons[id].tap()
+        }
+        attach("m3 relationship dates")
+        app.buttons["relationship-editor-save"].tap()
+        XCTAssertTrue(type.waitForNonExistence(timeout: 15), "saving closes the relationship editor")
+        let year = Calendar(identifier: .gregorian).component(.year, from: .now)
+        XCTAssertTrue(label("\(year) – \(year)").waitForExistence(timeout: 5), "the row shows the relationship's dates")
+        attach("m4 relationship row")
+
+        reach(label("they/them"), "the pronouns on the contact page")
+        XCTAssertTrue(label("Male presenting").exists, "the typed gender on the contact page")
+        reach(label("A note for \(last)"), "the note on the contact page")
+        attach("m5 contact page")
+
+        reach(app.buttons["Add Activity"], "Add Activity on the contact page")
+        app.buttons["Add Activity"].tap()
+        let title = detail("activity-editor-title", app)
+        XCTAssertTrue(title.waitForExistence(timeout: 3), "the activity editor opened")
+        replaceText(in: title, with: "Trip \(last)")
+        reach(app.buttons["activity-editor-add-end-date"], "Add End Date in the editor")
+        app.buttons["activity-editor-add-end-date"].tap()
+        XCTAssertTrue(detail("activity-editor-end-date", app).waitForExistence(timeout: 3), "the end date's picker")
+        attach("m6 activity end date")
+        app.buttons["Save"].tap()
+        XCTAssertTrue(title.waitForNonExistence(timeout: 15), "saving closes the activity editor")
+        let trip = app.descendants(matching: .any).matching(identifier: "activity-row")
+            .matching(NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@", last, " – ")).firstMatch
+        for _ in 0..<5 where !trip.exists { app.swipeDown(velocity: .slow) }
+        reach(trip, "the activity shows its first and last day; delete \"Trip \(last)\" by hand if not")
+        attach("m7 activity row")
+        trip.tap()
+        reach(app.buttons["Delete Activity"], "Delete Activity in the editor")
+        app.buttons["Delete Activity"].tap()
+        let confirmTrip = detail("activity-editor-confirm-delete", app)
+        XCTAssertTrue(confirmTrip.waitForExistence(timeout: 3), "Delete asks first")
+        confirmTrip.tap()
+        XCTAssertTrue(trip.waitForNonExistence(timeout: 15), "the activity is gone")
+
+        backToList(app)
+        openSettingsScreen("settings-self-contact", titled: "Me", app)
+        let search = app.searchFields.firstMatch
+        replaceText(in: search, with: last)
+        let choice = app.descendants(matching: .any).matching(identifier: "participant-choice").firstMatch
+        XCTAssertTrue(choice.waitForExistence(timeout: 5), "the contact in the picker")
+        choice.tap()
+        XCTAssertTrue(app.buttons["settings-self-contact-remove"].waitForExistence(timeout: 5), "Settings shows the mark")
+        attach("m8 me in Settings")
+        app.buttons["settings-done"].tap()
+        setEmploymentHistory(on: false, app)
+        let listSearch = app.searchFields.firstMatch
+        for _ in 0..<3 where !listSearch.exists { app.collectionViews.firstMatch.swipeDown() }
+        replaceText(in: listSearch, with: last)
+        XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 5), "the search finds the contact")
+        rows.firstMatch.tap()
+        XCTAssertTrue(page.waitForExistence(timeout: 5), "the contact's page")
+        XCTAssertTrue(detail("contact-me", app).waitForExistence(timeout: 3), "the Me badge")
+        attach("m9 me, no employment history")
+        reach(label("A note for \(last)"), "the page's end")
+        XCTAssertFalse(app.buttons["job-add"].exists, "no Add Job while Employment History is hidden")
+
+        app.buttons["contact-edit"].tap()
+        XCTAssertTrue(first.waitForExistence(timeout: 10), "the editor opened the contact")
+        reach(app.buttons["contact-editor-delete"], "Delete Contact in the editor")
+        app.buttons["contact-editor-delete"].tap()
+        let confirm = detail("contact-editor-confirm-delete", app)
+        XCTAssertTrue(confirm.waitForExistence(timeout: 3), "Delete asks first; delete \(last) by hand if not")
+        confirm.tap()
+        XCTAssertTrue(page.waitForNonExistence(timeout: 15), "the deleted contact's page closes")
+        // The list's search is still open, and it hides the Settings button.
+        app.navigationBars["Contacts"].buttons["Close"].tap()
+        setEmploymentHistory(on: true, app)
+        app.buttons["settings-button"].tap()
+        for _ in 0..<4 where !(selfContact.exists && selfContact.isHittable) { app.swipeUp() }
+        XCTAssertFalse(app.buttons["settings-self-contact-remove"].exists, "the delete took the mark off")
+        app.buttons["settings-done"].tap()
+    }
+
+    /// Scrolls the form up by a few rows.
+    @MainActor
+    private func nudgeUp(_ app: XCUIApplication) {
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35)))
+    }
+
+    /// Switches the Employment History section in Contact Fields, and waits for the server.
+    @MainActor
+    private func setEmploymentHistory(on: Bool, _ app: XCUIApplication) {
+        openSettingsScreen("settings-contact-fields", titled: "Contact Fields", app)
+        let toggle = detail("contact-tab-employment_history", app)
+        for _ in 0..<8 where !(toggle.exists && toggle.isHittable) { app.swipeUp() }
+        let wanted = NSPredicate(format: "value == %@", on ? "1" : "0")
+        for _ in 0..<3 where !wanted.evaluate(with: toggle) {
+            toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
+            _ = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: wanted, object: toggle)], timeout: 3)
+        }
+        XCTAssertTrue(wanted.evaluate(with: toggle), "Employment History \(on ? "on" : "off")")
+        XCTAssertFalse(app.alerts.firstMatch.waitForExistence(timeout: 4), "the change landed")
+        closeSettingsScreen(app)
+    }
+
+    /// Opens Settings from a tab's root and then one of its screens.
     @MainActor
     private func openSettingsScreen(_ link: String, titled title: String, _ app: XCUIApplication) {
         app.buttons["settings-button"].tap()

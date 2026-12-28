@@ -61,6 +61,7 @@ struct ActivityEditorSheet: View {
             }
             Section {
                 DatePicker("Date", selection: $editor.draft.pickedDate, displayedComponents: .date)
+                if model.fieldSettings.release == .v2 { endDateRows }
                 TextField("Location", text: $editor.draft.location, axis: .vertical)
                 TextField("Description", text: $editor.draft.description, axis: .vertical)
                     .lineLimit(3...8)
@@ -88,6 +89,21 @@ struct ActivityEditorSheet: View {
         }
         .disabled(!editor.isEditable)
     }
+
+    @ViewBuilder private var endDateRows: some View {
+        if let endDay = editor.draft.endDay {
+            DatePicker("End Date", selection: Binding(get: { endDay.pickerDate }, set: { picked in
+                editor.draft.endDay = CalendarDay(picked, in: .current)
+            }), in: editor.draft.day.pickerDate..., displayedComponents: .date)
+                .accessibilityIdentifier("activity-editor-end-date")
+            Button("Remove End Date", role: .destructive) { editor.draft.endDay = nil }
+                .accessibilityIdentifier("activity-editor-remove-end-date")
+        } else {
+            // The next day, because an end on the first day is no end.
+            Button("Add End Date", systemImage: "plus") { editor.draft.endDay = editor.draft.day.adding(days: 1) }
+                .accessibilityIdentifier("activity-editor-add-end-date")
+        }
+    }
 }
 
 /// A searchable multi-select over the directory, pushed inside the editor's navigation stack. With
@@ -107,6 +123,7 @@ struct ParticipantPicker: View {
     /// The sheet saved a contact; the picker closes once the sheet is gone.
     @State private var created = false
     @State private var query = ""
+    @State private var isSearching = false
     /// The people chosen when the picker opened. Fixed, so ticking a row doesn't move it.
     @State private var pinned: Set<ContactID>?
 
@@ -145,7 +162,7 @@ struct ParticipantPicker: View {
                 created = true
             }
         }
-        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Name, email or phone")
+        .searchable(text: $query, isPresented: $isSearching, placement: .navigationBarDrawer(displayMode: .always), prompt: "Name, email or phone")
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
         .onAppear { pinned = pinned ?? chosen }
@@ -170,6 +187,8 @@ struct ParticipantPicker: View {
         return Button {
             if single {
                 chosen = [id]
+                // A search still open when the picker closes stays on the screen under it.
+                isSearching = false
                 dismiss()
             } else if isChosen {
                 chosen.remove(id)
@@ -196,6 +215,6 @@ struct ParticipantPicker: View {
 extension ActivityDraft {
     var pickedDate: Date {
         get { day.pickerDate }
-        set { day = CalendarDay(newValue, in: .current) }
+        set { start(on: CalendarDay(newValue, in: .current)) }
     }
 }

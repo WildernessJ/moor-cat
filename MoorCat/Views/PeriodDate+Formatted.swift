@@ -1,6 +1,6 @@
 import Foundation
 
-extension JobDate {
+extension PeriodDate {
     func formatted() -> String {
         let components: DateComponents
         let style: Date.FormatStyle
@@ -21,6 +21,19 @@ extension JobDate {
 
     // Meerkat's dates are Gregorian whatever calendar the phone uses.
     private static let gregorian = Calendar(identifier: .gregorian)
+}
+
+extension Period {
+    /// The line under a relationship, in the words of Meerkat's web UI; nil when there are no dates.
+    func caption(today: CalendarDay) -> String? {
+        switch (start, end) {
+        case (nil, .current): nil
+        case (let start?, .current): "\(start.firstDay > today ? "Starting" : "Since") \(start.formatted())"
+        case (_, .ended(nil)): "Ended"
+        case (nil, .ended(let end?)): "Ended \(end.formatted())"
+        case (let start?, .ended(let end?)): "\(start.formatted()) – \(end.formatted())"
+        }
+    }
 }
 
 extension Job {

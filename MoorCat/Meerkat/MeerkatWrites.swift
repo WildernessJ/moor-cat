@@ -293,7 +293,7 @@ extension MeerkatClient {
     ///
     /// Not an `EditableResource`: the change is applied to the stored value that this GET reads, not
     /// to the copy on the screen, so there is no draft to compare. A change that the server already
-    /// holds sends no PATCH, so Try Again after any failure, `.outcomeUnknown` too, is a plain resend.
+    /// holds sends no write, so Try Again after any failure, `.outcomeUnknown` too, is a plain resend.
     func changeFieldSettings(_ change: FieldSettingsChange) async throws(SendFailure) -> FieldSettingValue {
         let stored: StoredFieldSettings
         do throws(MeerkatError) {
@@ -303,11 +303,11 @@ extension MeerkatClient {
         }
         let value = change.applied(to: stored)
         if stored.holds(value) { return value }
-        let (path, key, replyKey, json) = value.wire
+        let (method, path, body, replyKey, held) = value.wire
         do throws(MeerkatError) {
-            let (data, _) = try await send(path, method: "PATCH", query: [], accept: "application/json",
-                                           body: WriteBody([key: json]))
-            guard let reply = try? JSONDecoder().decode(JSONObject.self, from: data), reply[replyKey] == json
+            let (data, _) = try await send(path, method: method, query: [], accept: "application/json",
+                                           body: body.map(WriteBody.init))
+            guard let reply = try? JSONDecoder().decode(JSONObject.self, from: data), reply[replyKey] == held
             else { throw .unexpectedResponse(context: "\(path).\(replyKey)") }
             return value
         } catch {
@@ -529,14 +529,26 @@ extension MeerkatClient {
 }
 
 private extension FieldSettingValue {
-    var wire: (path: String, key: String, replyKey: String, json: JSONValue) {
+    /// The request, and what its reply must hold under `replyKey`.
+    var wire: (method: String, path: String, body: JSONObject?, replyKey: String, held: JSONValue) {
+        func patch(_ path: String, _ key: String, _ json: JSONValue, replyKey: String)
+            -> (String, String, JSONObject?, String, JSONValue) { ("PATCH", path, [key: json], replyKey, json) }
+        func list(_ items: [String]) -> JSONValue { .array(items.map(JSONValue.string)) }
         switch self {
         case .enabled(let keys):
-            ("users/enabled-contact-fields", "fields", "enabled_contact_fields", .array(keys.map(JSONValue.string)))
+            return patch("users/enabled-contact-fields", "fields", list(keys), replyKey: "enabled_contact_fields")
         case .customFieldNames(let names):
-            ("users/custom-fields", "names", "custom_field_names", .array(names.map(JSONValue.string)))
+            return patch("users/custom-fields", "names", list(names), replyKey: "custom_field_names")
         case .hidesEmpty(let hidesEmpty):
-            ("users/contact-field-display", "hide_empty_contact_fields", "hide_empty_contact_fields", .bool(hidesEmpty))
+            return patch("users/contact-field-display", "hide_empty_contact_fields", .bool(hidesEmpty),
+                         replyKey: "hide_empty_contact_fields")
+        case .hiddenTabs(let keys):
+            return patch("users/hidden-contact-tabs", "tabs", list(keys), replyKey: "hidden_contact_tabs")
+        case .selfContact(let contact?):
+            let id = JSONValue.integer(Int64(contact.rawValue))
+            return ("PUT", "users/self-contact", ["contact_id": id], "self_contact_id", id)
+        case .selfContact(nil):
+            return ("DELETE", "users/self-contact", nil, "self_contact_id", .null)
         }
     }
 }

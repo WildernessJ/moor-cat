@@ -71,8 +71,9 @@ import Testing
         let ada = Person(id: ContactID(rawValue: 7), firstName: "Ada", lastName: "Lovelace", nickname: "",
                          birthday: nil, isArchived: false, thumbnail: .none, photo: nil,
                          details: Sample.fullDetails)
-        let settings = FieldSettings(enabled: [.phones, .role, .isDeceased],
-                                     customFieldNames: ["Shirt size", "Allergies"], hidesEmpty: true, hasAnniversary: false)
+        let settings = FieldSettings(enabled: [.phones, .role, .isDeceased, .note],
+                                     customFieldNames: ["Shirt size", "Allergies"], hidesEmpty: true, on: .v2, hiding: [.employmentHistory],
+                                     me: ContactID(rawValue: 7))
         let key = SnapshotKey(Sample.credentials)
 
         let restored = try SnapshotFile.open(
@@ -82,6 +83,21 @@ import Testing
 
         #expect(restored.fieldSettings == settings)
         #expect(restored.directory.page(for: ada.id)?.person.details == Sample.fullDetails)
+    }
+
+    @Test func roundTripKeepsRelationshipDates() throws {
+        let periods = [("2010", "2018-06"), ("2018-06-05", ""), ("", "someday"), ("", "")]
+            .map { Period(meerkatStart: $0, end: $1) }
+        let rows = periods.enumerated().map { index, period in
+            RelationshipRow(id: UInt(index), owner: ContactID(rawValue: 1), label: "Friend", linked: nil, name: "Kim",
+                            birthday: nil, period: period)
+        }
+        let key = SnapshotKey(Sample.credentials)
+
+        let restored = try SnapshotFile.open(
+            try SnapshotFile.seal(Sample.snapshot(Directory(people: [Sample.person(1, "Alice")], rows: rows)), key: key), key: key)
+
+        #expect(restored.directory.rows.map(\.period) == periods)
     }
 
     @Test func roundTripKeepsTheJournal() throws {
@@ -109,8 +125,9 @@ import Testing
     }
 
     @Test func roundTripKeepsAnActivityWithNoParticipants() throws {
-        let alone = Activity(id: 40, title: "Museum", date: Date(timeIntervalSince1970: 1_796_157_600), location: "Boston",
-                             description: "", participants: [])
+        let alone = Activity(id: 40, title: "Museum", date: Date(timeIntervalSince1970: 1_796_157_600),
+                             endDate: Date(timeIntervalSince1970: 1_796_256_000), location: "Boston", description: "",
+                             participants: [])
         let directory = Directory(people: [Sample.person(1, "Alice")], rows: [], activities: [alone])
         let key = SnapshotKey(Sample.credentials)
 
@@ -222,9 +239,9 @@ enum Sample {
         impps: [LabeledValue(label: "matrix", value: "@ada:example.org")],
         prefix: "Countess", middleName: "King", suffix: "FRS", organization: "Analytical Society",
         department: "Notes", jobTitle: "Mathematician", role: "Author", workInformation: "Note G",
-        gender: "female", anniversary: PartialDate(meerkat: "--07-08"), isDeceased: true,
+        gender: "female", pronouns: "she/her", anniversary: PartialDate(meerkat: "--07-08"), isDeceased: true,
         deceasedDate: PartialDate(meerkat: "1852-11-27"), howWeMet: "Babbage's salon",
-        foodPreference: "Tea", contactInformation: "By post", customFields: ["Shirt size": "S"],
+        foodPreference: "Tea", contactInformation: "By post", note: "Signs as A.A.L.", customFields: ["Shirt size": "S"],
         employment: EmploymentHistory([
             Job(id: 41, organization: "Analytical Society", department: "Notes", jobTitle: "Mathematician",
                 role: "Author", start: .month(year: 1842, month: 10), end: .current, notes: "Note G"),

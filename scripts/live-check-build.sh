@@ -12,7 +12,9 @@ swiftc -swift-version 6 -warnings-as-errors -parse-as-library -O \
   "$root/MoorCat/Domain/PartialDate.swift" \
   "$root/MoorCat/Domain/Directory.swift" \
   "$root/MoorCat/Domain/ContactDetails.swift" \
+  "$root/MoorCat/Domain/MeerkatRelease.swift" \
   "$root/MoorCat/Domain/Employment.swift" \
+  "$root/MoorCat/Domain/PeriodDate.swift" \
   "$root/MoorCat/Domain/Timeline.swift" \
   "$root/MoorCat/Domain/Reminders.swift" \
   "$root/MoorCat/Domain/PhotoUpload.swift" \

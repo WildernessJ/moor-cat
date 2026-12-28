@@ -248,21 +248,22 @@ struct MeerkatClient: Sendable {
     func snapshot() async throws(MeerkatError) -> Snapshot {
         let stored = try await storedFieldSettings()
         let contacts = try await contacts()
-        // Meerkat after 1.8.0 has no anniversary field and ignores one in a write (#150).
-        let fieldSettings = FieldSettings(stored, hasAnniversary: contacts.isEmpty || contacts.contains { $0.anniversary != nil })
         let activities = try await activities()
         let journal = try await journal()
         return Snapshot(directory: Self.directory(of: contacts, activities: activities), journal: journal,
-                        fieldSettings: fieldSettings, fetchedAt: .now)
+                        fieldSettings: FieldSettings(stored), fetchedAt: .now)
     }
 
     /// Meerkat added `hide_empty_contact_fields` in 1.8.0, with no `omitempty`: every reply from
-    /// 1.8.0 has it, and Meerkat reports no version (ADR-0012).
+    /// 1.8.0 has it, and Meerkat reports no version (ADR-0012). 2.0 added `hidden_contact_tabs` the
+    /// same way (ADR-0023).
     func storedFieldSettings() async throws(MeerkatError) -> StoredFieldSettings {
         let me = try await get("users/me", query: [], as: WireMe.self)
         guard let hidesEmpty = me.hide_empty_contact_fields else { throw .serverTooOld }
-        return StoredFieldSettings(enabled: me.enabled_contact_fields, customFieldNames: me.custom_field_names,
-                                   hidesEmpty: hidesEmpty)
+        return StoredFieldSettings(release: me.hidden_contact_tabs == nil ? .v1 : .v2, enabled: me.enabled_contact_fields,
+                                   customFieldNames: me.custom_field_names, hidesEmpty: hidesEmpty,
+                                   hiddenTabs: me.hidden_contact_tabs ?? [],
+                                   selfContact: me.self_contact_id.map { ContactID(rawValue: $0) })
     }
 
     func directory() async throws(MeerkatError) -> Directory {
@@ -325,11 +326,13 @@ struct MeerkatClient: Sendable {
     }
 
     private static let pageSize = 100
+    /// Each release leaves out the names it doesn't know.
     private static let contactFields = [
         "ID", "firstname", "lastname", "nickname", "birthday", "archived", "photo", "photo_thumbnail",
         "emails", "phones", "addresses", "urls", "impps", "prefix", "middle_name", "suffix",
-        "organization", "department", "job_title", "role", "work_information", "gender", "anniversary",
-        "is_deceased", "deceased_date", "how_we_met", "food_preference", "contact_information", "custom_fields", "circles",
+        "organization", "department", "job_title", "role", "work_information", "gender", "pronouns", "anniversary",
+        "is_deceased", "deceased_date", "how_we_met", "food_preference", "contact_information", "note",
+        "custom_fields", "circles",
     ].joined(separator: ",")
 
     /// `GET /contacts/:id/profile_picture`: 404 is `.notFound`.
@@ -620,12 +623,16 @@ private struct WireContact: Decodable {
     let role: String
     let work_information: String
     let gender: String
+    /// Absent before Meerkat 2.0, as `note` is.
+    let pronouns: String?
+    /// Absent from Meerkat 2.0.
     let anniversary: String?
     let is_deceased: Bool
     let deceased_date: String
     let how_we_met: String
     let food_preference: String
     let contact_information: String
+    let note: String?
     let custom_fields: [String: String]?
     let circles: [String]?
     let relationships: [WireRelationship]?
@@ -654,6 +661,9 @@ private struct WireRelationship: Decodable {
     let type: String
     let gender: String
     let birthday: String
+    /// Absent before Meerkat 2.0, as `end_date` is.
+    let start_date: String?
+    let end_date: String?
     let contact_id: UInt
     let related_contact_id: UInt?
 }
@@ -701,6 +711,8 @@ private struct WireActivity: Decodable {
     let description: String
     let location: String
     let date: WireTime
+    /// Absent before Meerkat 2.0, and null for an activity of one day.
+    let end_date: WireTime?
     /// The participants; `omitempty` drops an empty list.
     let contacts: [WireParticipant]?
 }
@@ -737,6 +749,10 @@ private struct WireMe: Decodable {
     let enabled_contact_fields: [String]?
     /// Absent before Meerkat 1.8.0.
     let hide_empty_contact_fields: Bool?
+    /// Absent before Meerkat 2.0.
+    let hidden_contact_tabs: [String]?
+    /// Absent before Meerkat 2.0, and null when no contact is marked.
+    let self_contact_id: UInt?
 }
 
 private struct WireErrorEnvelope: Decodable {
@@ -783,7 +799,7 @@ private struct WireCreatedToken: Decodable {
 
 extension Person {
     /// One contact as `GET /contacts/:id`, a list page or a contact write's reply sends it, read
-    /// the way the refresh reads it. Nil when it isn't a Meerkat 1.8.0 contact.
+    /// the way the refresh reads it. Nil when it isn't a Meerkat contact.
     init?(record: JSONObject) {
         guard let data = try? JSONEncoder().encode(record),
               let wire = try? JSONDecoder().decode(WireContact.self, from: data)
@@ -821,12 +837,14 @@ private extension Person {
                 role: wire.role,
                 workInformation: wire.work_information,
                 gender: wire.gender,
+                pronouns: wire.pronouns ?? "",
                 anniversary: wire.anniversary.flatMap(PartialDate.init(meerkat:)),
                 isDeceased: wire.is_deceased,
                 deceasedDate: PartialDate(meerkat: wire.deceased_date),
                 howWeMet: wire.how_we_met,
                 foodPreference: wire.food_preference,
                 contactInformation: wire.contact_information,
+                note: wire.note ?? "",
                 customFields: wire.custom_fields ?? [:],
                 employment: EmploymentHistory((wire.employment_histories ?? []).map(Job.init(wire:))),
                 notes: ContactNotes((wire.notes ?? []).map(Note.init(wire:))),
@@ -868,8 +886,8 @@ private extension ReminderCompletion {
 
 private extension Activity {
     init(wire: WireActivity) {
-        self.init(id: wire.ID, title: wire.title, date: wire.date.date, location: wire.location,
-                  description: wire.description,
+        self.init(id: wire.ID, title: wire.title, date: wire.date.date, endDate: wire.end_date?.date,
+                  location: wire.location, description: wire.description,
                   participants: Set((wire.contacts ?? []).map { ContactID(rawValue: $0.ID) }))
     }
 }
@@ -881,8 +899,8 @@ private extension LabeledValue {
 private extension Job {
     init(wire: WireJob) {
         self.init(id: wire.ID, organization: wire.organization, department: wire.department,
-                  jobTitle: wire.job_title, role: wire.role, start: JobDate(meerkat: wire.start_date),
-                  end: JobEnd(meerkat: wire.end_date), notes: wire.notes)
+                  jobTitle: wire.job_title, role: wire.role, start: PeriodDate(meerkat: wire.start_date),
+                  end: PeriodEnd(meerkat: wire.end_date), notes: wire.notes)
     }
 }
 
@@ -895,7 +913,8 @@ private extension RelationshipRow {
             linked: wire.related_contact_id.flatMap { $0 == 0 ? nil : ContactID(rawValue: $0) },
             name: wire.name,
             birthday: PartialDate(meerkat: wire.birthday),
-            gender: wire.gender
+            gender: wire.gender,
+            period: Period(meerkatStart: wire.start_date ?? "", end: wire.end_date ?? "")
         )
     }
 }

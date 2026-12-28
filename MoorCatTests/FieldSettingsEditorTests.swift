@@ -207,19 +207,34 @@ private typealias Stored = FieldSettingsServer.Stored
         #expect(model.snapshot?.fieldSettings.hidesEmpty == true)
     }
 
+    @Test func aHiddenSectionAndTheUsersContactShowAtOnceAndLand() async throws {
+        let server = FieldSettingsServer(Stored(release: .v2, enabled: ["phones"], hiddenTabs: ["gifts"]))
+        let model = await signedIn(server)
+        let me = ContactID(rawValue: 1)
+        #expect(model.fieldSettings == FieldSettings(enabled: [.phones], customFieldNames: [], on: .v2))
+
+        model.fieldSettingsEditor?.change(.tab(.employmentHistory, on: false))
+        model.fieldSettingsEditor?.change(.selfContact(me))
+        let changed = FieldSettings(enabled: [.phones], customFieldNames: [], on: .v2, hiding: [.employmentHistory], me: me)
+        #expect(model.fieldSettings == changed)
+        await model.fieldSettingsEditor?.sending?.value
+
+        #expect(model.snapshot?.fieldSettings == changed)
+        #expect(server.stored.hiddenTabs == ["gifts", "employment_history"])
+        #expect(server.stored.selfContact == 1)
+    }
+
     @Test func aServerWithoutAnniversariesNeverTurnsTheFieldOn() async throws {
-        var alice = Fixture.contact(1, "Alice")
-        alice["anniversary"] = nil
-        let server = FieldSettingsServer(contacts: [alice])
+        let server = FieldSettingsServer(Stored(release: .v2))
         let model = await signedIn(server)
 
         model.fieldSettingsEditor?.change(.field(.role, on: true))
         await model.fieldSettingsEditor?.sending?.value
 
         let settings = try #require(model.snapshot?.fieldSettings)
-        #expect(server.stored.enabled?.contains("anniversary") == true, "Meerkat's default has the key")
-        #expect(settings.enabled == FieldSettings.default.enabled.union([.role]).subtracting([.anniversary]))
-        #expect(!settings.hasAnniversary)
+        #expect(server.stored.enabled?.contains("anniversary") == false)
+        #expect(settings.enabled == FieldSettings.default.enabled.union([.role, .note]).subtracting([.anniversary]))
+        #expect(settings.release == .v2)
     }
 
     @Test func signedOutThereIsNoEditor() {

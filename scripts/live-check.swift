@@ -41,7 +41,13 @@ struct LiveCheck {
         } catch {
             exit("Snapshot fetch failed: \(error)", 2)
         }
+        let release = snapshot.fieldSettings.release
+        print("server: Meerkat \(release == .v2 ? "2.0 or later" : "1.8.0 or later, before 2.0")")
         if allowWrites {
+            if release == .v1 {
+                print("contact note, pronouns and free-text gender, relationship date, activity end date, hidden page "
+                    + "section and own contact writes: skipped; only Meerkat 2.0 has them")
+            }
             await checkNoteWrites(client, snapshot)
             await checkReminderWrites(client, snapshot)
             await checkActivityWrites(client, snapshot)
@@ -49,7 +55,7 @@ struct LiveCheck {
             await checkJobWrites(client)
             await checkBirthdayReminderWrites(client)
             await checkContactWrites(client, snapshot)
-            await checkFieldSettingsWrites(client, server: server, secret: secret)
+            await checkFieldSettingsWrites(client, snapshot, server: server, secret: secret)
         } else {
             print("note, reminder, activity, relationship, job, birthday reminder, contact and field settings writes: "
                 + "skipped; MEERKAT_ALLOW_WRITES=1 creates, edits, completes and deletes test notes, reminders, "
@@ -112,6 +118,7 @@ struct LiveCheck {
             activityProblems.append("activity order differs from the endpoint's date DESC, id DESC")
         }
         let heldActivities = Dictionary(uniqueKeysWithValues: directory.activities.map { ($0.id, $0) })
+        let longer = listed.filter { $0.end_date != nil }.count
         let peopleless = listed.filter { ($0.contacts ?? []).isEmpty }.count
         var participants = 0
         for endpoint in listed {
@@ -123,6 +130,7 @@ struct LiveCheck {
             if held.location != endpoint.location { differs.append("location") }
             if held.description != endpoint.description { differs.append("description") }
             if abs(held.date.timeIntervalSince(time(endpoint.date))) >= 0.001 { differs.append("date") }
+            if held.endDate != endpoint.end_date.map(time) { differs.append("end_date") }
             let heldParticipants = Set(held.participants.map(\.rawValue))
             if heldParticipants != endpointParticipants {
                 differs.append("participants only in the snapshot "
@@ -134,7 +142,7 @@ struct LiveCheck {
             }
         }
         for problem in activityProblems { print("MISMATCH \(problem)") }
-        print("activities (endpoint): \(listed.count), with no participants: \(peopleless), "
+        print("activities (endpoint): \(listed.count), with no participants: \(peopleless), with an end date: \(longer), "
             + "participants: \(participants), activity mismatches: \(activityProblems.count)")
 
         // GET /reminders sends every reminder of the account in one request, remind_at ascending.
@@ -259,7 +267,7 @@ struct LiveCheck {
         let rowsByID = Dictionary(directory.rows.map { ($0.id, $0) }, uniquingKeysWith: { _, last in last })
         let ids = directory.contactIDs
         print("contacts in snapshot: \(ids.count); checking 4 endpoints each, about \(ids.count * 27 / 10) s")
-        var outgoingRows = 0, incomingRows = 0, collapsedRows = 0, jobs = 0, notes = 0, mismatches = 0
+        var outgoingRows = 0, datedRows = 0, incomingRows = 0, collapsedRows = 0, jobs = 0, notes = 0, mismatches = 0
 
         for (index, id) in ids.enumerated() {
             let page = directory.page(for: id)!
@@ -299,6 +307,12 @@ struct LiveCheck {
             if !genderDiffers.isEmpty {
                 problems.append("row gender differs \(sorted(Set(genderDiffers.map(\.ID))))")
             }
+            let datesDiffer = (outgoing + incoming).filter { endpoint in
+                rowsByID[endpoint.ID].map { !holds($0.period, start: endpoint.start_date, end: endpoint.end_date) } ?? false
+            }
+            if !datesDiffer.isEmpty {
+                problems.append("row dates differ \(sorted(Set(datesDiffer.map(\.ID))))")
+            }
             let derivedJobs = page.person.details.employment.jobs.map(\.id)
             if derivedJobs != endpointJobs {
                 problems.append("job order derived \(derivedJobs), endpoint \(endpointJobs)")
@@ -321,6 +335,7 @@ struct LiveCheck {
                 print("MISMATCH contact \(id.rawValue): " + problems.joined(separator: "; "))
             }
             outgoingRows += endpointOut.count
+            datedRows += outgoing.filter { !($0.start_date ?? "").isEmpty || !($0.end_date ?? "").isEmpty }.count
             incomingRows += endpointIn.count
             collapsedRows += missing.intersection(reciprocal).count
             jobs += endpointJobs.count
@@ -330,7 +345,7 @@ struct LiveCheck {
 
         print("""
             contacts checked: \(ids.count)
-            outgoing rows (endpoint): \(outgoingRows)
+            outgoing rows (endpoint): \(outgoingRows), with dates: \(datedRows)
             incoming rows (endpoint): \(incomingRows), collapsed as reciprocal: \(collapsedRows)
             jobs (endpoint): \(jobs)
             notes (endpoint): \(notes)
@@ -350,6 +365,17 @@ struct LiveCheck {
             print("A contact edited during the check can mismatch; rerun before trusting a single one.")
         }
         Foundation.exit(clean ? 0 : 1)
+    }
+
+    /// True when `period` says the dates an endpoint sent, null before Meerkat 2.0. An end that is no
+    /// date still ends the relationship.
+    private static func holds(_ period: Period, start: String?, end: String?) -> Bool {
+        let endHolds = switch period.end {
+        case .current: (end ?? "").isEmpty
+        case .ended(let date?): date.meerkatString == end
+        case .ended(nil): !(end ?? "").isEmpty
+        }
+        return endHolds && (period.start?.meerkatString ?? "") == start ?? ""
     }
 
     /// Every contact with a photo has a thumbnail the app can show: a 1.8.0 data URL, or a path that
@@ -737,7 +763,8 @@ struct LiveCheck {
         guard people.count == 3 else { exit("activity writes: the account needs three unarchived contacts.", 2) }
         var made: [UInt] = []
         do {
-            try await activityRoundTrip(client, people: people, known: ActivityResource.knownKeys(in: .tab, of: snapshot)) {
+            try await activityRoundTrip(client, snapshot.fieldSettings.release, people: people,
+                                        known: ActivityResource.knownKeys(in: .tab, of: snapshot)) {
                 made.append($0)
             }
         } catch {
@@ -756,7 +783,8 @@ struct LiveCheck {
         }
     }
 
-    private static func activityRoundTrip(_ client: MeerkatClient, people: [ContactID], known: Set<UInt>,
+    private static func activityRoundTrip(_ client: MeerkatClient, _ release: MeerkatRelease, people: [ContactID],
+                                          known: Set<UInt>,
                                           made: (UInt) -> Void) async throws {
         func check(_ id: UInt, _ draft: ActivityDraft, _ step: String) async throws {
             try? await Task.sleep(for: pause)
@@ -790,7 +818,7 @@ struct LiveCheck {
         }
         let (a, b, c) = (people[0], people[1], people[2])
         var draft = ActivityDraft(title: "Moor Cat live-check \(Date.now.formatted(.iso8601))",
-                                  day: CalendarDay(.now, in: .current), location: "Live-check place",
+                                  day: CalendarDay(.now, in: .current), endDay: nil, location: "Live-check place",
                                   description: "Made by live-check", participants: [a, b])
         try? await Task.sleep(for: pause)
         let created = try await client.create(ActivityResource.self, draft, in: .contact(a), knownKeys: known)
@@ -808,6 +836,16 @@ struct LiveCheck {
         try await edit(created.key, draft, "adding a person")
         draft.location = ""
         try await edit(created.key, draft, "clearing the location")
+        if release == .v2 {
+            draft.endDay = draft.day.adding(days: 2)
+            try await edit(created.key, draft, "setting an end date")
+            draft.start(on: draft.day.adding(days: 5))
+            try await edit(created.key, draft, "moving the start past the end")
+            draft.title += " and renamed"
+            try await edit(created.key, draft, "a title-only edit, which keeps the end date")
+            draft.endDay = nil
+            try await edit(created.key, draft, "removing the end date")
+        }
         draft.participants = []
         try await edit(created.key, draft, "removing every person")
         try? await Task.sleep(for: pause)
@@ -833,7 +871,9 @@ struct LiveCheck {
         }
         try await delete(peopleless.key)
         print("activity writes: created with two people, edited the title (people kept), removed a person, "
-            + "added one, cleared the location, removed everyone (still in the app's download), deleted, "
+            + "added one, cleared the location, "
+            + (release == .v2 ? "set an end date, moved the start past it, took it away, " : "")
+            + "removed everyone (still in the app's download), deleted, "
             + "created one with no people (found again by the failed-POST check), deleted it, "
             + "each checked with a GET: ok")
     }
@@ -847,7 +887,7 @@ struct LiveCheck {
         let (owner, other) = (people[people.startIndex], people[people.startIndex + 1])
         var made: RelationshipKey?
         do {
-            try await relationshipRoundTrip(client, owner: owner.id, linking: other,
+            try await relationshipRoundTrip(client, snapshot.fieldSettings.release, owner: owner.id, linking: other,
                                             known: RelationshipResource.knownKeys(in: owner.id, of: snapshot)) {
                 made = $0
             }
@@ -868,7 +908,8 @@ struct LiveCheck {
         }
     }
 
-    private static func relationshipRoundTrip(_ client: MeerkatClient, owner: ContactID, linking other: Person,
+    private static func relationshipRoundTrip(_ client: MeerkatClient, _ release: MeerkatRelease, owner: ContactID,
+                                              linking other: Person,
                                               known: Set<RelationshipKey>,
                                               made: (RelationshipKey) -> Void) async throws {
         let path = "contacts/\(owner.rawValue)/relationships"
@@ -891,7 +932,7 @@ struct LiveCheck {
         }
         var draft = RelationshipDraft(label: "Friend", linked: nil,
                                       name: "Moor Cat live-check \(Date.now.formatted(.iso8601))", gender: "other",
-                                      birthday: PartialDate(meerkat: "--02-29"))
+                                      birthday: PartialDate(meerkat: "--02-29"), period: .undated)
         try? await Task.sleep(for: pause)
         let created = try await client.create(RelationshipResource.self, draft, in: owner, knownKeys: known)
         made(created.key)
@@ -911,10 +952,18 @@ struct LiveCheck {
         draft.label = "Best Friend"
         draft.birthday = PartialDate(meerkat: "1990-05-01")
         try await edit(created.key, draft, "a type and birthday edit")
+        if release == .v2 {
+            draft.period = Period(start: .year(2010), end: .ended(.month(year: 2018, month: 6)))
+            try await edit(created.key, draft, "setting the dates")
+        }
         draft.link(to: other)
         try await edit(created.key, draft, "linking contact \(other.id.rawValue)")
         draft.linked = nil
         try await edit(created.key, draft, "unlinking")
+        if release == .v2 {
+            draft.period = .undated
+            try await edit(created.key, draft, "clearing the dates")
+        }
 
         try? await Task.sleep(for: pause)
         try await client.delete(try await client.fetch(RelationshipResource.self, created.key))
@@ -928,7 +977,8 @@ struct LiveCheck {
         }
         if !gone { throw WriteCheckFailed(description: "relationship \(created.key.id) is still in \(path) after the delete") }
         print("relationship writes: created unlinked (found again by the failed-POST check), edited the type and "
-            + "birthday, linked a contact, unlinked it, deleted, each checked with a GET of the owner's list: ok")
+            + "birthday, \(release == .v2 ? "set the dates, " : "")linked a contact, unlinked it, "
+            + "\(release == .v2 ? "cleared the dates, " : "")deleted, each checked with a GET of the owner's list: ok")
     }
 
     /// Creates a test contact, then two current jobs on it, edits the later one, ends it and deletes
@@ -972,11 +1022,11 @@ struct LiveCheck {
         var predicted = Snapshot(directory: Directory(people: [person], rows: []), journal: Journal([]),
                                  fieldSettings: .default, fetchedAt: .now)
         func land(_ change: RecordChange<ContactJob>, _ step: String) async throws {
-            guard let patched = JobResource.patch(predicted, change) else {
+            guard let patched = JobResource.patch(predicted, change),
+                  let details = patched.directory.person(person.id)?.details else {
                 throw WriteCheckFailed(description: "\(step): the patch placed nothing")
             }
             predicted = patched
-            let details = patched.directory.person(person.id)?.details ?? ContactDetails()
             let expected = [details.organization, details.department, details.jobTitle, details.role]
             try? await Task.sleep(for: pause)
             let record = try await client.get("contacts/\(person.id.rawValue)", query: [], as: JSONObject.self)
@@ -1193,10 +1243,11 @@ struct LiveCheck {
 
     /// Creates a test contact through the app's write layer and runs the failed-POST check on it,
     /// then edits a name, empties its emails, changes a custom field and moves it between circles,
+    /// and on Meerkat 2.0 sets and clears the note, the pronouns and a gender in the user's own words,
     /// checking each step with a GET. Then it uploads a photo twice (#83), checking the name, the
     /// 400×400 photo and the 48×48 thumbnail each time, and archives and unarchives it (#124). Last
-    /// it links a relationship of the first unarchived contact to it, makes an activity with both, and deletes the test contact through the
-    /// write layer (#122). GETs must then match the app's delete patch. When a step fails, it deletes
+    /// it links a relationship of the first unarchived contact to it, makes an activity with both, and
+    /// deletes the test contact through the write layer (#122). GETs must then match the app's delete patch. When a step fails, it deletes
     /// the relationship and the activity through the write layer and the test contact with a plain
     /// `DELETE /contacts/:id`.
     static func checkContactWrites(_ client: MeerkatClient, _ snapshot: Snapshot) async {
@@ -1204,7 +1255,9 @@ struct LiveCheck {
         do {
             try await contactRoundTrip(client, snapshot) { made.append($0) }
             print("contact writes: created (found again by the failed-POST check), edited the last name, emptied "
-                + "the emails (legacy email cleared), changed a custom field, changed circles, uploaded a photo "
+                + "the emails (legacy email cleared), changed a custom field, changed circles, "
+                + (snapshot.fieldSettings.release == .v2 ? "set and cleared a note, pronouns and a free-text gender, " : "")
+                + "uploaded a photo "
                 + "twice (a new name each time, 400x400 photo, 48x48 thumbnail), archived with a reminder (reminder "
                 + "deleted) and unarchived (none restored) as the app's patch predicts, deleted through the write layer "
                 + "with a relationship and an activity of another contact pointing at it, each checked with a GET "
@@ -1220,10 +1273,13 @@ struct LiveCheck {
         }
     }
 
-    /// Makes each kind of field settings change through the app's client method, checking all three
-    /// settings with a GET each time (#161). Then, also after a failed step, it puts the account's old
+    /// Makes each kind of field settings change through the app's client method, checking all the
+    /// settings with a GET each time (#161). On Meerkat 2.0 that includes the hidden contact page
+    /// sections and the contact that is the user (#85). Then, also after a failed step, it puts the account's old
     /// values back exactly, null included, and checks that.
-    static func checkFieldSettingsWrites(_ client: MeerkatClient, server: ServerURL, secret: String) async {
+    static func checkFieldSettingsWrites(_ client: MeerkatClient, _ snapshot: Snapshot, server: ServerURL,
+                                         secret: String) async {
+        let release = snapshot.fieldSettings.release
         let old: JSONObject
         do {
             old = try await rawFieldSettings(client)
@@ -1232,15 +1288,22 @@ struct LiveCheck {
         }
         var failure: (any Error)?
         do {
-            try await fieldSettingsRoundTrip(client, old)
+            try await fieldSettingsRoundTrip(client, snapshot, old)
         } catch {
             failure = error
         }
         do {
-            for (path, key, replyKey) in [("enabled-contact-fields", "fields", "enabled_contact_fields"),
-                                          ("custom-fields", "names", "custom_field_names"),
-                                          ("contact-field-display", "hide_empty_contact_fields", "hide_empty_contact_fields")] {
-                try await patchUser(path, [key: old[replyKey] ?? .null], server: server, secret: secret)
+            var patches = [("enabled-contact-fields", "fields", "enabled_contact_fields"),
+                           ("custom-fields", "names", "custom_field_names"),
+                           ("contact-field-display", "hide_empty_contact_fields", "hide_empty_contact_fields")]
+            if release == .v2 { patches.append(("hidden-contact-tabs", "tabs", "hidden_contact_tabs")) }
+            for (path, key, replyKey) in patches {
+                try await writeUser("PATCH", path, [key: old[replyKey] ?? .null], server: server, secret: secret)
+            }
+            if release == .v2 {
+                let marked = old["self_contact_id"] ?? .null
+                try await writeUser(marked == .null ? "DELETE" : "PUT", "self-contact",
+                                    marked == .null ? nil : ["contact_id": marked], server: server, secret: secret)
             }
             let restored = try await rawFieldSettings(client)
             guard restored == old else {
@@ -1255,30 +1318,40 @@ struct LiveCheck {
             Foundation.exit(1)
         }
         print("field settings writes: switched a field off and on, flipped hide empty fields, added, renamed and "
-            + "removed a custom field name, each checked with a GET, then restored the old values: ok")
+            + "removed a custom field name, "
+            + (release == .v2 ? "hid and showed the employment history, marked an own contact and took the mark off, " : "")
+            + "each checked with a GET, then restored the old values: ok")
     }
 
-    /// The three settings as `GET /users/me` sends them, before the app reads them.
+    /// The settings as `GET /users/me` sends them, before the app reads them. The last two are only on
+    /// Meerkat 2.0.
     private static func rawFieldSettings(_ client: MeerkatClient) async throws -> JSONObject {
         try? await Task.sleep(for: pause)
         let me = try await client.get("users/me", query: [], as: JSONObject.self)
-        return me.filter { ["enabled_contact_fields", "custom_field_names", "hide_empty_contact_fields"].contains($0.key) }
+        return me.filter {
+            ["enabled_contact_fields", "custom_field_names", "hide_empty_contact_fields", "hidden_contact_tabs",
+             "self_contact_id"].contains($0.key)
+        }
     }
 
-    /// A plain PATCH, because the app never sends null.
-    private static func patchUser(_ path: String, _ body: JSONObject, server: ServerURL, secret: String) async throws {
+    /// A plain write, because the app never sends null.
+    private static func writeUser(_ method: String, _ path: String, _ body: JSONObject?, server: ServerURL,
+                                  secret: String) async throws {
         try? await Task.sleep(for: pause)
         var request = URLRequest(url: server.url.appending(path: "api/v1/users/\(path)"))
-        request.httpMethod = "PATCH"
+        request.httpMethod = method
         request.setValue("Bearer \(secret)", forHTTPHeaderField: "Authorization")
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.httpBody = try JSONEncoder().encode(body)
+        if let body {
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            request.httpBody = try JSONEncoder().encode(body)
+        }
         let (_, response) = try await URLSession(configuration: MeerkatClient.sessionConfiguration()).data(for: request)
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
-        guard status == 200 else { throw WriteCheckFailed(description: "PATCH users/\(path) answered HTTP \(status)") }
+        guard status == 200 else { throw WriteCheckFailed(description: "\(method) users/\(path) answered HTTP \(status)") }
     }
 
-    private static func fieldSettingsRoundTrip(_ client: MeerkatClient, _ old: JSONObject) async throws {
+    private static func fieldSettingsRoundTrip(_ client: MeerkatClient, _ snapshot: Snapshot,
+                                               _ old: JSONObject) async throws {
         func strings(_ key: String) -> [String]? {
             guard case .array(let items)? = old[key] else { return nil }
             return items.compactMap { if case .string(let text) = $0 { text } else { nil } }
@@ -1295,8 +1368,10 @@ struct LiveCheck {
         }
         func list(_ items: [String]) -> JSONValue { .array(items.map(JSONValue.string)) }
 
+        let release = snapshot.fieldSettings.release
         let field = ContactField.howWeMet
-        let enabled = StoredFieldSettings(enabled: strings("enabled_contact_fields"), customFieldNames: nil, hidesEmpty: false).enabled
+        let enabled = StoredFieldSettings(release: release, enabled: strings("enabled_contact_fields"), customFieldNames: nil,
+                                          hidesEmpty: false, hiddenTabs: [], selfContact: nil).enabled
         let others = enabled.filter { $0 != field.rawValue }
         let wasOn = others != enabled
         for on in [!wasOn, wasOn] {
@@ -1315,6 +1390,22 @@ struct LiveCheck {
         try await change(.customFields(.rename(name, to: name + " B")), "custom_field_names", list(names + [name + " B"]),
                          "renaming the custom field")
         try await change(.customFields(.remove(name + " B")), "custom_field_names", list(names), "removing the custom field")
+
+        guard release == .v2 else { return }
+        let tab = ContactTab.employmentHistory
+        let hidden = strings("hidden_contact_tabs") ?? []
+        let otherTabs = hidden.filter { $0 != tab.rawValue }
+        let wasShown = otherTabs == hidden
+        for on in [!wasShown, wasShown] {
+            try await change(.tab(tab, on: on), "hidden_contact_tabs", list(on ? otherTabs : otherTabs + [tab.rawValue]),
+                             "\(on ? "showing" : "hiding") \(tab.rawValue)")
+        }
+        guard let contact = snapshot.directory.people.first(where: { $0.id != snapshot.fieldSettings.selfContact })?.id else {
+            throw WriteCheckFailed(description: "the own contact check needs a contact that is not the marked one")
+        }
+        try await change(.selfContact(contact), "self_contact_id", .integer(Int64(contact.rawValue)),
+                         "marking contact \(contact.rawValue) as the user")
+        try await change(.selfContact(nil), "self_contact_id", .null, "taking the mark off")
     }
 
     /// What `contactRoundTrip` made, for the cleanup after a failed step.
@@ -1414,6 +1505,15 @@ struct LiveCheck {
         draft.circles = snapshot.directory.circles.first.map { [$0] } ?? []
         try await edit(id, draft, "leaving the test circle for \(draft.circles.first ?? "none")")
 
+        if snapshot.fieldSettings.release == .v2 {
+            draft.note = "Made by live-check\nTwo lines"
+            draft.pronouns = "they/them"
+            draft.gender = "Male presenting"
+            try await edit(id, draft, "a note, pronouns and a gender in the user's own words")
+            (draft.note, draft.pronouns, draft.gender) = ("", "", "male")
+            try await edit(id, draft, "clearing the note and the pronouns and choosing a built-in gender")
+        }
+
         let first = try await uploadPhoto(client, id, "the first upload")
         let second = try await uploadPhoto(client, id, "the second upload")
         guard second != first else {
@@ -1470,14 +1570,14 @@ struct LiveCheck {
         try? await Task.sleep(for: pause)
         let test = try await client.fetch(ContactResource.self, id).value
         var rowDraft = RelationshipDraft(label: "Friend", linked: nil, name: "", gender: "other",
-                                         birthday: PartialDate(meerkat: "--02-29"))
+                                         birthday: PartialDate(meerkat: "--02-29"), period: .undated)
         rowDraft.link(to: test)
         try? await Task.sleep(for: pause)
         let row = try await client.create(RelationshipResource.self, rowDraft, in: other.id,
                                           knownKeys: RelationshipResource.knownKeys(in: other.id, of: snapshot))
         made(.relationship(row.key))
         let activityDraft = ActivityDraft(title: "Moor Cat live-check contact delete \(Date.now.formatted(.iso8601))",
-                                          day: CalendarDay(.now, in: .current), location: "",
+                                          day: CalendarDay(.now, in: .current), endDay: nil, location: "",
                                           description: "Made by live-check", participants: [other.id, id])
         try? await Task.sleep(for: pause)
         let activity = try await client.create(ActivityResource.self, activityDraft, in: .contact(other.id),
@@ -1643,6 +1743,9 @@ private struct EndpointRow: Decodable {
     let contact_id: UInt
     let related_contact_id: UInt?
     let gender: String
+    /// Absent before Meerkat 2.0, as `end_date` is.
+    let start_date: String?
+    let end_date: String?
 }
 
 private struct ContactIDsReply: Decodable {
@@ -1673,6 +1776,8 @@ private struct EndpointActivity: Decodable {
     let description: String
     let location: String
     let date: String
+    /// Absent before Meerkat 2.0.
+    let end_date: String?
     let contacts: [Participant]?
 }
 

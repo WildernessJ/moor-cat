@@ -2,12 +2,13 @@ import Foundation
 import Synchronization
 @testable import MoorCat
 
-/// Meerkat 1.8.0's relationship endpoints over an in-memory table, plus `users/me`, an empty journal
+/// Meerkat's relationship endpoints over an in-memory table, plus `users/me`, an empty journal
 /// and one page of contacts that carry their rows, so a refresh works too. As Meerkat's handlers do:
 /// the owner's list is the only GET and carries `related_contact` for a linked row; a POST or PUT
 /// answers 404 for an unknown related contact before it stores anything; a POST replies wrapped and
-/// a PUT bare, neither with `related_contact`; `POST contacts` keeps only the first name; a PUT finds the row by its id alone, sets the five
-/// input fields from the body and moves `UpdatedAt`; a blank name or type is a 400.
+/// a PUT bare, neither with `related_contact`; `POST contacts` keeps only the first name; a PUT finds
+/// the row by its id alone, sets the input fields from the body and moves `UpdatedAt`; a blank name or
+/// type is a 400. Meerkat 2.0 also has `start_date` and `end_date`, stored here as sent, unchecked.
 final class RelationshipServer: Sendable {
     typealias Middleware = @Sendable (URLRequest, _ meerkat: (URLRequest) throws -> StubServer.Reply) throws
         -> StubServer.Reply
@@ -16,8 +17,8 @@ final class RelationshipServer: Sendable {
     private let table: RelationshipTable
 
     /// `contacts` maps each contact id to its first name.
-    init(rows: [[String: Any]], contacts: [Int: String], middleware: Middleware? = nil) {
-        let table = RelationshipTable(rows: rows, contacts: contacts)
+    init(rows: [[String: Any]], contacts: [Int: String], release: MeerkatRelease = .v1, middleware: Middleware? = nil) {
+        let table = RelationshipTable(rows: rows, contacts: contacts, release: release)
         self.table = table
         stub = StubServer { request in
             if let middleware { return try middleware(request, table.respond) }
@@ -82,8 +83,10 @@ private final class RelationshipTable: Sendable {
     }
 
     private let state: Mutex<State>
+    private let release: MeerkatRelease
 
-    init(rows: [[String: Any]], contacts: [Int: String]) {
+    init(rows: [[String: Any]], contacts: [Int: String], release: MeerkatRelease) {
+        self.release = release
         var table: [UInt: JSONObject] = [:]
         for row in rows.map(jsonObject) {
             if case .integer(let id)? = row["ID"] { table[UInt(id)] = row }
@@ -108,7 +111,7 @@ private final class RelationshipTable: Sendable {
     func respond(_ request: URLRequest) throws -> StubServer.Reply {
         let method = request.httpMethod ?? "GET"
         let route = "\(method) " + StubServer.path(request).replacingOccurrences(of: "/api/v1/", with: "")
-        if route == "GET users/me" { return .init(status: 200, body: Fixture.me) }
+        if route == "GET users/me" { return .init(status: 200, body: Fixture.user(release)) }
         if route == "GET activities" { return .init(status: 200, body: Fixture.activities([])) }
         if route == "GET notes" { return .init(status: 200, body: Fixture.journal([])) }
         return state.withLock { state in
@@ -140,7 +143,7 @@ private final class RelationshipTable: Sendable {
                 if let refusal = state.refusal(body) { return refusal }
                 state.nextID += 1
                 var row = jsonObject(Fixture.relationship(Int(state.nextID), owner: owner, type: "", name: ""))
-                Self.setFields(&row, from: body)
+                setFields(&row, from: body)
                 state.rows[state.nextID] = row
                 return .init(status: 201, body: encode(["relationship": .object(row)]))
             }
@@ -154,15 +157,16 @@ private final class RelationshipTable: Sendable {
             }
             let body = RelationshipServer.body(request)
             if let refusal = state.refusal(body) { return refusal }
-            Self.setFields(&row, from: body)
+            setFields(&row, from: body)
             state.touch(&row)
             state.rows[id] = row
             return .init(status: 200, body: encode(row))
         }
     }
 
-    private static func setFields(_ row: inout JSONObject, from body: JSONObject) {
-        for key in ["name", "type", "gender", "birthday"] { row[key] = body[key] ?? .string("") }
+    private func setFields(_ row: inout JSONObject, from body: JSONObject) {
+        let dates = release == .v2 ? ["start_date", "end_date"] : []
+        for key in ["name", "type", "gender", "birthday"] + dates { row[key] = body[key] ?? .string("") }
         row["related_contact_id"] = body["related_contact_id"] ?? .null
     }
 }

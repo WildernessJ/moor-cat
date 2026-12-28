@@ -11,10 +11,19 @@ enum ActivityHome: Hashable, Sendable {
 struct ActivityDraft: Equatable, Sendable {
     var title: String
     /// The UTC day, as for notes: Meerkat's web UI stores a picked day at midnight UTC.
-    var day: CalendarDay
+    private(set) var day: CalendarDay
+    /// The last day, for an activity over several days. Meerkat refuses one before `day`.
+    var endDay: CalendarDay?
     var location: String
     var description: String
     var participants: Set<ContactID>
+
+    /// A start after the end takes the end along, so the activity keeps its length. Any other start
+    /// leaves the end as it is.
+    mutating func start(on newDay: CalendarDay) {
+        if let endDay, newDay > endDay { self.endDay = newDay.adding(days: day.days(until: endDay)) }
+        day = newDay
+    }
 }
 
 enum ActivityResource: EditableResource {
@@ -57,7 +66,8 @@ enum ActivityResource: EditableResource {
         Set(snapshot.directory.activities.map(\.id))
     }
 
-    /// The participants are the `contacts` IDs; Go's `omitempty` drops an empty list.
+    /// The participants are the `contacts` IDs; Go's `omitempty` drops an empty list. Meerkat 1.8.0
+    /// has no `end_date`.
     static func parse(_ record: JSONObject) -> Activity? {
         guard case .integer(let id)? = record["ID"], id > 0,
               case .string(let title)? = record["title"],
@@ -65,6 +75,14 @@ enum ActivityResource: EditableResource {
               case .string(let location)? = record["location"],
               case .string(let description)? = record["description"]
         else { return nil }
+        let endDate: Date?
+        switch record["end_date"] ?? .null {
+        case .null: endDate = nil
+        case .string(let raw):
+            guard let date = WireTime.parse(raw) else { return nil }
+            endDate = date
+        default: return nil
+        }
         var participants: Set<ContactID> = []
         switch record["contacts"] ?? .null {
         case .null:
@@ -77,23 +95,32 @@ enum ActivityResource: EditableResource {
         default:
             return nil
         }
-        return Activity(id: UInt(id), title: title, date: date, location: location, description: description,
-                        participants: participants)
+        return Activity(id: UInt(id), title: title, date: date, endDate: endDate, location: location,
+                        description: description, participants: participants)
     }
 
     static func draft(of value: Activity) -> ActivityDraft {
-        ActivityDraft(title: value.title, day: CalendarDay(value.date, in: .gmt), location: value.location,
+        ActivityDraft(title: value.title, day: CalendarDay(value.date, in: .gmt),
+                      endDay: value.endDate.map { CalendarDay($0, in: .gmt) }, location: value.location,
                       description: value.description, participants: value.participants)
     }
 
     static func newDraft(today: Date) -> ActivityDraft {
-        ActivityDraft(title: "", day: CalendarDay(today, in: .current), location: "", description: "", participants: [])
+        ActivityDraft(title: "", day: CalendarDay(today, in: .current), endDay: nil, location: "", description: "",
+                      participants: [])
     }
 
     /// Today on this phone's calendar, with a contact page's contact already chosen.
     static func newDraft(in home: ActivityHome, today: Date) -> ActivityDraft {
         var draft = newDraft(today: today)
         if case .contact(let id) = home { draft.participants = [id] }
+        return draft
+    }
+
+    /// An end on the first day is no end, as Meerkat stores it.
+    static func normalized(_ draft: ActivityDraft) -> ActivityDraft {
+        var draft = draft
+        if draft.endDay == draft.day { draft.endDay = nil }
         return draft
     }
 
@@ -104,17 +131,21 @@ enum ActivityResource: EditableResource {
         var edits: JSONObject = [:]
         if draft.title != base.title { edits["title"] = .string(draft.title) }
         if draft.day != base.day { edits["date"] = .string(draft.day.wireMidnight) }
+        if draft.endDay != base.endDay { edits["end_date"] = draft.endDay.map { .string($0.wireMidnight) } ?? .null }
         if draft.location != base.location { edits["location"] = .string(draft.location) }
         if draft.description != base.description { edits["description"] = .string(draft.description) }
         if draft.participants != base.participants { edits["contact_ids"] = contactIDs(draft.participants) }
         return edits
     }
 
+    /// With no end there is no `end_date`: Meerkat 1.8.0 has no such key.
     static func newRecord(_ draft: ActivityDraft, in _: ActivityHome) -> JSONObject {
-        [
+        var record: JSONObject = [
             "title": .string(draft.title), "date": .string(draft.day.wireMidnight), "location": .string(draft.location),
             "description": .string(draft.description), "contact_ids": contactIDs(draft.participants),
         ]
+        if let end = draft.endDay { record["end_date"] = .string(end.wireMidnight) }
+        return record
     }
 
     /// In form order, top to bottom.

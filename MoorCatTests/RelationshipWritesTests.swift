@@ -74,6 +74,26 @@ private func opened(_ server: RelationshipServer, _ id: UInt)
                 "the web UI's name: first and last, no nickname")
     }
 
+    @Test func linkingAndUnlinkingKeepTheDates() {
+        let period = Period(start: .year(2010), end: .ended(.month(year: 2018, month: 6)))
+        var draft = RelationshipDraft(label: "Friend", linked: nil, name: "Dana", gender: "", birthday: nil, period: period)
+        draft.link(to: person(4))
+        #expect(draft.period == period)
+        draft.linked = nil
+        #expect(draft.period == period)
+    }
+
+    @Test(arguments: [
+        ("2018", "2017", false), ("2018", "2018", true), ("2018-06", "2018", true), ("2018-06-15", "2018-06", true),
+        ("2018-07", "2018-06", false), ("", "1990", true), ("2030", "", true), ("2030", "someday", true),
+    ])
+    func anEndBeforeTheStartIsAProblem(_ start: String, _ end: String, _ isFine: Bool) {
+        let draft = RelationshipDraft(label: "Friend", linked: nil, name: "Dana", gender: "", birthday: nil,
+                                      period: Period(meerkatStart: start, end: end))
+        #expect(RelationshipResource.problems(draft)
+            == (isFine ? [] : ["A relationship can’t end before it starts."]))
+    }
+
     @Test func problemsFollowTheFormAndCountScalars() {
         let fine = RelationshipDraft(label: String(repeating: "é", count: 50), linked: nil,
                                      name: String(repeating: "é", count: 100), gender: "", birthday: nil)
@@ -188,6 +208,43 @@ private func opened(_ server: RelationshipServer, _ id: UInt)
         #expect(server.row(7)?["birthday"] == .string("2023-02-30"))
     }
 
+    @Test func datesAreSetChangedAndTakenAwayInMeerkatsForm() async throws {
+        let server = RelationshipServer(rows: [dana(["start_date": "2010", "end_date": ""])], contacts: people, release: .v2)
+        let (client, base, fresh) = try await opened(server, 7)
+        #expect(fresh.period == Period(start: .year(2010), end: .current))
+        var draft = fresh
+        draft.period = Period(start: .month(year: 2012, month: 3), end: .ended(.day(year: 2018, month: 6, day: 5)))
+
+        let saved = try await client.update(base, to: draft)
+
+        #expect(server.row(7)?["start_date"] == .string("2012-03"))
+        #expect(server.row(7)?["end_date"] == .string("2018-06-05"))
+        #expect(saved.value.period == draft.period)
+
+        draft.period = .undated
+        _ = try await client.update(saved, to: draft)
+        #expect(server.row(7)?["start_date"] == .string(""))
+        #expect(server.row(7)?["end_date"] == .string(""))
+    }
+
+    /// The validator refuses such an end, so the app must neither ask for another nor send its own.
+    @Test func anEndThatIsNoDateNeitherBlocksSaveNorChanges() async throws {
+        let server = RelationshipServer(rows: [dana(["start_date": "2010", "end_date": "someday"])], contacts: people,
+                                        release: .v2)
+        let (client, base, fresh) = try await opened(server, 7)
+        #expect(RelationshipResource.problems(fresh).isEmpty)
+        var draft = fresh
+        draft.label = "Daughter"
+        #expect(RelationshipResource.edits(draft, from: fresh) == ["type": .string("Daughter")])
+
+        let saved = try await client.update(base, to: draft)
+        #expect(server.row(7)?["end_date"] == .string("someday"))
+
+        draft.period.end = .current
+        _ = try await client.update(saved, to: draft)
+        #expect(server.row(7)?["end_date"] == .string(""))
+    }
+
     @Test func aRowTouchedSinceItOpenedIsAConflict() async throws {
         let server = RelationshipServer(rows: rows(), contacts: people)
         let (client, base, fresh) = try await opened(server, 7)
@@ -240,6 +297,21 @@ private func opened(_ server: RelationshipServer, _ id: UInt)
         ])
         #expect(created.key == key(101))
         #expect(RelationshipResource.draft(of: created.value) == draft)
+    }
+
+    @Test func aNewRelationshipCarriesItsDatesAndTheIncomingSideShowsThem() async throws {
+        let server = RelationshipServer(rows: [], contacts: people, release: .v2)
+        var dated = draft
+        dated.linked = bob
+        dated.period = Period(start: .year(2010), end: .ended(.year(2018)))
+
+        _ = try await server.client().create(RelationshipResource.self, dated, in: alice, knownKeys: [])
+
+        #expect(RelationshipServer.body(server.requests[0])["start_date"] == .string("2010"))
+        #expect(RelationshipServer.body(server.requests[0])["end_date"] == .string("2018"))
+        let directory = try await server.client().directory()
+        #expect(directory.page(for: alice)?.outgoing.map(\.period) == [dated.period])
+        #expect(directory.page(for: bob)?.incoming.map(\.period) == [dated.period])
     }
 
     @Test func aTimedOutPostThatLandedIsFoundInTheOwnersListWithoutPostingAgain() async throws {
