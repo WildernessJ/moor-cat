@@ -20,7 +20,8 @@ _Last updated: 2026-12-27_
   Contact in the relationship editor's contact picker (#159); contact list
   sort orders (#160); field settings, and a contact page that follows Hide Empty Fields (#161,
   ADR-0021, snapshot format 14); Change Password in Settings (#162); Birthdays and Reminders widgets
-  for the Home Screen and the Lock Screen (#143, ADR-0022). Moor Cat Dev on the phone has them.
+  for the Home Screen and the Lock Screen (#143, ADR-0022), checked by Jason on
+  the phone 2026-12-27, Lock Screen, restart and VoiceOver included.
 - Supported Meerkat: 1.8.0 and later (ADR-0012). Upstream merges into `main` daily; no release
   after 1.8.0 as of 2026-12-23.
 - Upstream `main` test server (ADR-0019; access in `CLAUDE.local.md`): runs `main` at `8f12585`,
@@ -55,9 +56,6 @@ Jason, 2026-12-18: ship the public 1.0, whatever upstream does. Do the groups in
 - Jason's own Meerkat use (off Baikal) waits on a release with upstream #365 and #366.
 
 ## Unverified
-- Widgets (#143), for Jason on the phone: the three Lock Screen widgets and their taps; the data
-  comes back after a restart and an unlock (up to about 15 minutes); the page opens after New
-  Contact is saved, which now uses the same navigation path; VoiceOver on a widget.
 - Widgets (#143): no signed Release build yet. The first `make testflight` must register the App Group
   `group.org.holdy.moorcat` and the id `org.holdy.moorcat.widgets`. A tap on a contact that the app no
   longer holds was read in the code, not tried.
