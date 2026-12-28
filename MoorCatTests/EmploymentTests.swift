@@ -1,30 +1,30 @@
 import Testing
 @testable import MoorCat
 
-@Suite struct JobDateTests {
+@Suite struct PeriodDateTests {
     @Test(arguments: [
-        ("2019", JobDate.year(2019)),
+        ("2019", PeriodDate.year(2019)),
         ("2019-03", .month(year: 2019, month: 3)),
         ("2019-03-15", .day(year: 2019, month: 3, day: 15)),
         ("2024-02-29", .day(year: 2024, month: 2, day: 29)),
         ("0999-12-31", .day(year: 999, month: 12, day: 31)),
     ])
-    func parsesMeerkatsThreeFormsAndWritesThemBack(_ raw: String, _ expected: JobDate) {
-        #expect(JobDate(meerkat: raw) == expected)
+    func parsesMeerkatsThreeFormsAndWritesThemBack(_ raw: String, _ expected: PeriodDate) {
+        #expect(PeriodDate(meerkat: raw) == expected)
         #expect(expected.meerkatString == raw)
     }
 
     @Test(arguments: ["", "19", "2019-3", " 2019", "2019 ", "2019-13", "2019-00", "2019-03-00", "2019-02-30",
                       "2023-02-29", "2019-03-15T00:00:00Z", "--03-15", "2019/03", "-2019", "２０１９"])
     func rejectsAnythingElse(_ raw: String) {
-        #expect(JobDate(meerkat: raw) == nil)
+        #expect(PeriodDate(meerkat: raw) == nil)
     }
 
     @Test func onlyAnEmptyEndIsCurrent() {
-        #expect(JobEnd(meerkat: "") == .current)
-        #expect(JobEnd(meerkat: "2019") == .ended(.year(2019)))
-        #expect(JobEnd(meerkat: "someday") == .ended(nil))
-        #expect(JobEnd(meerkat: " ") == .ended(nil))
+        #expect(PeriodEnd(meerkat: "") == .current)
+        #expect(PeriodEnd(meerkat: "2019") == .ended(.year(2019)))
+        #expect(PeriodEnd(meerkat: "someday") == .ended(nil))
+        #expect(PeriodEnd(meerkat: " ") == .ended(nil))
     }
 }
 
@@ -186,7 +186,7 @@ import Testing
 
 private func job(_ id: UInt, start: String, end: String) -> Job {
     Job(id: id, organization: "Org \(id)", department: "", jobTitle: "", role: "",
-        start: JobDate(meerkat: start), end: JobEnd(meerkat: end), notes: "")
+        start: PeriodDate(meerkat: start), end: PeriodEnd(meerkat: end), notes: "")
 }
 
 private func permutations<T>(_ items: [T]) -> [[T]] {

@@ -417,7 +417,7 @@ private func job(
     start: String = "", end: String = "", notes: String = ""
 ) -> Job {
     Job(id: id, organization: organization, department: department, jobTitle: jobTitle, role: role,
-        start: JobDate(meerkat: start), end: JobEnd(meerkat: end), notes: notes)
+        start: PeriodDate(meerkat: start), end: PeriodEnd(meerkat: end), notes: notes)
 }
 
 private func note(_ id: UInt, _ date: String, _ content: String) -> Note {

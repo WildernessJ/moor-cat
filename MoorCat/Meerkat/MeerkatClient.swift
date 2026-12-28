@@ -881,8 +881,8 @@ private extension LabeledValue {
 private extension Job {
     init(wire: WireJob) {
         self.init(id: wire.ID, organization: wire.organization, department: wire.department,
-                  jobTitle: wire.job_title, role: wire.role, start: JobDate(meerkat: wire.start_date),
-                  end: JobEnd(meerkat: wire.end_date), notes: wire.notes)
+                  jobTitle: wire.job_title, role: wire.role, start: PeriodDate(meerkat: wire.start_date),
+                  end: PeriodEnd(meerkat: wire.end_date), notes: wire.notes)
     }
 }
 

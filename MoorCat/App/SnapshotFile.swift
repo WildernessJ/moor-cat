@@ -280,12 +280,12 @@ private struct StoredJob: Codable {
     }
 
     func job() throws -> Job {
-        let end: JobEnd = switch self.end {
+        let end: PeriodEnd = switch self.end {
         case .current: .current
-        case .ended(let date): .ended(try parseJobDate(date))
+        case .ended(let date): .ended(try parsePeriodDate(date))
         }
         return Job(id: id, organization: organization, department: department, jobTitle: jobTitle, role: role,
-                   start: try parseJobDate(start), end: end, notes: notes)
+                   start: try parsePeriodDate(start), end: end, notes: notes)
     }
 }
 
@@ -383,8 +383,8 @@ private func parse(_ stored: String?) throws -> PartialDate? {
     return date
 }
 
-private func parseJobDate(_ stored: String?) throws -> JobDate? {
+private func parsePeriodDate(_ stored: String?) throws -> PeriodDate? {
     guard let stored else { return nil }
-    guard let date = JobDate(meerkat: stored) else { throw SnapshotFormatError() }
+    guard let date = PeriodDate(meerkat: stored) else { throw SnapshotFormatError() }
     return date
 }

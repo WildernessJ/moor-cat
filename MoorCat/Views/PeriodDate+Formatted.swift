@@ -1,6 +1,6 @@
 import Foundation
 
-extension JobDate {
+extension PeriodDate {
     func formatted() -> String {
         let components: DateComponents
         let style: Date.FormatStyle
