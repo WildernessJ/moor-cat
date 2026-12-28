@@ -123,6 +123,7 @@ struct ParticipantPicker: View {
     /// The sheet saved a contact; the picker closes once the sheet is gone.
     @State private var created = false
     @State private var query = ""
+    @State private var isSearching = false
     /// The people chosen when the picker opened. Fixed, so ticking a row doesn't move it.
     @State private var pinned: Set<ContactID>?
 
@@ -161,7 +162,7 @@ struct ParticipantPicker: View {
                 created = true
             }
         }
-        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Name, email or phone")
+        .searchable(text: $query, isPresented: $isSearching, placement: .navigationBarDrawer(displayMode: .always), prompt: "Name, email or phone")
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
         .onAppear { pinned = pinned ?? chosen }
@@ -186,6 +187,8 @@ struct ParticipantPicker: View {
         return Button {
             if single {
                 chosen = [id]
+                // A search still open when the picker closes stays on the screen under it.
+                isSearching = false
                 dismiss()
             } else if isChosen {
                 chosen.remove(id)
