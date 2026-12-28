@@ -154,6 +154,8 @@ struct ContactEditorSheet: View {
                 }
             }
         }
+        // With the keyboard still up, a menu lower down closes and the form jumps back to the focused field.
+        .scrollDismissesKeyboard(.immediately)
         .disabled(!editor.isEditable)
     }
 
