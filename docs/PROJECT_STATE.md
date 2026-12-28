@@ -28,22 +28,25 @@ _Last updated: 2026-12-28_
   ADR-0021, snapshot format 14); Change Password in Settings (#162); Birthdays and Reminders widgets
   for the Home Screen and the Lock Screen (#143, ADR-0022), checked by Jason on
   the phone 2026-12-27, Lock Screen, restart and VoiceOver included.
-- Supported Meerkat: 1.8.0 and later (ADR-0012). The latest release is 2.0.1.
+- On `main` for 1.2, in no TestFlight build: the Meerkat 2.0 flag (`MeerkatRelease`, ADR-0023) and the
+  new 2.0 fields (#85, PR #174): contact note, pronouns and typed gender, relationship dates, activity
+  end date, hidden Employment History, the "Me" contact. Snapshot format 15.
+- Supported Meerkat: 1.8.0 and later (ADR-0012). The latest release is 2.0.1. API references:
+  `docs/meerkat-api-1.8.0.md` and `docs/meerkat-api-2.0.1.md`.
 - Meerkat 2.0.1 test server: a throwaway container with 68 made-up contacts (`CLAUDE.local.md`).
-  Live-check of 1.1.0 with writes, 2026-12-28: 0 mismatches.
+  2026-12-28, with #85: live-check with writes, 0 mismatches; the live UI suite with writes, all but the
+  two test steps of #175 and the password test (no password set).
 - Upstream `main` test server (ADR-0019; access in `CLAUDE.local.md`): runs `main` at `8f12585`,
   rebuilt by hand 2026-12-23. The app works with it since #150; build 1.0.0 cannot refresh against
   it. Read-only live-check 2026-12-23: 1,009 contacts, 0 mismatches.
-- Dev server (#32, 1.8.0): 1,008 contacts. Last full live-check, with writes, 2026-12-24:
-  0 mismatches. Its writes alone passed 2026-12-27, password change and back
-  included. The live UI test with writes passed the same day, before #162. After #143 its family test
-  and the widget tests passed, without writes.
+- Dev server (#32, 1.8.0): 1,010 contacts. 2026-12-28, with #85: live-check with writes, 0 mismatches;
+  `LiveUITests` with writes passed. The widget tests last passed there after #143.
 
 ## Next up
 Jason, 2026-12-28: build 1.2 (Meerkat 2.0). If 1.0.0 still waits for App Review when 1.2 is ready,
 1.2 replaces it (ADR-0024). Do the groups in order.
-1. Meerkat 2.0 base: `[pstack]` #85 first (API reference at the tag, the 2.0 flag of ADR-0023, new
-   fields); then `[pstack]` #152 trash and delete wording.
+1. Meerkat 2.0 base: `[pstack]` #152 trash and delete wording. On 2.0 the app still says that a delete
+   can't be undone.
 2. Meerkat 2.0 records: `[pstack]` #151 life events, `[pstack]` #153 gifts (both can load from
    `GET /export`, comment on #151), `[pstack]` #173 images on notes and activities.
 3. Rest of 1.2: `[session]` #114 remove a profile photo, `[pstack]` #145 device sign-in, `[pstack]`
@@ -52,7 +55,8 @@ Jason, 2026-12-28: build 1.2 (Meerkat 2.0). If 1.0.0 still waits for App Review 
    so they may not need the widgets' App Group, ADR-0022); then `[pstack]` #140 Spotlight and
    `[session]` #141 share a contact card.
 5. Accessibility (Later, low priority): `[pstack]` #139, with an appearance setting.
-6. Parity group C (later or never): `[session]` #126, the audit list. Split an item out when it is next.
+6. Test upkeep (Later): `[session]` #175, two live UI test steps that depend on the server's data.
+7. Parity group C (later or never): `[session]` #126, the audit list. Split an item out when it is next.
 
 ## Holds
 - `[session]` #29 and `[session]` #120 wait for App Review's answer on 1.0.0, or for 1.2. If Apple
@@ -65,8 +69,11 @@ Jason, 2026-12-28: build 1.2 (Meerkat 2.0). If 1.0.0 still waits for App Review 
   both; Jason decides when.
 
 ## Unverified
-- On Meerkat 2.0, the live UI test ran only from the 1.0.0 fix branch, not from `main`. An edit of an activity that has an `end_date` should keep it (read in the code, not
-  tried). Until #151 the app shows no anniversaries there.
+- On the phone, not checked by Jason: the 2.0 fields (#85). They need a sign-in to a 2.0 server, such as
+  the 2.0.1 test server, and `make device` first (the phone was not reachable on 2026-12-28). Large text
+  was only rendered, for the contact page and the contact editor. VoiceOver was not tried.
+- Until #151 the app shows no anniversaries on Meerkat 2.0.
+- On 2.0 the Birthdays tab and the widget still list the "Me" contact (comment on #154).
 - Widgets (#143): no signed Release build yet. The first `make testflight` must register the App Group
   `group.org.holdy.moorcat` and the id `org.holdy.moorcat.widgets`. A tap on a contact that the app no
   longer holds was read in the code, not tried.
@@ -84,10 +91,9 @@ Jason, 2026-12-28: build 1.2 (Meerkat 2.0). If 1.0.0 still waits for App Review 
   has happened yet. Nobody acts on its notification unless a session runs live-check.
 - Live-check with writes (`MEERKAT_ALLOW_WRITES=1`) and the live UI test were not run against
   upstream `main`; the trash for deleted contacts (upstream #373) changes what a delete does.
-- New contact on a server without `anniversary` that no refresh has seen yet: a typed date is lost
-  with no warning, and Try Again after a lost reply can make a second contact (comment on #150).
+- New contact on a server upgraded to 2.0 since the last refresh: a typed anniversary is lost with no
+  warning, and Try Again after a lost reply can make a second contact (comment on #150).
 - The Reminders badge (#61) changing at local midnight in a running app.
-- Live UI test flake, not filed: the Birthdays step's "Relationships" heading.
 - Large text: a long organization cut off in the job editor (PR #111, not filed).
 - No live-check has run against Jason's real data, only phone spot checks (2026-12-07).
 - Whether Jason's servers set `TRUSTED_PROXIES`: all clients may share one rate-limit bucket.
