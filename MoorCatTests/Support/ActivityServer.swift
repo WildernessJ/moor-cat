@@ -2,13 +2,14 @@ import Foundation
 import Synchronization
 @testable import MoorCat
 
-/// Meerkat 1.8.0's activity endpoints over an in-memory table, plus `users/me`, an empty journal and
+/// Meerkat's activity endpoints over an in-memory table, plus `users/me`, an empty journal and
 /// one page of contacts, so a refresh works too. As Meerkat's handlers do: a record carries its
 /// participants as `contacts` (left out when none); the list of all activities does so only with
 /// `include=contacts`, newest first, and pages with `page` and `limit` (default 25); a POST answers 404
 /// for an unknown participant before it stores anything and replies wrapped; a PUT sets the four
 /// fields from the body, replaces the participants only when `contact_ids` is there, moves
-/// `UpdatedAt`, and replies with the bare record.
+/// `UpdatedAt`, and replies with the bare record. Meerkat 2.0 also has `end_date`: a POST or PUT
+/// without one clears it, one on the day of `date` is stored as null, and one on an earlier day is a 400.
 final class ActivityServer: Sendable {
     typealias Middleware = @Sendable (URLRequest, _ meerkat: (URLRequest) throws -> StubServer.Reply) throws
         -> StubServer.Reply
@@ -18,8 +19,8 @@ final class ActivityServer: Sendable {
 
     /// `contacts` maps each contact id to its first name. Each activity's `participants` key holds
     /// its contact ids; it is not a Meerkat key and is never sent.
-    init(activities: [[String: Any]], contacts: [Int: String], middleware: Middleware? = nil) {
-        let table = ActivityTable(activities: activities, contacts: contacts)
+    init(activities: [[String: Any]], contacts: [Int: String], release: MeerkatRelease = .v1, middleware: Middleware? = nil) {
+        let table = ActivityTable(activities: activities, contacts: contacts, release: release)
         self.table = table
         stub = StubServer { request in
             if let middleware { return try middleware(request, table.respond) }
@@ -76,11 +77,14 @@ private final class ActivityTable: Sendable {
     }
 
     private let state: Mutex<State>
+    private let release: MeerkatRelease
 
-    init(activities: [[String: Any]], contacts: [Int: String]) {
+    init(activities: [[String: Any]], contacts: [Int: String], release: MeerkatRelease) {
+        self.release = release
         var rows: [UInt: Row] = [:]
         for activity in activities {
             var record = jsonObject(activity)
+            if release == .v2, record["end_date"] == nil { record["end_date"] = .null }
             var participants: Set<Int> = []
             if case .array(let ids)? = record.removeValue(forKey: "participants") {
                 for case .integer(let id) in ids { participants.insert(Int(id)) }
@@ -108,7 +112,7 @@ private final class ActivityTable: Sendable {
     func respond(_ request: URLRequest) throws -> StubServer.Reply {
         let method = request.httpMethod ?? "GET"
         let route = "\(method) " + StubServer.path(request).replacingOccurrences(of: "/api/v1/", with: "")
-        if route == "GET users/me" { return .init(status: 200, body: Fixture.me) }
+        if route == "GET users/me" { return .init(status: 200, body: Fixture.user(release)) }
         if route == "GET notes" { return .init(status: 200, body: Fixture.journal([])) }
         return state.withLock { state in
             if route == "GET contacts" {
@@ -141,13 +145,14 @@ private final class ActivityTable: Sendable {
             }
             if route == "POST activities" {
                 let body = ActivityServer.body(request)
+                if let refusal = refusal(body) { return refusal }
                 guard let ids = Self.ids(body["contact_ids"]), ids.allSatisfy({ state.contacts[$0] != nil }) else {
                     return .init(status: 404, body: Fixture.error("NOT_FOUND", "One or more contacts not found"))
                 }
                 state.nextID += 1
                 var row = Row(record: jsonObject(Fixture.activity(Int(state.nextID), title: "", date: "")),
                               participants: Set(ids))
-                Self.setFields(&row.record, from: body)
+                setFields(&row.record, from: body)
                 state.rows[state.nextID] = row
                 return .init(status: 200, body: encode(["message": .string("Activity created successfully"),
                                                         "activity": .object(state.render(row))]))
@@ -161,13 +166,14 @@ private final class ActivityTable: Sendable {
                 return .init(status: 200, body: encode(state.render(row)))
             case "PUT":
                 let body = ActivityServer.body(request)
+                if let refusal = refusal(body) { return refusal }
                 if let value = body["contact_ids"], value != .null {
                     guard let ids = Self.ids(value), ids.allSatisfy({ state.contacts[$0] != nil }) else {
                         return .init(status: 404, body: Fixture.error("NOT_FOUND", "One or more contacts not found"))
                     }
                     row.participants = Set(ids)
                 }
-                Self.setFields(&row.record, from: body)
+                setFields(&row.record, from: body)
                 state.touch(&row)
                 state.rows[id] = row
                 return .init(status: 200, body: encode(state.render(row)))
@@ -182,7 +188,22 @@ private final class ActivityTable: Sendable {
         if case .string(let date)? = row.record["date"] { date } else { "" }
     }
 
-    private static func setFields(_ record: inout JSONObject, from body: JSONObject) {
+    /// The UTC day of a time in `body`.
+    private static func day(_ key: String, of body: JSONObject) -> String? {
+        if case .string(let time)? = body[key] { String(time.prefix(10)) } else { nil }
+    }
+
+    private func refusal(_ body: JSONObject) -> StubServer.Reply? {
+        guard release == .v2, let first = Self.day("date", of: body), let last = Self.day("end_date", of: body), last < first
+        else { return nil }
+        return .init(status: 400, body: Fixture.error("INVALID_INPUT", "must not be before date"))
+    }
+
+    private func setFields(_ record: inout JSONObject, from body: JSONObject) {
+        if release == .v2 {
+            let last = Self.day("end_date", of: body)
+            record["end_date"] = last == Self.day("date", of: body) ? .null : last.map { .string($0 + "T00:00:00Z") } ?? .null
+        }
         for key in ["title", "description", "location"] { record[key] = body[key] ?? .string("") }
         record["date"] = body["date"] ?? .string("0001-01-01T00:00:00Z")
     }

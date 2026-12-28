@@ -29,6 +29,10 @@ struct CalendarDay: Hashable, Comparable, Sendable {
         Self.utc.dateComponents([.day], from: utcMidnight, to: later.utcMidnight).day!
     }
 
+    func adding(days: Int) -> CalendarDay {
+        CalendarDay(Self.utc.date(byAdding: .day, value: days, to: utcMidnight)!, in: .gmt)
+    }
+
     /// Formatted in UTC, the zone the day's instant is built in, so the day shown is this day.
     func formatted(_ style: Date.FormatStyle) -> String {
         var style = style

@@ -61,6 +61,7 @@ struct ActivityEditorSheet: View {
             }
             Section {
                 DatePicker("Date", selection: $editor.draft.pickedDate, displayedComponents: .date)
+                if model.fieldSettings.release == .v2 { endDateRows }
                 TextField("Location", text: $editor.draft.location, axis: .vertical)
                 TextField("Description", text: $editor.draft.description, axis: .vertical)
                     .lineLimit(3...8)
@@ -87,6 +88,21 @@ struct ActivityEditorSheet: View {
             }
         }
         .disabled(!editor.isEditable)
+    }
+
+    @ViewBuilder private var endDateRows: some View {
+        if let endDay = editor.draft.endDay {
+            DatePicker("End Date", selection: Binding(get: { endDay.pickerDate }, set: { picked in
+                editor.draft.endDay = CalendarDay(picked, in: .current)
+            }), in: editor.draft.day.pickerDate..., displayedComponents: .date)
+                .accessibilityIdentifier("activity-editor-end-date")
+            Button("Remove End Date", role: .destructive) { editor.draft.endDay = nil }
+                .accessibilityIdentifier("activity-editor-remove-end-date")
+        } else {
+            // The next day, because an end on the first day is no end.
+            Button("Add End Date", systemImage: "plus") { editor.draft.endDay = editor.draft.day.adding(days: 1) }
+                .accessibilityIdentifier("activity-editor-add-end-date")
+        }
     }
 }
 
@@ -196,6 +212,6 @@ struct ParticipantPicker: View {
 extension ActivityDraft {
     var pickedDate: Date {
         get { day.pickerDate }
-        set { day = CalendarDay(newValue, in: .current) }
+        set { start(on: CalendarDay(newValue, in: .current)) }
     }
 }

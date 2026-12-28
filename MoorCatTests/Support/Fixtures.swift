@@ -21,6 +21,20 @@ extension RelationshipDraft {
     }
 }
 
+extension Activity {
+    init(id: UInt, title: String, date: Date, location: String, description: String, participants: Set<ContactID>) {
+        self.init(id: id, title: title, date: date, endDate: nil, location: location, description: description,
+                  participants: participants)
+    }
+}
+
+extension ActivityDraft {
+    init(title: String, day: CalendarDay, location: String, description: String, participants: Set<ContactID>) {
+        self.init(title: title, day: day, endDay: nil, location: location, description: description,
+                  participants: participants)
+    }
+}
+
 extension ContactDetails {
     /// Details as Meerkat 1.8.0 sends them, with no pronouns and no note.
     init(

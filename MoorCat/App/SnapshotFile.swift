@@ -343,6 +343,7 @@ private struct StoredActivity: Codable {
     let id: UInt
     let title, location, description: String
     let date: Date
+    let endDate: Date?
     let participants: [UInt]
 
     init(_ activity: Activity) {
@@ -351,11 +352,12 @@ private struct StoredActivity: Codable {
         location = activity.location
         description = activity.description
         date = activity.date
+        endDate = activity.endDate
         participants = activity.participants.map(\.rawValue).sorted()
     }
 
     func activity() -> Activity {
-        Activity(id: id, title: title, date: date, location: location, description: description,
+        Activity(id: id, title: title, date: date, endDate: endDate, location: location, description: description,
                  participants: Set(participants.map { ContactID(rawValue: $0) }))
     }
 }

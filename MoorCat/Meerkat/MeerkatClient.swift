@@ -709,6 +709,8 @@ private struct WireActivity: Decodable {
     let description: String
     let location: String
     let date: WireTime
+    /// Absent before Meerkat 2.0, and null for an activity of one day.
+    let end_date: WireTime?
     /// The participants; `omitempty` drops an empty list.
     let contacts: [WireParticipant]?
 }
@@ -880,8 +882,8 @@ private extension ReminderCompletion {
 
 private extension Activity {
     init(wire: WireActivity) {
-        self.init(id: wire.ID, title: wire.title, date: wire.date.date, location: wire.location,
-                  description: wire.description,
+        self.init(id: wire.ID, title: wire.title, date: wire.date.date, endDate: wire.end_date?.date,
+                  location: wire.location, description: wire.description,
                   participants: Set((wire.contacts ?? []).map { ContactID(rawValue: $0.ID) }))
     }
 }

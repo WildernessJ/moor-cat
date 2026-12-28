@@ -790,7 +790,7 @@ struct LiveCheck {
         }
         let (a, b, c) = (people[0], people[1], people[2])
         var draft = ActivityDraft(title: "Moor Cat live-check \(Date.now.formatted(.iso8601))",
-                                  day: CalendarDay(.now, in: .current), location: "Live-check place",
+                                  day: CalendarDay(.now, in: .current), endDay: nil, location: "Live-check place",
                                   description: "Made by live-check", participants: [a, b])
         try? await Task.sleep(for: pause)
         let created = try await client.create(ActivityResource.self, draft, in: .contact(a), knownKeys: known)
@@ -1480,7 +1480,7 @@ struct LiveCheck {
                                           knownKeys: RelationshipResource.knownKeys(in: other.id, of: snapshot))
         made(.relationship(row.key))
         let activityDraft = ActivityDraft(title: "Moor Cat live-check contact delete \(Date.now.formatted(.iso8601))",
-                                          day: CalendarDay(.now, in: .current), location: "",
+                                          day: CalendarDay(.now, in: .current), endDay: nil, location: "",
                                           description: "Made by live-check", participants: [other.id, id])
         try? await Task.sleep(for: pause)
         let activity = try await client.create(ActivityResource.self, activityDraft, in: .contact(other.id),

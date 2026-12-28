@@ -462,9 +462,9 @@ struct Directory: Sendable {
             return row
         }
         let activities = activities.map { activity in
-            guard activity.participants.contains(id) else { return activity }
-            return Activity(id: activity.id, title: activity.title, date: activity.date, location: activity.location,
-                            description: activity.description, participants: activity.participants.subtracting([id]))
+            var activity = activity
+            activity.participants.remove(id)
+            return activity
         }
         return Directory(people: people.filter { $0.id != id }, rows: rows, activities: activities)
     }

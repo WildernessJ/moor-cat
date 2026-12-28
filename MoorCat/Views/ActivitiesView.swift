@@ -79,7 +79,7 @@ private struct ActivityListRow: View {
             Text(activity.title)
                 .font(.headline)
                 .lineLimit(2)
-            Text(activity.date.formattedMeerkatDay)
+            Text(activity.formattedDays)
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
             if !location.isEmpty {

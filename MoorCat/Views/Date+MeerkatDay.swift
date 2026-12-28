@@ -12,3 +12,10 @@ extension Date {
         return style
     }()
 }
+
+extension Activity {
+    /// The day, or "first – last" when it goes over several days.
+    var formattedDays: String {
+        [date, endDate].compactMap(\.self).map(\.formattedMeerkatDay).joined(separator: " – ")
+    }
+}

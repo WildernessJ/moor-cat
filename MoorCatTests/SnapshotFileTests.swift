@@ -124,8 +124,9 @@ import Testing
     }
 
     @Test func roundTripKeepsAnActivityWithNoParticipants() throws {
-        let alone = Activity(id: 40, title: "Museum", date: Date(timeIntervalSince1970: 1_796_157_600), location: "Boston",
-                             description: "", participants: [])
+        let alone = Activity(id: 40, title: "Museum", date: Date(timeIntervalSince1970: 1_796_157_600),
+                             endDate: Date(timeIntervalSince1970: 1_796_256_000), location: "Boston", description: "",
+                             participants: [])
         let directory = Directory(people: [Sample.person(1, "Alice")], rows: [], activities: [alone])
         let key = SnapshotKey(Sample.credentials)
 

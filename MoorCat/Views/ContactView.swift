@@ -554,7 +554,7 @@ struct ActivityRow: View {
         VStack(alignment: .leading, spacing: 4) {
             Text(activity.title)
                 .font(.headline)
-            Text(activity.date.formattedMeerkatDay)
+            Text(activity.formattedDays)
                 .font(.subheadline)
                 .foregroundStyle(Color.secondary)
             if !location.isEmpty {

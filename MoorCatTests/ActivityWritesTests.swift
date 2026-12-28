@@ -83,11 +83,41 @@ private func opened(_ server: ActivityServer) async throws -> (MeerkatClient, Se
         draft.title = "Walk"
         #expect(ActivityResource.edits(draft, from: base) == ["title": .string("Walk")])
         draft.participants = [carol, alice]
-        draft.day = CalendarDay(2026, 12, 1)
+        draft.start(on: CalendarDay(2026, 12, 1))
         #expect(ActivityResource.edits(draft, from: base) == [
             "title": .string("Walk"), "date": .string("2026-12-01T00:00:00Z"),
             "contact_ids": .array([.integer(3), .integer(5)]),
         ])
+    }
+
+    @Test(arguments: [
+        (CalendarDay(2026, 11, 3), CalendarDay(2026, 11, 5)), (CalendarDay(2026, 11, 5), CalendarDay(2026, 11, 5)),
+        (CalendarDay(2026, 10, 1), CalendarDay(2026, 11, 5)), (CalendarDay(2026, 11, 6), CalendarDay(2026, 11, 9)),
+        (CalendarDay(2026, 12, 30), CalendarDay(2027, 1, 2)),
+    ])
+    func onlyAStartAfterTheEndMovesTheEndAndKeepsTheLength(_ start: CalendarDay, _ end: CalendarDay) {
+        var draft = ActivityDraft(title: "Hike", day: CalendarDay(2026, 11, 2), endDay: CalendarDay(2026, 11, 5),
+                                  location: "", description: "", participants: [])
+        draft.start(on: start)
+        #expect(draft.day == start)
+        #expect(draft.endDay == end)
+    }
+
+    @Test func anEndOnTheFirstDayIsNoEnd() {
+        var draft = ActivityDraft(title: "Hike", day: CalendarDay(2026, 11, 2), endDay: CalendarDay(2026, 11, 2),
+                                  location: "", description: "", participants: [])
+        #expect(ActivityResource.normalized(draft).endDay == nil)
+        draft.endDay = CalendarDay(2026, 11, 3)
+        #expect(ActivityResource.normalized(draft).endDay == CalendarDay(2026, 11, 3))
+    }
+
+    @Test func theDaysOfAnActivity() throws {
+        let start = "2026-11-02T00:00:00Z"
+        let oneDay = try #require(ActivityResource.parse(jsonObject(hike(["date": start, "end_date": NSNull()]))))
+        let trip = try #require(ActivityResource.parse(jsonObject(hike(["date": start, "end_date": "2026-11-05T00:00:00Z"]))))
+        #expect(oneDay.formattedDays == oneDay.date.formattedMeerkatDay)
+        #expect(trip.formattedDays == "\(oneDay.formattedDays) – \(try #require(trip.endDate).formattedMeerkatDay)")
+        #expect(ActivityResource.parse(jsonObject(hike(["end_date": "soon"]))) == nil)
     }
 
     @Test func theCheckReadsThePagesContactWhileTheDraftKeepsIt() {
@@ -124,6 +154,28 @@ private func opened(_ server: ActivityServer) async throws -> (MeerkatClient, Se
 }
 
 @Suite struct ActivityUpdateTests {
+    @Test func anEndDateIsSetKeptAndTakenAway() async throws {
+        let server = ActivityServer(activities: [hike()], contacts: people, release: .v2)
+        let (client, base, fresh) = try await opened(server)
+        #expect(fresh.endDay == nil)
+        var draft = fresh
+        draft.endDay = CalendarDay(2026, 11, 5)
+        let dated = try await client.update(base, to: draft)
+        #expect(server.activity(7)?["end_date"] == .string("2026-11-05T00:00:00Z"))
+        #expect(ActivityResource.draft(of: dated.value) == draft)
+
+        let end = draft.endDay
+        draft.title = "Walk"
+        #expect(ActivityResource.edits(draft, from: ActivityResource.draft(of: dated.value)) == ["title": .string("Walk")])
+        let renamed = try await client.update(dated, to: draft)
+        #expect(renamed.value.endDate.map { CalendarDay($0, in: .gmt) } == end)
+
+        draft.endDay = nil
+        let shortened = try await client.update(renamed, to: draft)
+        #expect(ActivityServer.body(try #require(server.requests.last))["end_date"] == .null)
+        #expect(shortened.value.endDate == nil)
+    }
+
     @Test func aTitleEditSendsTheServersOwnKeysAndKeepsTheParticipants() async throws {
         let server = ActivityServer(activities: [hike()], contacts: people)
         let (client, base, fresh) = try await opened(server)
@@ -228,6 +280,18 @@ private func opened(_ server: ActivityServer) async throws -> (MeerkatClient, Se
             "description": .string(""), "contact_ids": .array([.integer(3), .integer(4)]),
         ])
         #expect(ActivityResource.draft(of: created.value) == draft)
+    }
+
+    @Test func aNewActivitySendsItsEndDate() async throws {
+        let server = ActivityServer(activities: [], contacts: people, release: .v2)
+        var trip = draft
+        trip.endDay = CalendarDay(2026, 12, 22)
+
+        let created = try await server.client().create(ActivityResource.self, trip, in: .contact(alice), knownKeys: [])
+
+        #expect(ActivityServer.body(server.requests[0])["end_date"] == .string("2026-12-22T00:00:00Z"))
+        #expect(ActivityResource.draft(of: created.value) == trip)
+        #expect(try await server.client().activities() == [created.value])
     }
 
     @Test func aTimedOutPostThatLandedIsFoundInTheAnchorsListWithoutPostingAgain() async throws {
