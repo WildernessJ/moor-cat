@@ -342,10 +342,12 @@ import Testing
 
     /// Meerkat 1.8.0's `DeleteContactCascade`, as Bob's delete leaves the others' pages.
     @Test func removingAPersonUnlinksTheirTiesAndKeepsSharedActivities() throws {
+        let marriage = Period(start: .year(2010), end: .ended(.month(year: 2018, month: 6)))
         let directory = Directory(
             people: [person(1, "Alice"), person(2, "Bob"), person(3, "Carol")],
             rows: [
-                row(10, owner: 1, "Spouse", linked: 2, name: "Robert", birthday: "1980-02-03", gender: "male"),
+                RelationshipRow(id: 10, owner: id(1), label: "Spouse", linked: id(2), name: "Robert",
+                                birthday: PartialDate(meerkat: "1980-02-03"), gender: "male", period: marriage),
                 row(11, owner: 2, "Child", linked: 3, name: "Carol"),
                 row(12, owner: 2, "Friend", name: "Dan"),
                 row(13, owner: 3, "Parent", linked: 1, name: "Alice"),
@@ -368,6 +370,7 @@ import Testing
             #expect(alice.outgoing.map(\.other) == [.unlinked(name: "Robert", birthday: PartialDate(meerkat: "1980-02-03"),
                                                               gender: "male")])
             #expect(alice.outgoing.map(\.caption) == ["Spouse"])
+            #expect(alice.outgoing.map(\.period) == [marriage])
             #expect(removed.page(for: id(3))?.incoming.isEmpty == true, "Bob's own row to Carol is gone")
             #expect(removed.rows.map(\.id) == [10, 13], "Bob's own rows are gone")
             #expect(alice.activities.map(\.id) == [22, 20])

@@ -659,6 +659,9 @@ private struct WireRelationship: Decodable {
     let type: String
     let gender: String
     let birthday: String
+    /// Absent before Meerkat 2.0, as `end_date` is.
+    let start_date: String?
+    let end_date: String?
     let contact_id: UInt
     let related_contact_id: UInt?
 }
@@ -904,7 +907,8 @@ private extension RelationshipRow {
             linked: wire.related_contact_id.flatMap { $0 == 0 ? nil : ContactID(rawValue: $0) },
             name: wire.name,
             birthday: PartialDate(meerkat: wire.birthday),
-            gender: wire.gender
+            gender: wire.gender,
+            period: Period(meerkatStart: wire.start_date ?? "", end: wire.end_date ?? "")
         )
     }
 }

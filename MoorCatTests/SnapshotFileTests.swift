@@ -84,6 +84,21 @@ import Testing
         #expect(restored.directory.page(for: ada.id)?.person.details == Sample.fullDetails)
     }
 
+    @Test func roundTripKeepsRelationshipDates() throws {
+        let periods = [("2010", "2018-06"), ("2018-06-05", ""), ("", "someday"), ("", "")]
+            .map { Period(meerkatStart: $0, end: $1) }
+        let rows = periods.enumerated().map { index, period in
+            RelationshipRow(id: UInt(index), owner: ContactID(rawValue: 1), label: "Friend", linked: nil, name: "Kim",
+                            birthday: nil, period: period)
+        }
+        let key = SnapshotKey(Sample.credentials)
+
+        let restored = try SnapshotFile.open(
+            try SnapshotFile.seal(Sample.snapshot(Directory(people: [Sample.person(1, "Alice")], rows: rows)), key: key), key: key)
+
+        #expect(restored.directory.rows.map(\.period) == periods)
+    }
+
     @Test func roundTripKeepsTheJournal() throws {
         let journal = Journal([
             Note(id: 70, date: Date(timeIntervalSince1970: 1_796_157_657.746), content: "Walked to the moor.\n\nRain."),

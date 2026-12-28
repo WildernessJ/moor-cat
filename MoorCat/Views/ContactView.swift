@@ -55,6 +55,7 @@ struct ContactView: View {
                 model.canEdit ? { relationshipEditor = model.editor($0) } : nil
             let openJob: ((EditTarget<JobResource>) -> Void)? = model.canEdit ? { jobEditor = model.editor($0) } : nil
             let birthday = settings.shownBirthday(page.person.birthday)
+            let today = CalendarDay(.now, in: .current)
             List {
                 Section {
                     header(page.person, birthday: birthday)
@@ -74,7 +75,8 @@ struct ContactView: View {
                             tie.direction == .outgoing ? { open(.existing(RelationshipKey(owner: id, id: tie.rowID))) } : nil
                         }
                         TieRow(tie: tie, gender: settings.shownGender(tie.other.gender),
-                               birthday: settings.shownBirthday(tie.other.birthday), edit: edit)
+                               birthday: settings.shownBirthday(tie.other.birthday),
+                               dates: tie.period.caption(today: today), edit: edit)
                     }
                     if let openRelationship {
                         Button("Add Relationship", systemImage: "plus") { openRelationship(.new(in: id)) }
@@ -89,7 +91,7 @@ struct ContactView: View {
                         DetailSectionView(section: section)
                     }
                 }
-                ReminderSection(rows: reminderRows(for: page.person, today: CalendarDay(.now, in: .current)),
+                ReminderSection(rows: reminderRows(for: page.person, today: today),
                                 contact: id, open: openReminder, completion: $completion)
                 if let reminderHistory {
                     ReminderHistorySection(history: reminderHistory,
@@ -574,6 +576,7 @@ private struct TieRow: View {
     let tie: Tie
     let gender: String?
     let birthday: PartialDate?
+    let dates: String?
     /// Opens the editor. A tap on a linked tie opens the contact, so its editor is a swipe away.
     let edit: (() -> Void)?
 
@@ -607,6 +610,11 @@ private struct TieRow: View {
                 .font(.subheadline)
                 .foregroundStyle(Color.secondary)
             Text(tie.other.displayName)
+            if let dates {
+                Text(dates)
+                    .font(.footnote)
+                    .foregroundStyle(Color.secondary)
+            }
             if let birthday {
                 Label(birthday.formatted(), systemImage: "gift")
                     .font(.footnote)

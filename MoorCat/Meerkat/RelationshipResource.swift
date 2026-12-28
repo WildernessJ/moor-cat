@@ -17,9 +17,12 @@ struct RelationshipDraft: Equatable, Sendable {
     /// Meerkat's raw value: "", male, female, other or prefer_not_to_say.
     var gender: String
     var birthday: PartialDate?
+    /// `.ended(nil)` only when the opened row's end is no date. It is never sent.
+    var period: Period
 
     /// What Meerkat's web UI stores for a linked person: the contact's name, and no gender or
-    /// birthday, which the page reads from the contact. Unlinking later keeps the name to edit.
+    /// birthday, which the page reads from the contact. The dates are the relationship's own and stay.
+    /// Unlinking later keeps the name to edit.
     mutating func link(to person: Person) {
         linked = person.id
         // The web UI's `contactDisplayName`: first and last name, no nickname.
@@ -68,7 +71,7 @@ enum RelationshipResource: EditableResource {
         Set(snapshot.directory.rows.filter { $0.owner == owner }.map(key(of:)))
     }
 
-    /// A birthday that isn't a real date reads as none, as on the contact page. Saving never
+    /// Meerkat 1.8.0 sends no dates. A birthday that isn't a real date reads as none, as on the contact page. Saving never
     /// clears it by accident: `edits` leaves an untouched birthday out, so the server's own string
     /// goes back.
     static func parse(_ record: JSONObject) -> RelationshipRow? {
@@ -85,17 +88,19 @@ enum RelationshipResource: EditableResource {
         case .integer(let id) where id > 0: linked = ContactID(rawValue: UInt(id))
         default: return nil
         }
+        func date(_ key: String) -> String { if case .string(let date)? = record[key] { date } else { "" } }
         return RelationshipRow(id: UInt(id), owner: ContactID(rawValue: UInt(owner)), label: label, linked: linked,
-                               name: name, birthday: PartialDate(meerkat: birthday), gender: gender)
+                               name: name, birthday: PartialDate(meerkat: birthday), gender: gender,
+                               period: Period(meerkatStart: date("start_date"), end: date("end_date")))
     }
 
     static func draft(of value: RelationshipRow) -> RelationshipDraft {
         RelationshipDraft(label: value.label, linked: value.linked, name: value.name, gender: value.gender,
-                          birthday: value.birthday)
+                          birthday: value.birthday, period: value.period)
     }
 
     static func newDraft(today _: Date) -> RelationshipDraft {
-        RelationshipDraft(label: "", linked: nil, name: "", gender: "", birthday: nil)
+        RelationshipDraft(label: "", linked: nil, name: "", gender: "", birthday: nil, period: .undated)
     }
 
     static func edits(_ draft: RelationshipDraft, from base: RelationshipDraft) -> JSONObject {
@@ -103,9 +108,13 @@ enum RelationshipResource: EditableResource {
         return wire(draft).filter { old[$0.key] != $0.value }
     }
 
-    static func newRecord(_ draft: RelationshipDraft, in _: ContactID) -> JSONObject { wire(draft) }
+    /// Dates that are not set are left out: Meerkat 1.8.0 has no keys for them.
+    static func newRecord(_ draft: RelationshipDraft, in _: ContactID) -> JSONObject {
+        wire(draft).filter { !["start_date", "end_date"].contains($0.key) || $0.value != .string("") }
+    }
 
-    /// In form order, top to bottom.
+    /// In form order, top to bottom. Meerkat's rule for a future end shows through its 400; the
+    /// pickers don't offer one.
     static func problems(_ draft: RelationshipDraft) -> [String] {
         var problems: [String] = []
         if isBlank(draft.label) { problems.append("Choose or type a relationship.") }
@@ -116,6 +125,7 @@ enum RelationshipResource: EditableResource {
         if draft.name.unicodeScalars.count > nameLimit {
             problems.append("A name can hold up to \(nameLimit.formatted()) characters.")
         }
+        if draft.period.endsBeforeItStarts { problems.append("A relationship can’t end before it starts.") }
         return problems
     }
 
@@ -132,13 +142,21 @@ enum RelationshipResource: EditableResource {
         Locator.List(path: "contacts/\(owner.rawValue)/relationships", itemsKey: "relationships", paged: false)
     }
 
-    /// Every key of Meerkat's `RelationshipInput`.
+    /// Every key of Meerkat's `RelationshipInput` the draft can say. An end that is no date is left
+    /// out, so it never goes as "", which would take the end away.
     private static func wire(_ draft: RelationshipDraft) -> JSONObject {
-        [
+        var wire: JSONObject = [
             "type": .string(draft.label), "name": .string(draft.name), "gender": .string(draft.gender),
             "birthday": .string(draft.birthday?.meerkatString ?? ""),
             "related_contact_id": draft.linked.map { .integer(Int64($0.rawValue)) } ?? .null,
+            "start_date": .string(draft.period.start?.meerkatString ?? ""),
         ]
+        switch draft.period.end {
+        case .current: wire["end_date"] = .string("")
+        case .ended(let end?): wire["end_date"] = .string(end.meerkatString)
+        case .ended(nil): break
+        }
+        return wire
     }
 
     private static func isBlank(_ text: String) -> Bool {

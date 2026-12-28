@@ -123,13 +123,14 @@ struct RelationshipRow: Hashable, Sendable {
     let id: UInt
     let owner: ContactID
     let label: String
-    let linked: ContactID?
+    var linked: ContactID?
     /// The row's own copies. Meerkat does not keep them in sync with a linked contact, so they
     /// are shown only for unlinked people or a link that points outside the snapshot.
     let name: String
     let birthday: PartialDate?
     /// Meerkat's raw value: "", male, female, other or prefer_not_to_say.
     var gender = ""
+    let period: Period
 }
 
 enum RelatedPerson: Hashable, Sendable {
@@ -174,6 +175,7 @@ struct Tie: Identifiable, Hashable, Sendable {
     let direction: Direction
     let label: String
     let other: RelatedPerson
+    let period: Period
 
     var id: ID { ID(direction: direction, rowID: rowID) }
 
@@ -325,13 +327,15 @@ struct Directory: Sendable {
         guard let person = peopleByID[id] else { return nil }
         let ownRows = outgoingByOwner[id] ?? []
         let outgoing = ownRows.map { row in
-            Tie(rowID: row.id, direction: .outgoing, label: row.label, other: resolve(row.linked, row))
+            Tie(rowID: row.id, direction: .outgoing, label: row.label, other: resolve(row.linked, row),
+                period: row.period)
         }
         let namedByOutgoingRows = Set(ownRows.compactMap(\.linked))
         let incoming = (incomingByTarget[id] ?? [])
             .filter { !namedByOutgoingRows.contains($0.owner) }
             .map { row in
-                Tie(rowID: row.id, direction: .incoming, label: row.label, other: resolve(row.owner, row))
+                Tie(rowID: row.id, direction: .incoming, label: row.label, other: resolve(row.owner, row),
+                    period: row.period)
             }
         let activities = (activitiesByParticipant[id] ?? []).map { entry($0, excluding: id) }
         return ContactPage(person: person, outgoing: outgoing, incoming: incoming, activities: activities)
@@ -446,15 +450,16 @@ struct Directory: Sendable {
         Directory(people: people, rows: rows.filter { $0.id != id }, activities: activities)
     }
 
-    /// The directory after Meerkat 1.8.0 deletes the contact (`DeleteContactCascade`): the person
+    /// The directory after Meerkat deletes the contact (`DeleteContactCascade`): the person
     /// and their own rows go, other contacts' rows to them stay unlinked with their own name,
-    /// birthday and gender, and every activity stays without them. Their notes, reminders and jobs
+    /// birthday, gender and dates, and every activity stays without them. Their notes, reminders and jobs
     /// go with the person. Idempotent; an unknown id changes nothing.
     func removingPerson(_ id: ContactID) -> Directory {
         let rows = rows.filter { $0.owner != id }.map { row in
             guard row.linked == id else { return row }
-            return RelationshipRow(id: row.id, owner: row.owner, label: row.label, linked: nil, name: row.name,
-                                   birthday: row.birthday, gender: row.gender)
+            var row = row
+            row.linked = nil
+            return row
         }
         let activities = activities.map { activity in
             guard activity.participants.contains(id) else { return activity }

@@ -95,6 +95,19 @@ struct RelationshipEditorSheet: View {
                     PartialDateRows(title: "Birthday", date: $editor.draft.birthday, id: "relationship-birthday")
                 }
             }
+            if settings.release == .v2 {
+                Section("Start") {
+                    PeriodDateRows(title: "Start Date", date: $editor.draft.period.start, id: "relationship-start")
+                }
+                Section("End") {
+                    if editor.draft.period.end == .ended(nil) {
+                        LabeledContent("End Date", value: "Unknown")
+                        Button("Remove End Date", role: .destructive) { editor.draft.period.end = .current }
+                    }
+                    PeriodDateRows(title: "End Date", date: endDate, id: "relationship-end",
+                                   latest: CalendarDay(.now, in: .current))
+                }
+            }
             if !editor.isNew {
                 Section {
                     Button("Delete Relationship", role: .destructive) { confirmingDelete = true }
@@ -103,6 +116,12 @@ struct RelationshipEditorSheet: View {
             }
         }
         .disabled(!editor.isEditable)
+    }
+
+    /// Nil when there is no end, or an end that is no date.
+    private var endDate: Binding<PeriodDate?> {
+        Binding(get: { if case .ended(let date) = editor.draft.period.end { date } else { nil } },
+                set: { date in editor.draft.period.end = date.map { .ended($0) } ?? .current })
     }
 
     @ViewBuilder private func linkedPerson(_ id: ContactID) -> some View {

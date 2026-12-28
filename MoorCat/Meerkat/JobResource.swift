@@ -105,8 +105,8 @@ enum JobResource: EditableResource {
         switch draft.end {
         case .current: break
         case .ended(nil): problems.append("Choose an end date, or turn on Current Job.")
-        case .ended(let end?):
-            if let start = draft.start, end.lastDay < start.firstDay {
+        case .ended:
+            if Period(start: draft.start, end: draft.end).endsBeforeItStarts {
                 problems.append("A job can’t end before it starts.")
             }
         }

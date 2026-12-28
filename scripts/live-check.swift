@@ -891,7 +891,7 @@ struct LiveCheck {
         }
         var draft = RelationshipDraft(label: "Friend", linked: nil,
                                       name: "Moor Cat live-check \(Date.now.formatted(.iso8601))", gender: "other",
-                                      birthday: PartialDate(meerkat: "--02-29"))
+                                      birthday: PartialDate(meerkat: "--02-29"), period: .undated)
         try? await Task.sleep(for: pause)
         let created = try await client.create(RelationshipResource.self, draft, in: owner, knownKeys: known)
         made(created.key)
@@ -1473,7 +1473,7 @@ struct LiveCheck {
         try? await Task.sleep(for: pause)
         let test = try await client.fetch(ContactResource.self, id).value
         var rowDraft = RelationshipDraft(label: "Friend", linked: nil, name: "", gender: "other",
-                                         birthday: PartialDate(meerkat: "--02-29"))
+                                         birthday: PartialDate(meerkat: "--02-29"), period: .undated)
         rowDraft.link(to: test)
         try? await Task.sleep(for: pause)
         let row = try await client.create(RelationshipResource.self, rowDraft, in: other.id,

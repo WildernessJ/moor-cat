@@ -48,6 +48,30 @@ enum PeriodEnd: Hashable, Sendable {
     }
 }
 
+/// When a relationship began and ended. From Meerkat 2.0; 1.8.0 has no dates on a relationship.
+struct Period: Hashable, Sendable {
+    /// Nil is no start, and also a stored start that is no date.
+    var start: PeriodDate?
+    var end: PeriodEnd
+
+    static let undated = Period(start: nil, end: .current)
+
+    init(start: PeriodDate?, end: PeriodEnd) {
+        self.start = start
+        self.end = end
+    }
+
+    init(meerkatStart start: String, end: String) {
+        self.init(start: PeriodDate(meerkat: start), end: PeriodEnd(meerkat: end))
+    }
+
+    /// Meerkat refuses such a period. A date that can't be read is before nothing.
+    var endsBeforeItStarts: Bool {
+        guard let start, case .ended(let end?) = end else { return false }
+        return end.lastDay < start.firstDay
+    }
+}
+
 /// The bounds Meerkat compares a period's dates with: a start counts from the first day of its period,
 /// an end to the last.
 extension PeriodDate {

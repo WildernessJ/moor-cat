@@ -261,12 +261,7 @@ private struct StoredJob: Codable {
     let id: UInt
     let organization, department, jobTitle, role, notes: String
     let start: String?
-    let end: End
-
-    enum End: Codable {
-        case current
-        case ended(String?)
-    }
+    let end: StoredPeriodEnd
 
     init(_ job: Job) {
         id = job.id
@@ -276,19 +271,31 @@ private struct StoredJob: Codable {
         role = job.role
         notes = job.notes
         start = job.start?.meerkatString
-        end = switch job.end {
+        end = StoredPeriodEnd(job.end)
+    }
+
+    func job() throws -> Job {
+        Job(id: id, organization: organization, department: department, jobTitle: jobTitle, role: role,
+            start: try parsePeriodDate(start), end: try end.end(), notes: notes)
+    }
+}
+
+private enum StoredPeriodEnd: Codable {
+    case current
+    case ended(String?)
+
+    init(_ end: PeriodEnd) {
+        self = switch end {
         case .current: .current
         case .ended(let date): .ended(date?.meerkatString)
         }
     }
 
-    func job() throws -> Job {
-        let end: PeriodEnd = switch self.end {
+    func end() throws -> PeriodEnd {
+        switch self {
         case .current: .current
         case .ended(let date): .ended(try parsePeriodDate(date))
         }
-        return Job(id: id, organization: organization, department: department, jobTitle: jobTitle, role: role,
-                   start: try parsePeriodDate(start), end: end, notes: notes)
     }
 }
 
@@ -361,6 +368,8 @@ private struct StoredRow: Codable {
     let name: String
     let birthday: String?
     let gender: String
+    let start: String?
+    let end: StoredPeriodEnd
 
     init(_ row: RelationshipRow) {
         id = row.id
@@ -370,12 +379,14 @@ private struct StoredRow: Codable {
         name = row.name
         birthday = row.birthday?.meerkatString
         gender = row.gender
+        start = row.period.start?.meerkatString
+        end = StoredPeriodEnd(row.period.end)
     }
 
     func row() throws -> RelationshipRow {
         RelationshipRow(id: id, owner: ContactID(rawValue: owner), label: label,
                         linked: linked.map { ContactID(rawValue: $0) }, name: name, birthday: try parse(birthday),
-                        gender: gender)
+                        gender: gender, period: Period(start: try parsePeriodDate(start), end: try end.end()))
     }
 }
 

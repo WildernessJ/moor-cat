@@ -7,6 +7,20 @@ extension FieldSettings {
     }
 }
 
+extension RelationshipRow {
+    init(id: UInt, owner: ContactID, label: String, linked: ContactID?, name: String, birthday: PartialDate?,
+         gender: String = "") {
+        self.init(id: id, owner: owner, label: label, linked: linked, name: name, birthday: birthday, gender: gender,
+                  period: .undated)
+    }
+}
+
+extension RelationshipDraft {
+    init(label: String, linked: ContactID?, name: String, gender: String, birthday: PartialDate?) {
+        self.init(label: label, linked: linked, name: name, gender: gender, birthday: birthday, period: .undated)
+    }
+}
+
 extension ContactDetails {
     /// Details as Meerkat 1.8.0 sends them, with no pronouns and no note.
     init(
@@ -48,16 +62,20 @@ enum Fixture {
         return base.merging(details) { _, new in new }
     }
 
+    /// `start` and `end` are the dates that Meerkat 2.0 adds; 1.8.0 sends neither key.
     static func relationship(
         _ id: Int, owner: Int, type: String, name: String, linked: Int? = nil, birthday: String = "",
-        gender: String = ""
+        gender: String = "", start: String? = nil, end: String? = nil
     ) -> [String: Any] {
-        [
+        var row: [String: Any] = [
             "ID": id, "CreatedAt": "2026-12-01T21:38:05.85206637Z",
             "UpdatedAt": "2026-12-01T21:38:05.85206637Z", "DeletedAt": NSNull(),
             "name": name, "type": type, "gender": gender, "birthday": birthday, "contact_id": owner,
             "related_contact_id": linked.map { $0 as Any } ?? NSNull(),
         ]
+        if let start { row["start_date"] = start }
+        if let end { row["end_date"] = end }
+        return row
     }
 
     static func job(
