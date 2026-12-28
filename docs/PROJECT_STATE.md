@@ -1,6 +1,6 @@
 # Project State — Moor Cat
 
-_Last updated: 2026-12-27_
+_Last updated: 2026-12-28_
 
 ## Live now
 - 1.0.0 is Waiting for Review (submitted 2026-12-20, checked 2026-12-27): build
@@ -8,6 +8,12 @@ _Last updated: 2026-12-27_
   approval. Not offered in China mainland or France (ADR-0006). App Review signs in to a demo
   server; its details are only in `CLAUDE.local.md`. The no-VPN answer is in App Review Notes
   (CLAUDE.md, Release).
+- Meerkat 2.0.0 and 2.0.1 came out 2026-12-27. Build 1.0.0, the one in review, cannot refresh
+  against them: 2.0 has no contact `anniversary` key (#150). `main` has the fix.
+- The fix for 1.0.0 is on the local branch `fix/1.0.0-meerkat-2` (worktree
+  `.worktrees/anniversary-1.0`), not pushed or uploaded: `v1.0.0` plus #150, and the test-only
+  fixes for #138 and #148. Checked 2026-12-27: 563 unit tests; on 2.0.1, live-check with writes
+  (0 mismatches) and the four live UI tests; on 1.8.0, the family UI test.
 - The repo is public (2026-12-19). CI (`.github/workflows/test.yml`, `xcode-27` runner, Xcode
   27.3, XcodeGen 2.49.1) runs project drift, `make test-build` and `make test` on each pull request
   and push to `main`. Ruleset "Main": pull request, squash only, `test` required; the repository
@@ -22,8 +28,8 @@ _Last updated: 2026-12-27_
   ADR-0021, snapshot format 14); Change Password in Settings (#162); Birthdays and Reminders widgets
   for the Home Screen and the Lock Screen (#143, ADR-0022), checked by Jason on
   the phone 2026-12-27, Lock Screen, restart and VoiceOver included.
-- Supported Meerkat: 1.8.0 and later (ADR-0012). Upstream merges into `main` daily; no release
-  after 1.8.0 as of 2026-12-23.
+- Supported Meerkat: 1.8.0 and later (ADR-0012). The latest release is 2.0.1.
+- Meerkat 2.0.1 test server: a throwaway container with 68 made-up contacts (`CLAUDE.local.md`).
 - Upstream `main` test server (ADR-0019; access in `CLAUDE.local.md`): runs `main` at `8f12585`,
   rebuilt by hand 2026-12-23. The app works with it since #150; build 1.0.0 cannot refresh against
   it. Read-only live-check 2026-12-23: 1,009 contacts, 0 mismatches.
@@ -34,28 +40,36 @@ _Last updated: 2026-12-27_
 
 ## Next up
 Jason, 2026-12-18: ship the public 1.0, whatever upstream does. Do the groups in order.
-1. Approval: when App Review answers, record it on `[session]` #29 and close it. On approval, run
-   `gh release edit v1.0.0 --prerelease=false`, close `[session]` #120, Jason releases 1.0 in App
-   Store Connect, and tear down the demo server (`CLAUDE.local.md`). On rejection, fix and resubmit.
-2. iOS integration (Later): `[pstack]` #142 App Intents first (they can run in the app's own process,
+1. **Decide first** 1.0 and Meerkat 2.0: does the fixed 1.0.0 build (branch `fix/1.0.0-meerkat-2`)
+   replace the one in review? To replace it: push the branch, `make testflight` from it, a phone
+   check, then Jason swaps the build in App Store Connect, and the `v1.0.0` tag and pre-release
+   move to the new commit. If Apple approves the present build first, it still fails on Meerkat 2.0.
+   Then `[session]` #29 record App Review's answer, and `[session]` #120 on approval
+   (`gh release edit v1.0.0 --prerelease=false`, Jason releases, tear down the demo server).
+2. Meerkat 2.0 support: `[session]` #85 first (API reference at the tag, new fields, and two calls
+   for Jason: how the app detects 2.0, and the oldest supported version); then `[pstack]` #152 trash
+   and delete wording; `[pstack]` #151 life events.
+3. More from Meerkat 2.0: `[pstack]` #145 device sign-in, `[session]` #114 remove a profile photo,
+   `[pstack]` #153 gifts, `[pstack]` #154 smaller parity items.
+4. iOS integration (Later): `[pstack]` #142 App Intents first (they can run in the app's own process,
    so they may not need the widgets' App Group, ADR-0022); then `[pstack]` #140 Spotlight and
    `[session]` #141 share a contact card.
-3. Accessibility (Later, low priority): `[pstack]` #139, with an appearance setting.
-4. Parity group C (later or never): `[session]` #126, the audit list. Split an item out when it is next.
+5. Accessibility (Later, low priority): `[pstack]` #139, with an appearance setting.
+6. Parity group C (later or never): `[session]` #126, the audit list. Split an item out when it is next.
 
 ## Holds
 - The 1.1 release: every issue in the milestone is closed, but no issue covers the release itself
   (new screenshots, version number, TestFlight build). Jason decides when; 1.0 is still in review.
-- The next Meerkat release. Build each against the release tag, not `main` (ADR-0019). `[session]`
-  #85 is the checklist: new fields, release checks, and Jason's calls on feature detection and the
-  oldest supported version. `[pstack]` #151 life events, `[pstack]` #152 trash and delete wording,
-  `[pstack]` #153 gifts, `[pstack]` #154 smaller parity items, `[pstack]` #145 device sign-in,
-  `[session]` #114 remove a profile photo.
 - Ask upstream to add life events and gifts to `includes=` on `GET /contacts` (#151): not asked yet.
+  2.0.1 does not have them, so the snapshot would need one more request for each contact.
 - `[session]` #90 seed-dev diary text for journal notes: waits for the next dev reseed.
-- Jason's own Meerkat use (off Baikal) waits on a release with upstream #365 and #366.
+- Jason's own Meerkat use (off Baikal): it waited on a release with upstream #365 and #366. 2.0 has
+  both; Jason decides when.
 
 ## Unverified
+- On Meerkat 2.0, `main` itself has not run: live-check and the live UI test ran only from the 1.0.0
+  fix branch. An edit of an activity that has an `end_date` should keep it (read in the code, not
+  tried). Until #151 the app shows no anniversaries there.
 - Widgets (#143): no signed Release build yet. The first `make testflight` must register the App Group
   `group.org.holdy.moorcat` and the id `org.holdy.moorcat.widgets`. A tap on a contact that the app no
   longer holds was read in the code, not tried.

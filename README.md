@@ -96,7 +96,7 @@ The screenshots show made-up people from a test server.
   in the web app.
 
 - **No way to remove a profile photo.** Meerkat 1.8.0 can replace a photo but not remove it,
-  in its API or its web app. A later Meerkat release adds this.
+  in its API or its web app. Meerkat 2.0 adds this; the app does not use it yet.
 - **Single sign-on (OIDC) accounts paste a token.** Meerkat's OIDC sign-in is made for its web
   app, so an OIDC account signs in to Moor Cat with an API token from Meerkat's settings
   ([meerkat-crm#348](https://github.com/meerkatcrm/meerkat-crm/issues/348)). An account that signs

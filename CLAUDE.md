@@ -159,10 +159,10 @@ WildernessJ/moor-cat (public since 2026-12-19); MIT license (ADR-0001). Meant fo
 - API reference for Meerkat 1.8.0: `docs/meerkat-api-1.8.0.md`, read from Meerkat's source.
   The app supports Meerkat 1.8.0 and later (ADR-0012). It refuses an older server when the
   `/users/me` reply has no `hide_empty_contact_fields` key.
-- Meerkat's `docs/openapi.json` documents only notes. For other endpoints, read Meerkat's source
+- At 1.8.0, Meerkat's `docs/openapi.json` documents only notes; from 2.0.0 it describes the whole
+  REST API. For what it leaves out, read Meerkat's source
   (MIT), mainly `backend/routes/routes.go` and its handlers. Code copied from Meerkat keeps its
-  MIT notice. A fresh clone is on `main`, which has routes that no release has (such as
-  `DELETE /contacts/:id/profile_picture`, 2026-12-09). Run `git checkout v<ver>` before you read
+  MIT notice. A fresh clone is on `main`, which can have routes that no release has. Run `git checkout v<ver>` before you read
   the source, and check the oldest supported tag as well.
 - Layouts that change at large text sizes: use `dynamicTypeSize.isAccessibilitySize` with
   `AnyLayout`, not `ViewThatFits`. Text that can wrap always "fits", so `ViewThatFits` picks the
