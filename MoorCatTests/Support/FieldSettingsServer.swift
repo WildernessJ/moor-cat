@@ -2,7 +2,7 @@ import Foundation
 import Synchronization
 @testable import MoorCat
 
-/// Meerkat 1.8.0's three field settings of one account over an in-memory copy, plus the contacts a
+/// Meerkat's three field settings of one account over an in-memory copy, plus the contacts a
 /// refresh reads. As Meerkat's handlers do:
 /// - `GET /users/me` sends `enabled_contact_fields` and `custom_field_names`, null when never set.
 /// - Each PATCH replaces its whole setting, checks no field key, and replies with the new value.
@@ -12,6 +12,7 @@ final class FieldSettingsServer: Sendable {
         -> StubServer.Reply
 
     struct Stored: Sendable {
+        var release = MeerkatRelease.v1
         var enabled: [String]?
         var names: [String]?
         var hidesEmpty = false
@@ -42,7 +43,7 @@ final class FieldSettingsServer: Sendable {
                 let refused = StubServer.Reply(status: 400, body: Fixture.error("VALIDATION_ERROR", "Request validation failed"))
                 switch route {
                 case "GET users/me":
-                    return .init(status: 200, body: Fixture.user(enabledFields: stored.enabled, customFieldNames: stored.names,
+                    return .init(status: 200, body: Fixture.user(stored.release, enabledFields: stored.enabled, customFieldNames: stored.names,
                                                                  hideEmptyFields: stored.hidesEmpty))
                 case "PATCH users/enabled-contact-fields":
                     guard let fields = strings("fields", max: 50) else { return refused }

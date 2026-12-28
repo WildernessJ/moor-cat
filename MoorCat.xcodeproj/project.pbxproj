@@ -86,6 +86,7 @@
 		785F8058DF1BB201F754E0F8 /* SnapshotFile.swift in Sources */ = {isa = PBXBuildFile; fileRef = 95050D893A9B8DB693269D00 /* SnapshotFile.swift */; };
 		787BCE1CFB89C0B5071D0493 /* PartialDate+Formatted.swift in Sources */ = {isa = PBXBuildFile; fileRef = 593F31250E7ABCBC1B394733 /* PartialDate+Formatted.swift */; };
 		8021FF11761F2D58FF0154BD /* ParticipantChoices.swift in Sources */ = {isa = PBXBuildFile; fileRef = 68F14AA795D110355B3E0B37 /* ParticipantChoices.swift */; };
+		8036C1AE710A99758CEFA2BA /* MeerkatRelease.swift in Sources */ = {isa = PBXBuildFile; fileRef = 574529D74A9290C6887568C4 /* MeerkatRelease.swift */; };
 		82F355F3981DBC6388F9F248 /* TimelineTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F2A6B0C7870B169B5C3DD4F3 /* TimelineTests.swift */; };
 		85A090122C114379F580EC73 /* NoteServer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 31ECCDB7F992EC6EB7236868 /* NoteServer.swift */; };
 		86E2FD618CE694EDF085430B /* StubServer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9ED3CB66FC3C8C581E59436D /* StubServer.swift */; };
@@ -241,6 +242,7 @@
 		51C2C3E6C3C5400EB72D5DF0 /* RecordCompleterTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecordCompleterTests.swift; sourceTree = "<group>"; };
 		536B56805B29BB663DD14080 /* HostNameTextTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HostNameTextTests.swift; sourceTree = "<group>"; };
 		55E1D0DCBF55CA46175273F9 /* SignInView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SignInView.swift; sourceTree = "<group>"; };
+		574529D74A9290C6887568C4 /* MeerkatRelease.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MeerkatRelease.swift; sourceTree = "<group>"; };
 		593F31250E7ABCBC1B394733 /* PartialDate+Formatted.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PartialDate+Formatted.swift"; sourceTree = "<group>"; };
 		5988131948232DFA862891BA /* FieldSettingsEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FieldSettingsEditor.swift; sourceTree = "<group>"; };
 		59A4356496FCE19F61877F2A /* ContactListView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContactListView.swift; sourceTree = "<group>"; };
@@ -426,6 +428,7 @@
 				CA40A2152A925A47A832C700 /* Directory.swift */,
 				2B7D8B24D4ACC7EEF85130A2 /* Employment.swift */,
 				877CD585C2305C30FF3DAB12 /* MapsApp.swift */,
+				574529D74A9290C6887568C4 /* MeerkatRelease.swift */,
 				A2B01F8130327EC592470FA1 /* PartialDate.swift */,
 				68F14AA795D110355B3E0B37 /* ParticipantChoices.swift */,
 				13F25D25465A45C24F5851B1 /* PeriodDate.swift */,
@@ -815,6 +818,7 @@
 				DC99CEC0982DD20E28CD13D8 /* KeychainItem.swift in Sources */,
 				885014CF1D5C080AC3C14F0F /* MapsApp.swift in Sources */,
 				5D58F1E60C9E33780D13E113 /* MeerkatClient.swift in Sources */,
+				8036C1AE710A99758CEFA2BA /* MeerkatRelease.swift in Sources */,
 				411488EB971BAA651B811B8A /* MeerkatWrites.swift in Sources */,
 				E472F52F4050392299496495 /* MoorCatApp.swift in Sources */,
 				245690903BD5D5B5DB8E55CC /* NoteEditorSheet.swift in Sources */,

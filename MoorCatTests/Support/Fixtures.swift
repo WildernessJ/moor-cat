@@ -1,4 +1,11 @@
 import Foundation
+@testable import MoorCat
+
+extension FieldSettings {
+    init(enabled: Set<ContactField>, customFieldNames: [String], hidesEmpty: Bool = false, on release: MeerkatRelease = .v1) {
+        self.init(release: release, enabled: enabled, customFieldNames: customFieldNames, hidesEmpty: hidesEmpty)
+    }
+}
 
 enum Fixture {
     static func contact(
@@ -115,7 +122,7 @@ enum Fixture {
     ])
 
     /// `hideEmptyFields: nil` leaves the key out, as before Meerkat 1.8.0.
-    static func user(enabledFields: [String]? = nil, customFieldNames: [String]? = nil,
+    static func user(_ release: MeerkatRelease = .v1, enabledFields: [String]? = nil, customFieldNames: [String]? = nil,
                      hideEmptyFields: Bool? = false) -> Data {
         var body: [String: Any] = [
             "id": 1, "username": "jason", "email": "", "language": "en", "date_format": "iso",
@@ -123,6 +130,10 @@ enum Fixture {
             "enabled_contact_fields": enabledFields.map { $0 as Any } ?? NSNull(),
         ]
         if let hideEmptyFields { body["hide_empty_contact_fields"] = hideEmptyFields }
+        if release == .v2 {
+            body["hidden_contact_tabs"] = [String]()
+            body["self_contact_id"] = NSNull()
+        }
         return json(body)
     }
 

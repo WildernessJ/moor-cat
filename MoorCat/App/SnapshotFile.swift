@@ -53,7 +53,7 @@ struct SnapshotFile: Sendable {
     // The header is the authenticated data, so an edited header fails like any other damage.
     // Bump the version when a Stored type changes shape (convention, not enforced: a new optional
     // field would read old files without complaint).
-    private static let formatVersion: UInt16 = 14
+    private static let formatVersion: UInt16 = 15
     private static let header = Data("MCSNAP".utf8) + withUnsafeBytes(of: formatVersion.bigEndian) { Data($0) }
 
     static func seal(_ snapshot: Snapshot, key: SnapshotKey) throws -> Data {
@@ -85,7 +85,7 @@ private struct StoredSnapshot: Codable {
     let enabledFields: [String]
     let customFieldNames: [String]
     let hidesEmptyFields: Bool
-    let hasAnniversary: Bool
+    let release: Int
 
     init(_ snapshot: Snapshot) {
         fetchedAt = snapshot.fetchedAt
@@ -96,7 +96,7 @@ private struct StoredSnapshot: Codable {
         enabledFields = snapshot.fieldSettings.enabled.map(\.rawValue).sorted()
         customFieldNames = snapshot.fieldSettings.customFieldNames
         hidesEmptyFields = snapshot.fieldSettings.hidesEmpty
-        hasAnniversary = snapshot.fieldSettings.hasAnniversary
+        release = snapshot.fieldSettings.release.rawValue
     }
 
     func snapshot() throws -> Snapshot {
@@ -106,9 +106,10 @@ private struct StoredSnapshot: Codable {
             guard let field = ContactField(rawValue: key) else { throw SnapshotFormatError() }
             return field
         }
+        guard let release = MeerkatRelease(rawValue: release) else { throw SnapshotFormatError() }
         return Snapshot(directory: directory, journal: Journal(journal.map { $0.note() }),
-                        fieldSettings: FieldSettings(enabled: Set(enabled), customFieldNames: customFieldNames,
-                                                     hidesEmpty: hidesEmptyFields, hasAnniversary: hasAnniversary),
+                        fieldSettings: FieldSettings(release: release, enabled: Set(enabled),
+                                                     customFieldNames: customFieldNames, hidesEmpty: hidesEmptyFields),
                         fetchedAt: fetchedAt)
     }
 }

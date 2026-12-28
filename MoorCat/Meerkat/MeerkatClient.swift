@@ -248,20 +248,19 @@ struct MeerkatClient: Sendable {
     func snapshot() async throws(MeerkatError) -> Snapshot {
         let stored = try await storedFieldSettings()
         let contacts = try await contacts()
-        // Meerkat after 1.8.0 has no anniversary field and ignores one in a write (#150).
-        let fieldSettings = FieldSettings(stored, hasAnniversary: contacts.isEmpty || contacts.contains { $0.anniversary != nil })
         let activities = try await activities()
         let journal = try await journal()
         return Snapshot(directory: Self.directory(of: contacts, activities: activities), journal: journal,
-                        fieldSettings: fieldSettings, fetchedAt: .now)
+                        fieldSettings: FieldSettings(stored), fetchedAt: .now)
     }
 
     /// Meerkat added `hide_empty_contact_fields` in 1.8.0, with no `omitempty`: every reply from
-    /// 1.8.0 has it, and Meerkat reports no version (ADR-0012).
+    /// 1.8.0 has it, and Meerkat reports no version (ADR-0012). 2.0 added `hidden_contact_tabs` the
+    /// same way (ADR-0023).
     func storedFieldSettings() async throws(MeerkatError) -> StoredFieldSettings {
         let me = try await get("users/me", query: [], as: WireMe.self)
         guard let hidesEmpty = me.hide_empty_contact_fields else { throw .serverTooOld }
-        return StoredFieldSettings(enabled: me.enabled_contact_fields, customFieldNames: me.custom_field_names,
+        return StoredFieldSettings(release: me.hidden_contact_tabs == nil ? .v1 : .v2, enabled: me.enabled_contact_fields, customFieldNames: me.custom_field_names,
                                    hidesEmpty: hidesEmpty)
     }
 
@@ -737,6 +736,8 @@ private struct WireMe: Decodable {
     let enabled_contact_fields: [String]?
     /// Absent before Meerkat 1.8.0.
     let hide_empty_contact_fields: Bool?
+    /// Absent before Meerkat 2.0.
+    let hidden_contact_tabs: [String]?
 }
 
 private struct WireErrorEnvelope: Decodable {

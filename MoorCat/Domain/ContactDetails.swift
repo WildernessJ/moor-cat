@@ -47,6 +47,10 @@ enum ContactField: String, CaseIterable, Sendable {
     }
 }
 
+private extension ContactField {
+    static func known(_ keys: [String]) -> Set<ContactField> { Set(keys.compactMap(ContactField.init(rawValue:))) }
+}
+
 enum DetailGroup: Hashable, Sendable {
     case communication, name, work, employment, personal, about, custom
 
@@ -65,45 +69,48 @@ enum DetailGroup: Hashable, Sendable {
 
 /// The account's field settings as `GET /users/me` sends them.
 struct StoredFieldSettings: Hashable, Sendable {
+    let release: MeerkatRelease
     /// Meerkat's keys, with those Moor Cat doesn't know.
     let enabled: [String]
     let customFieldNames: [String]
     let hidesEmpty: Bool
 
     /// Null enabled keys mean that the account never chose: Meerkat's default.
-    init(enabled: [String]?, customFieldNames: [String]?, hidesEmpty: Bool) {
-        self.enabled = enabled ?? ContactField.allCases.filter(FieldSettings.default.enabled.contains).map(\.rawValue)
+    init(release: MeerkatRelease, enabled: [String]?, customFieldNames: [String]?, hidesEmpty: Bool) {
+        self.release = release
+        self.enabled = enabled ?? release.defaultContactFields.map(\.rawValue)
         self.customFieldNames = customFieldNames ?? []
         self.hidesEmpty = hidesEmpty
     }
 }
 
-/// The account's field choices from `GET /users/me`.
+/// The account's field choices from `GET /users/me`, and the release that sent them.
 struct FieldSettings: Hashable, Sendable {
-    let enabled: Set<ContactField>
+    let release: MeerkatRelease
+    /// Never holds a field that the release lacks.
+    fileprivate(set) var enabled: Set<ContactField> {
+        didSet { enabled.formIntersection(release.contactFields) }
+    }
     /// Custom fields are never switched off; this is their display order.
-    let customFieldNames: [String]
+    fileprivate(set) var customFieldNames: [String]
     /// False: the contact page shows an enabled field with no value as "—".
-    let hidesEmpty: Bool
-    /// False on Meerkat after 1.8.0, which has no anniversary field (#150). Then `enabled` never holds it.
-    let hasAnniversary: Bool
+    fileprivate(set) var hidesEmpty: Bool
 
-    /// Meerkat's default for an account that never chose: all but `role` and `work_information`.
-    static let `default` = FieldSettings(enabled: Set(ContactField.allCases).subtracting([.role, .workInformation]),
-                                         customFieldNames: [])
+    /// What the screens use before the first snapshot: an account on 1.8.0 that never chose.
+    static let `default` = FieldSettings(StoredFieldSettings(release: .v1, enabled: nil, customFieldNames: nil,
+                                                             hidesEmpty: false))
 
-    init(enabled: Set<ContactField>, customFieldNames: [String], hidesEmpty: Bool = false, hasAnniversary: Bool = true) {
-        self.enabled = hasAnniversary ? enabled : enabled.subtracting([.anniversary])
+    init(release: MeerkatRelease, enabled: Set<ContactField>, customFieldNames: [String], hidesEmpty: Bool) {
+        self.release = release
+        self.enabled = enabled.intersection(release.contactFields)
         self.customFieldNames = customFieldNames
         self.hidesEmpty = hidesEmpty
-        self.hasAnniversary = hasAnniversary
     }
 
     /// Keys Moor Cat doesn't know are dropped, as the web UI does.
-    init(_ stored: StoredFieldSettings, hasAnniversary: Bool = true) {
-        self.init(enabled: Set(stored.enabled.compactMap(ContactField.init(rawValue:))),
-                  customFieldNames: stored.customFieldNames, hidesEmpty: stored.hidesEmpty,
-                  hasAnniversary: hasAnniversary)
+    init(_ stored: StoredFieldSettings) {
+        self.init(release: stored.release, enabled: ContactField.known(stored.enabled),
+                  customFieldNames: stored.customFieldNames, hidesEmpty: stored.hidesEmpty)
     }
 
     /// The birthday to show, or nil when the account switched the birthday field off. This covers
@@ -120,23 +127,20 @@ struct FieldSettings: Hashable, Sendable {
 }
 
 extension FieldSettings {
-    func replacing(enabled: Set<ContactField>? = nil, customFieldNames: [String]? = nil, hidesEmpty: Bool? = nil) -> FieldSettings {
-        FieldSettings(enabled: enabled ?? self.enabled, customFieldNames: customFieldNames ?? self.customFieldNames,
-                      hidesEmpty: hidesEmpty ?? self.hidesEmpty, hasAnniversary: hasAnniversary)
-    }
-
     /// These settings with one of the three as the server now holds it.
     func replacing(_ value: FieldSettingValue) -> FieldSettings {
+        var settings = self
         switch value {
-        case .enabled(let keys): replacing(enabled: Set(keys.compactMap(ContactField.init(rawValue:))))
-        case .customFieldNames(let names): replacing(customFieldNames: names)
-        case .hidesEmpty(let hidesEmpty): replacing(hidesEmpty: hidesEmpty)
+        case .enabled(let keys): settings.enabled = ContactField.known(keys)
+        case .customFieldNames(let names): settings.customFieldNames = names
+        case .hidesEmpty(let hidesEmpty): settings.hidesEmpty = hidesEmpty
         }
+        return settings
     }
 
     /// The group's fields that this server has, in Meerkat's order.
     func fields(in group: DetailGroup) -> [ContactField] {
-        ContactField.allCases.filter { $0.group == group && ($0 != .anniversary || hasAnniversary) }
+        release.contactFields.filter { $0.group == group }
     }
 }
 
@@ -166,12 +170,14 @@ enum FieldSettingsChange: Hashable, Sendable {
 
     /// What the screens show once the change is made.
     func applied(to settings: FieldSettings) -> FieldSettings {
+        var settings = settings
         switch self {
-        case .field(let field, on: true): settings.replacing(enabled: settings.enabled.union([field]))
-        case .field(let field, on: false): settings.replacing(enabled: settings.enabled.subtracting([field]))
-        case .hidesEmpty(let hidesEmpty): settings.replacing(hidesEmpty: hidesEmpty)
-        case .customFields(let change): settings.replacing(customFieldNames: change.applied(to: settings.customFieldNames))
+        case .field(let field, on: true): settings.enabled.insert(field)
+        case .field(let field, on: false): settings.enabled.remove(field)
+        case .hidesEmpty(let hidesEmpty): settings.hidesEmpty = hidesEmpty
+        case .customFields(let change): settings.customFieldNames = change.applied(to: settings.customFieldNames)
         }
+        return settings
     }
 
     /// What to send. Keys that Moor Cat doesn't know stay in their places.

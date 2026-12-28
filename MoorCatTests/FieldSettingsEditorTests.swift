@@ -208,18 +208,16 @@ private typealias Stored = FieldSettingsServer.Stored
     }
 
     @Test func aServerWithoutAnniversariesNeverTurnsTheFieldOn() async throws {
-        var alice = Fixture.contact(1, "Alice")
-        alice["anniversary"] = nil
-        let server = FieldSettingsServer(contacts: [alice])
+        let server = FieldSettingsServer(Stored(release: .v2))
         let model = await signedIn(server)
 
         model.fieldSettingsEditor?.change(.field(.role, on: true))
         await model.fieldSettingsEditor?.sending?.value
 
         let settings = try #require(model.snapshot?.fieldSettings)
-        #expect(server.stored.enabled?.contains("anniversary") == true, "Meerkat's default has the key")
+        #expect(server.stored.enabled?.contains("anniversary") == false)
         #expect(settings.enabled == FieldSettings.default.enabled.union([.role]).subtracting([.anniversary]))
-        #expect(!settings.hasAnniversary)
+        #expect(settings.release == .v2)
     }
 
     @Test func signedOutThereIsNoEditor() {

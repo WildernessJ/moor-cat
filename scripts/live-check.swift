@@ -49,7 +49,7 @@ struct LiveCheck {
             await checkJobWrites(client)
             await checkBirthdayReminderWrites(client)
             await checkContactWrites(client, snapshot)
-            await checkFieldSettingsWrites(client, server: server, secret: secret)
+            await checkFieldSettingsWrites(client, snapshot.fieldSettings.release, server: server, secret: secret)
         } else {
             print("note, reminder, activity, relationship, job, birthday reminder, contact and field settings writes: "
                 + "skipped; MEERKAT_ALLOW_WRITES=1 creates, edits, completes and deletes test notes, reminders, "
@@ -1223,7 +1223,8 @@ struct LiveCheck {
     /// Makes each kind of field settings change through the app's client method, checking all three
     /// settings with a GET each time (#161). Then, also after a failed step, it puts the account's old
     /// values back exactly, null included, and checks that.
-    static func checkFieldSettingsWrites(_ client: MeerkatClient, server: ServerURL, secret: String) async {
+    static func checkFieldSettingsWrites(_ client: MeerkatClient, _ release: MeerkatRelease, server: ServerURL,
+                                         secret: String) async {
         let old: JSONObject
         do {
             old = try await rawFieldSettings(client)
@@ -1232,7 +1233,7 @@ struct LiveCheck {
         }
         var failure: (any Error)?
         do {
-            try await fieldSettingsRoundTrip(client, old)
+            try await fieldSettingsRoundTrip(client, release, old)
         } catch {
             failure = error
         }
@@ -1278,7 +1279,8 @@ struct LiveCheck {
         guard status == 200 else { throw WriteCheckFailed(description: "PATCH users/\(path) answered HTTP \(status)") }
     }
 
-    private static func fieldSettingsRoundTrip(_ client: MeerkatClient, _ old: JSONObject) async throws {
+    private static func fieldSettingsRoundTrip(_ client: MeerkatClient, _ release: MeerkatRelease,
+                                               _ old: JSONObject) async throws {
         func strings(_ key: String) -> [String]? {
             guard case .array(let items)? = old[key] else { return nil }
             return items.compactMap { if case .string(let text) = $0 { text } else { nil } }
@@ -1296,7 +1298,8 @@ struct LiveCheck {
         func list(_ items: [String]) -> JSONValue { .array(items.map(JSONValue.string)) }
 
         let field = ContactField.howWeMet
-        let enabled = StoredFieldSettings(enabled: strings("enabled_contact_fields"), customFieldNames: nil, hidesEmpty: false).enabled
+        let enabled = StoredFieldSettings(release: release, enabled: strings("enabled_contact_fields"), customFieldNames: nil,
+                                          hidesEmpty: false).enabled
         let others = enabled.filter { $0 != field.rawValue }
         let wasOn = others != enabled
         for on in [!wasOn, wasOn] {

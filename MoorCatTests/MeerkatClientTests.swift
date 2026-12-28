@@ -559,20 +559,22 @@ import Testing
         }
     }
 
-    @Test func aServerWithoutAnniversariesRefreshesAndTurnsTheFieldOff() async throws {
-        var alice = Fixture.contact(1, "Alice")
-        alice.removeValue(forKey: "anniversary")
-        let snapshot = try await ContactServer(contacts: [alice]).client().snapshot()
-
-        #expect(snapshot.directory.person(ContactID(rawValue: 1))?.firstName == "Alice")
+    /// `/users/me` alone tells the release, so an account with no contacts gets the right fields (ADR-0023).
+    @Test func anEmptyMeerkat2AccountHasNoAnniversaryField() async throws {
+        let snapshot = try await ContactServer(contacts: [], release: .v2).client().snapshot()
+        #expect(snapshot.fieldSettings.release == .v2)
         #expect(snapshot.fieldSettings.enabled == FieldSettings.default.enabled.subtracting([.anniversary]))
-        #expect(!snapshot.fieldSettings.hasAnniversary)
     }
 
-    @Test func anEmptyAnniversaryKeepsTheFieldOn() async throws {
-        let snapshot = try await ContactServer(contacts: [Fixture.contact(1, "Alice")]).client().snapshot()
+    @Test func aMeerkat2ContactHasNoAnniversaryKey() async throws {
+        let snapshot = try await ContactServer(contacts: [Fixture.contact(1, "Alice")], release: .v2).client().snapshot()
+        #expect(snapshot.directory.person(ContactID(rawValue: 1))?.firstName == "Alice")
+    }
+
+    @Test func anEmptyMeerkat1AccountKeepsTheAnniversaryField() async throws {
+        let snapshot = try await ContactServer(contacts: []).client().snapshot()
+        #expect(snapshot.fieldSettings.release == .v1)
         #expect(snapshot.fieldSettings.enabled.contains(.anniversary))
-        #expect(snapshot.fieldSettings.hasAnniversary)
     }
 
     @Test func failedLaterPageFailsTheWholeSnapshot() async {

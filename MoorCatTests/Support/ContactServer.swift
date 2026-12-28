@@ -29,9 +29,11 @@ final class ContactServer: Sendable {
     private let table: ContactTable
 
     /// Each contact is a `Fixture.contact`; its `notes`, `reminders` and `employment_histories`
-    /// are its preloads.
-    init(contacts: [[String: Any]], customFieldNames: [String]? = nil, middleware: Middleware? = nil) {
-        let table = ContactTable(contacts: contacts, me: Fixture.user(customFieldNames: customFieldNames))
+    /// are its preloads. Meerkat 2.0 has no `anniversary`.
+    init(contacts: [[String: Any]], customFieldNames: [String]? = nil, release: MeerkatRelease = .v1,
+         middleware: Middleware? = nil) {
+        let table = ContactTable(contacts: contacts, release: release,
+                                 me: Fixture.user(release, customFieldNames: customFieldNames))
         self.table = table
         stub = StubServer { request in
             if let middleware { return try middleware(request, table.respond) }
@@ -72,28 +74,45 @@ private final class ContactTable: Sendable {
 
     static let preloads = ["notes", "activities", "reminders", "employment_histories"]
     /// `ContactInput`'s keys, with their zero values.
-    static let inputKeys: JSONObject = [
+    private static let commonKeys: JSONObject = [
         "firstname": .string(""), "lastname": .string(""), "nickname": .string(""), "gender": .string(""),
         "email": .string(""), "phone": .string(""), "birthday": .string(""), "address": .string(""),
         "how_we_met": .string(""), "food_preference": .string(""), "work_information": .string(""),
         "contact_information": .string(""), "circles": .null, "custom_fields": .null, "emails": .null,
         "phones": .null, "addresses": .null, "urls": .null, "impps": .null, "prefix": .string(""),
-        "middle_name": .string(""), "suffix": .string(""), "anniversary": .string(""), "is_deceased": .bool(false),
+        "middle_name": .string(""), "suffix": .string(""), "is_deceased": .bool(false),
         "deceased_date": .string(""),
     ]
+    private static func inputKeys(_ release: MeerkatRelease) -> JSONObject {
+        switch release {
+        case .v1: commonKeys.merging(["anniversary": .string("")]) { $1 }
+        case .v2: commonKeys
+        }
+    }
+
     static let jobKeys = ["organization", "department", "job_title", "role"]
 
     private let state: Mutex<State>
     private let me: Data
+    private let release: MeerkatRelease
 
-    init(contacts: [[String: Any]], me: Data) {
-        let rows = contacts.map(jsonObject)
+    init(contacts: [[String: Any]], release: MeerkatRelease, me: Data) {
+        let rows = contacts.map { Self.asSent(jsonObject($0), by: release) }
         let byID = Dictionary(uniqueKeysWithValues: rows.map { row -> (Int, JSONObject) in
             guard case .integer(let id)? = row["ID"] else { fatalError("a contact needs an ID") }
             return (Int(id), row)
         })
         state = Mutex(State(contacts: byID, nextID: (byID.keys.max() ?? 0) + 1))
         self.me = me
+        self.release = release
+    }
+
+    /// The contact with the keys the release has.
+    private static func asSent(_ contact: JSONObject, by release: MeerkatRelease) -> JSONObject {
+        guard release == .v2 else { return contact }
+        var contact = contact
+        contact["anniversary"] = nil
+        return contact
     }
 
     func contact(_ id: Int) -> JSONObject? {
@@ -152,10 +171,10 @@ private final class ContactTable: Sendable {
                 if let refused = Self.refusal(body) { return refused }
                 let id = state.nextID
                 state.nextID += 1
-                var contact = jsonObject(Fixture.contact(id, "", last: ""))
+                var contact = Self.asSent(jsonObject(Fixture.contact(id, "", last: "")), by: release)
                 contact["photo_thumbnail"] = nil
                 contact["relationships"] = .null
-                Self.apply(body, to: &contact, creating: true)
+                apply(body, to: &contact, creating: true)
                 state.contacts[id] = contact
                 state.touch(id)
                 let stored = state.contacts[id] ?? [:]
@@ -209,7 +228,7 @@ private final class ContactTable: Sendable {
             }
             let body = ContactServer.body(request)
             if let refused = Self.refusal(body) { return refused }
-            Self.apply(body, to: &contact, creating: false)
+            apply(body, to: &contact, creating: false)
             state.contacts[id] = contact
             state.touch(id)
             var reply = (state.contacts[id] ?? [:]).filter { !Self.preloads.contains($0.key) }
@@ -243,9 +262,9 @@ private final class ContactTable: Sendable {
         return nil
     }
 
-    private static func apply(_ body: JSONObject, to contact: inout JSONObject, creating: Bool) {
-        for (key, zero) in inputKeys { contact[key] = body[key] ?? zero }
-        for key in jobKeys {
+    private func apply(_ body: JSONObject, to contact: inout JSONObject, creating: Bool) {
+        for (key, zero) in Self.inputKeys(release) { contact[key] = body[key] ?? zero }
+        for key in Self.jobKeys {
             let sent = body[key] ?? .string("")
             if creating || sent != .string("") { contact[key] = sent }
         }

@@ -37,6 +37,19 @@ private typealias Stored = FieldSettingsServer.Stored
         ])
     }
 
+    @Test func onMeerkat2AnAccountThatNeverChoseStartsFromItsOwnDefault() async throws {
+        let server = FieldSettingsServer(Stored(release: .v2))
+
+        _ = try await server.client().changeFieldSettings(.field(.role, on: true))
+
+        // DEFAULT_ENABLED_CONTACT_FIELDS in Meerkat 2.0.1's frontend, then the new key.
+        #expect(server.stored.enabled == [
+            "emails", "phones", "addresses", "urls", "impps", "prefix", "middle_name", "suffix", "nickname",
+            "organization", "department", "job_title", "gender", "birthday", "is_deceased",
+            "how_we_met", "food_preference", "contact_information", "role",
+        ])
+    }
+
     @Test func hideEmptyFieldsIsItsOwnRequest() async throws {
         let server = FieldSettingsServer()
 
@@ -132,7 +145,7 @@ private typealias Stored = FieldSettingsServer.Stored
     }
 
     @Test func aServerWithoutAnniversariesOffersNoAnniversarySwitch() {
-        let settings = FieldSettings(enabled: [.birthday, .anniversary], customFieldNames: [], hasAnniversary: false)
+        let settings = FieldSettings(enabled: [.birthday, .anniversary], customFieldNames: [], on: .v2)
         #expect(settings.fields(in: .personal) == [.gender, .birthday, .isDeceased])
         #expect(settings.enabled == [.birthday])
         #expect(settings.replacing(.enabled(["anniversary", "gender"])).enabled == [.gender])
