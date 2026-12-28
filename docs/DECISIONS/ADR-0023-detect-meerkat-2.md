@@ -1,5 +1,5 @@
 ---
-status: Accepted
+status: Enacted
 date: 2026-12-28
 deciders: Jason
 phase: —
@@ -43,8 +43,9 @@ version stays 1.8.0, and the check of ADR-0012 for a server that is too old does
 
 ## Confirmation
 
-Unit tests decode a 1.8.0 and a 2.0 `/users/me`. Live-check runs on a 1.8.0 and a 2.0.1 server. To
-be added with #85.
+`MeerkatRelease` holds the flag, and `MeerkatClient.storedFieldSettings()` reads it. Unit tests decode a
+1.8.0 and a 2.0 `/users/me`. `make live-check` prints the release that it found; it ran with writes on a
+1.8.0 and a 2.0.1 server (#85, 2026-12-28).
 
 ## Links
 
