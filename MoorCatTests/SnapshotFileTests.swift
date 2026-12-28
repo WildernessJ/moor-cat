@@ -71,7 +71,7 @@ import Testing
         let ada = Person(id: ContactID(rawValue: 7), firstName: "Ada", lastName: "Lovelace", nickname: "",
                          birthday: nil, isArchived: false, thumbnail: .none, photo: nil,
                          details: Sample.fullDetails)
-        let settings = FieldSettings(enabled: [.phones, .role, .isDeceased],
+        let settings = FieldSettings(enabled: [.phones, .role, .isDeceased, .note],
                                      customFieldNames: ["Shirt size", "Allergies"], hidesEmpty: true, on: .v2)
         let key = SnapshotKey(Sample.credentials)
 
@@ -222,9 +222,9 @@ enum Sample {
         impps: [LabeledValue(label: "matrix", value: "@ada:example.org")],
         prefix: "Countess", middleName: "King", suffix: "FRS", organization: "Analytical Society",
         department: "Notes", jobTitle: "Mathematician", role: "Author", workInformation: "Note G",
-        gender: "female", anniversary: PartialDate(meerkat: "--07-08"), isDeceased: true,
+        gender: "female", pronouns: "she/her", anniversary: PartialDate(meerkat: "--07-08"), isDeceased: true,
         deceasedDate: PartialDate(meerkat: "1852-11-27"), howWeMet: "Babbage's salon",
-        foodPreference: "Tea", contactInformation: "By post", customFields: ["Shirt size": "S"],
+        foodPreference: "Tea", contactInformation: "By post", note: "Signs as A.A.L.", customFields: ["Shirt size": "S"],
         employment: EmploymentHistory([
             Job(id: 41, organization: "Analytical Society", department: "Notes", jobTitle: "Mathematician",
                 role: "Author", start: .month(year: 1842, month: 10), end: .current, notes: "Note G"),

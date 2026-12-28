@@ -216,7 +216,7 @@ private typealias Stored = FieldSettingsServer.Stored
 
         let settings = try #require(model.snapshot?.fieldSettings)
         #expect(server.stored.enabled?.contains("anniversary") == false)
-        #expect(settings.enabled == FieldSettings.default.enabled.union([.role]).subtracting([.anniversary]))
+        #expect(settings.enabled == FieldSettings.default.enabled.union([.role, .note]).subtracting([.anniversary]))
         #expect(settings.release == .v2)
     }
 

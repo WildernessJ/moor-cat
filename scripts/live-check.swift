@@ -972,11 +972,11 @@ struct LiveCheck {
         var predicted = Snapshot(directory: Directory(people: [person], rows: []), journal: Journal([]),
                                  fieldSettings: .default, fetchedAt: .now)
         func land(_ change: RecordChange<ContactJob>, _ step: String) async throws {
-            guard let patched = JobResource.patch(predicted, change) else {
+            guard let patched = JobResource.patch(predicted, change),
+                  let details = patched.directory.person(person.id)?.details else {
                 throw WriteCheckFailed(description: "\(step): the patch placed nothing")
             }
             predicted = patched
-            let details = patched.directory.person(person.id)?.details ?? ContactDetails()
             let expected = [details.organization, details.department, details.jobTitle, details.role]
             try? await Task.sleep(for: pause)
             let record = try await client.get("contacts/\(person.id.rawValue)", query: [], as: JSONObject.self)

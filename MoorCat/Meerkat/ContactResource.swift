@@ -13,8 +13,9 @@ struct ContactDraft: Equatable, Sendable {
     var prefix = ""
     var middleName = ""
     var suffix = ""
-    /// Meerkat's raw value: "", male, female, other or prefer_not_to_say.
+    /// Meerkat's raw value: "", one of `builtInGenders`, or from Meerkat 2.0 any text.
     var gender = ""
+    var pronouns = ""
     var birthday: PartialDate?
     var anniversary: PartialDate?
     var isDeceased = false
@@ -29,6 +30,7 @@ struct ContactDraft: Equatable, Sendable {
     var howWeMet = ""
     var foodPreference = ""
     var contactInformation = ""
+    var note = ""
     /// The whole map, names the account no longer lists included, so a save keeps them. An empty
     /// value is the same as none, so the map holds none.
     var customFields: [String: String] = [:]
@@ -72,22 +74,25 @@ enum ContactResource: EditableResource {
         return ContactDraft(
             firstName: person.firstName, lastName: person.lastName, nickname: person.nickname,
             prefix: details.prefix, middleName: details.middleName, suffix: details.suffix, gender: details.gender,
-            birthday: person.birthday, anniversary: details.anniversary, isDeceased: details.isDeceased,
+            pronouns: details.pronouns, birthday: person.birthday, anniversary: details.anniversary, isDeceased: details.isDeceased,
             deceasedDate: details.deceasedDate, emails: details.emails, phones: details.phones,
             addresses: details.addresses, urls: details.urls, impps: details.impps,
             workInformation: details.workInformation, howWeMet: details.howWeMet,
             foodPreference: details.foodPreference, contactInformation: details.contactInformation,
-            customFields: details.customFields.filter { !$0.value.isEmpty }, circles: person.circles
+            note: details.note, customFields: details.customFields.filter { !$0.value.isEmpty }, circles: person.circles
         )
     }
 
     static func newDraft(today _: Date) -> ContactDraft { ContactDraft() }
 
     /// Rows the user added and left blank are not sent. Meerkat would refuse a blank email,
-    /// phone, website or handle, and keep a blank address.
+    /// phone, website or handle, and keep a blank address. Meerkat 2.0 trims the gender and the
+    /// pronouns itself.
     static func normalized(_ draft: ContactDraft) -> ContactDraft {
         func filled(_ items: [LabeledValue]) -> [LabeledValue] { items.filter { !isBlank($0.value) } }
         var draft = draft
+        draft.gender = genderValue(typed: draft.gender.trimmingCharacters(in: .whitespacesAndNewlines))
+        draft.pronouns = draft.pronouns.trimmingCharacters(in: .whitespacesAndNewlines)
         draft.emails = filled(draft.emails)
         draft.phones = filled(draft.phones)
         draft.urls = filled(draft.urls)
@@ -168,7 +173,8 @@ enum ContactResource: EditableResource {
 
     private static let legacyCopies = ["emails": "email", "phones": "phone", "addresses": "address"]
 
-    /// Every key the draft sets, in Meerkat's `ContactInput` form.
+    /// Every key the draft sets, in Meerkat's `ContactInput` form. Each release ignores the keys it
+    /// doesn't know, such as `note` on 1.8.0.
     private static func wire(_ draft: ContactDraft) -> JSONObject {
         func date(_ date: PartialDate?) -> JSONValue { .string(date?.meerkatString ?? "") }
         func values(_ items: [LabeledValue]) -> JSONValue {
@@ -178,7 +184,7 @@ enum ContactResource: EditableResource {
             "firstname": .string(draft.firstName), "lastname": .string(draft.lastName),
             "nickname": .string(draft.nickname), "prefix": .string(draft.prefix),
             "middle_name": .string(draft.middleName), "suffix": .string(draft.suffix), "gender": .string(draft.gender),
-            "birthday": date(draft.birthday), "anniversary": date(draft.anniversary),
+            "pronouns": .string(draft.pronouns), "birthday": date(draft.birthday), "anniversary": date(draft.anniversary),
             "is_deceased": .bool(draft.isDeceased), "deceased_date": date(draft.deceasedDate),
             "emails": values(draft.emails), "phones": values(draft.phones), "urls": values(draft.urls),
             "impps": values(draft.impps),
@@ -189,6 +195,7 @@ enum ContactResource: EditableResource {
             }),
             "work_information": .string(draft.workInformation), "how_we_met": .string(draft.howWeMet),
             "food_preference": .string(draft.foodPreference), "contact_information": .string(draft.contactInformation),
+            "note": .string(draft.note),
             "custom_fields": .object(draft.customFields.mapValues(JSONValue.string)),
             "circles": .array(draft.circles.map(JSONValue.string)),
         ]

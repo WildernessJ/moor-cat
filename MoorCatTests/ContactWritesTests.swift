@@ -164,7 +164,7 @@ private func adaDraft() throws -> ContactDraft {
         #expect(Set(record.keys) == [
             "firstname", "lastname", "nickname", "prefix", "middle_name", "suffix", "gender", "birthday", "anniversary",
             "is_deceased", "deceased_date", "emails", "phones", "addresses", "urls", "impps", "work_information",
-            "how_we_met", "food_preference", "contact_information", "custom_fields", "circles",
+            "how_we_met", "food_preference", "contact_information", "custom_fields", "circles", "pronouns", "note",
         ], "no job keys and no legacy copies: the server fills those")
         #expect(record["emails"] == .array([]))
         #expect(record["custom_fields"] == .object([:]))
@@ -178,6 +178,24 @@ private func adaDraft() throws -> ContactDraft {
         draft.firstName = "Ada"
         draft.emails = [LabeledValue(label: "home", value: "not an address")]
         #expect(ContactResource.problems(draft).isEmpty, "the server judges the rest")
+    }
+
+    @Test(arguments: [
+        ("Male", "male"), ("male", "male"), ("PREFER NOT TO SAY", "prefer_not_to_say"), ("", ""),
+        ("Male ", "Male "), ("Male presenting", "Male presenting"), ("Mal", "Mal"),
+    ])
+    func aTypedGenderIsStoredAsMeerkatsValueOnlyWhenItIsTheWholeLabel(_ typed: String, _ stored: String) {
+        #expect(genderValue(typed: typed) == stored)
+    }
+
+    @Test func aSavedGenderAndPronounsLoseTheirOuterSpaces() throws {
+        var draft = try adaDraft()
+        draft.gender = "Male "
+        draft.pronouns = " they/them\n"
+        #expect(ContactResource.normalized(draft).gender == "male")
+        #expect(ContactResource.normalized(draft).pronouns == "they/them")
+        draft.gender = " Male presenting "
+        #expect(ContactResource.normalized(draft).gender == "Male presenting")
     }
 
     @Test func labelChoicesKeepTheRowsOwnLabel() {
@@ -492,6 +510,30 @@ private func adaDraft() throws -> ContactDraft {
         #expect(after.details.employment == before.details.employment)
         #expect(after.thumbnail == before.thumbnail)
         #expect(after.photo == before.photo)
+    }
+
+    @Test func onMeerkat2TheNotePronounsAndFreeTextGenderReachTheServerAndThePage() async throws {
+        let server = ContactServer(contacts: [ada(["note": "Old", "pronouns": "she/her"])], release: .v2)
+        let model = await signedIn(server)
+        #expect(model.directory.person(adaID)?.details.note == "Old")
+        let editor = try #require(model.editor(EditTarget<ContactResource>.existing(adaID)))
+        await editor.open()
+        #expect(editor.draft.pronouns == "she/her")
+
+        editor.draft.note = "Signs as A.A.L."
+        editor.draft.pronouns = "they/them "
+        editor.draft.gender = "Enchantress"
+        await editor.save()
+
+        #expect(editor.phase == .finished)
+        #expect(server.contact(3)?["note"] == .string("Signs as A.A.L."))
+        #expect(server.contact(3)?["pronouns"] == .string("they/them"))
+        #expect(server.contact(3)?["gender"] == .string("Enchantress"))
+        #expect(server.contact(3)?["future"] == .object(["x": .integer(1)]))
+        let details = try #require(model.directory.person(adaID)?.details)
+        #expect(details.note == "Signs as A.A.L.")
+        #expect(details.pronouns == "they/them")
+        #expect(details.gender == "Enchantress")
     }
 
     @Test func theOpenedCopyDecidesWhetherToOfferAnAnniversary() async throws {

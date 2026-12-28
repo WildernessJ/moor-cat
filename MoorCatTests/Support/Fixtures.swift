@@ -7,6 +7,26 @@ extension FieldSettings {
     }
 }
 
+extension ContactDetails {
+    /// Details as Meerkat 1.8.0 sends them, with no pronouns and no note.
+    init(
+        emails: [LabeledValue] = [], phones: [LabeledValue] = [], addresses: [PostalAddress] = [],
+        urls: [LabeledValue] = [], impps: [LabeledValue] = [], prefix: String = "", middleName: String = "",
+        suffix: String = "", organization: String = "", department: String = "", jobTitle: String = "",
+        role: String = "", workInformation: String = "", gender: String = "", anniversary: PartialDate? = nil,
+        isDeceased: Bool = false, deceasedDate: PartialDate? = nil, howWeMet: String = "", foodPreference: String = "",
+        contactInformation: String = "", customFields: [String: String] = [:], employment: EmploymentHistory = .empty,
+        notes: ContactNotes = .empty, reminders: ContactReminders = .empty
+    ) {
+        self.init(emails: emails, phones: phones, addresses: addresses, urls: urls, impps: impps, prefix: prefix,
+                  middleName: middleName, suffix: suffix, organization: organization, department: department,
+                  jobTitle: jobTitle, role: role, workInformation: workInformation, gender: gender, pronouns: "",
+                  anniversary: anniversary, isDeceased: isDeceased, deceasedDate: deceasedDate, howWeMet: howWeMet,
+                  foodPreference: foodPreference, contactInformation: contactInformation, note: "",
+                  customFields: customFields, employment: employment, notes: notes, reminders: reminders)
+    }
+}
+
 enum Fixture {
     static func contact(
         _ id: Int, _ first: String, last: String = "Smith", birthday: String = "",

@@ -29,7 +29,8 @@ final class ContactServer: Sendable {
     private let table: ContactTable
 
     /// Each contact is a `Fixture.contact`; its `notes`, `reminders` and `employment_histories`
-    /// are its preloads. Meerkat 2.0 has no `anniversary`.
+    /// are its preloads. Meerkat 2.0 has `note` and `pronouns`, trims the pronouns and the gender, and has
+    /// no `anniversary`.
     init(contacts: [[String: Any]], customFieldNames: [String]? = nil, release: MeerkatRelease = .v1,
          middleware: Middleware? = nil) {
         let table = ContactTable(contacts: contacts, release: release,
@@ -86,7 +87,7 @@ private final class ContactTable: Sendable {
     private static func inputKeys(_ release: MeerkatRelease) -> JSONObject {
         switch release {
         case .v1: commonKeys.merging(["anniversary": .string("")]) { $1 }
-        case .v2: commonKeys
+        case .v2: commonKeys.merging(["note": .string(""), "pronouns": .string("")]) { $1 }
         }
     }
 
@@ -112,7 +113,7 @@ private final class ContactTable: Sendable {
         guard release == .v2 else { return contact }
         var contact = contact
         contact["anniversary"] = nil
-        return contact
+        return ["note": .string(""), "pronouns": .string("")].merging(contact) { $1 }
     }
 
     func contact(_ id: Int) -> JSONObject? {
@@ -264,6 +265,9 @@ private final class ContactTable: Sendable {
 
     private func apply(_ body: JSONObject, to contact: inout JSONObject, creating: Bool) {
         for (key, zero) in Self.inputKeys(release) { contact[key] = body[key] ?? zero }
+        for key in ["gender", "pronouns"] where release == .v2 {
+            if case .string(let text)? = contact[key] { contact[key] = .string(text.trimmingCharacters(in: .whitespaces)) }
+        }
         for key in Self.jobKeys {
             let sent = body[key] ?? .string("")
             if creating || sent != .string("") { contact[key] = sent }

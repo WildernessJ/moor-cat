@@ -86,7 +86,14 @@ struct ContactEditorSheet: View {
                 }
             }
             if shows(.gender) {
-                Section("Personal") { GenderPicker(gender: $editor.draft.gender) }
+                Section("Personal") {
+                    switch settings.release {
+                    case .v1: GenderPicker(gender: $editor.draft.gender)
+                    case .v2:
+                        GenderField(gender: $editor.draft.gender)
+                        TextRow(title: "Pronouns", text: $editor.draft.pronouns, id: "pronouns")
+                    }
+                }
             }
             if shows(.birthday) {
                 Section("Birthday") {
@@ -112,7 +119,7 @@ struct ContactEditorSheet: View {
                     }
                 }
             }
-            if shows(.howWeMet) || shows(.foodPreference) || shows(.contactInformation) {
+            if !settings.enabled.isDisjoint(with: settings.fields(in: .about)) {
                 Section("About") {
                     if shows(.howWeMet) {
                         TextRow(title: "How We Met", text: $editor.draft.howWeMet, id: "how-we-met", multiline: true)
@@ -124,6 +131,9 @@ struct ContactEditorSheet: View {
                     if shows(.contactInformation) {
                         TextRow(title: "Additional Contact Information", text: $editor.draft.contactInformation,
                                 id: "contact-information", multiline: true)
+                    }
+                    if shows(.note) {
+                        TextRow(title: "Note", text: $editor.draft.note, id: "note", multiline: true)
                     }
                 }
             }
@@ -361,16 +371,38 @@ private struct AddressFields: View {
     }
 }
 
-struct GenderPicker: View {
+/// Any text, or a pick from Meerkat's built-in genders, as in the web UI of Meerkat 2.0. A built-in
+/// gender shows and is typed as its label.
+private struct GenderField: View {
     @Binding var gender: String
 
-    /// Meerkat's values in its web UI's order; a value it doesn't know stays a choice.
-    private static let genders = ["male", "female", "other", "prefer_not_to_say"]
+    var body: some View {
+        HStack {
+            TextRow(title: "Gender", text: Binding(get: { genderLabel(gender) }, set: { gender = genderValue(typed: $0) }),
+                    id: "gender")
+            Menu {
+                ForEach(builtInGenders, id: \.self) { value in
+                    Button(genderLabel(value)) { gender = value }
+                }
+            } label: {
+                Image(systemName: "chevron.up.chevron.down")
+            }
+            .accessibilityLabel("Choose a Gender")
+            .accessibilityIdentifier("contact-editor-gender-presets")
+        }
+    }
+}
+
+/// One of Meerkat's built-in genders: all that Meerkat 1.8.0 stores for a contact, and any release
+/// for a relationship.
+struct GenderPicker: View {
+    @Binding var gender: String
 
     var body: some View {
         Picker("Gender", selection: $gender) {
             Text("Not Set").tag("")
-            ForEach(Self.genders.contains(gender) || gender.isEmpty ? Self.genders : Self.genders + [gender],
+            // A value Meerkat doesn't know stays a choice.
+            ForEach(builtInGenders.contains(gender) || gender.isEmpty ? builtInGenders : builtInGenders + [gender],
                     id: \.self) { value in
                 Text(genderLabel(value)).tag(value)
             }

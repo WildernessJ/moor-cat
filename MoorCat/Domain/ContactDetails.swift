@@ -1,13 +1,13 @@
 import Foundation
 
 /// The contact fields Meerkat's web UI can switch on and off (`CONTACT_FIELDS` in its frontend),
-/// in its order. Raw values are Meerkat's keys.
+/// in its order, from every supported release. Raw values are Meerkat's keys.
 enum ContactField: String, CaseIterable, Sendable {
     case emails, phones, addresses, urls, impps
     case prefix, middleName = "middle_name", suffix, nickname
     case organization, department, jobTitle = "job_title", role, workInformation = "work_information"
     case gender, birthday, anniversary, isDeceased = "is_deceased"
-    case howWeMet = "how_we_met", foodPreference = "food_preference", contactInformation = "contact_information"
+    case howWeMet = "how_we_met", foodPreference = "food_preference", contactInformation = "contact_information", note
 
     var group: DetailGroup {
         switch self {
@@ -15,7 +15,7 @@ enum ContactField: String, CaseIterable, Sendable {
         case .prefix, .middleName, .suffix, .nickname: .name
         case .organization, .department, .jobTitle, .role, .workInformation: .work
         case .gender, .birthday, .anniversary, .isDeceased: .personal
-        case .howWeMet, .foodPreference, .contactInformation: .about
+        case .howWeMet, .foodPreference, .contactInformation, .note: .about
         }
     }
 
@@ -43,6 +43,7 @@ enum ContactField: String, CaseIterable, Sendable {
         case .howWeMet: "How We Met"
         case .foodPreference: "Food Preferences"
         case .contactInformation: "Additional Contact Information"
+        case .note: "Note"
         }
     }
 }
@@ -283,13 +284,20 @@ struct ContactDetails: Hashable, Sendable {
     var jobTitle = ""
     var role = ""
     var workInformation = ""
+    /// One of `builtInGenders`, "", or from Meerkat 2.0 the user's own words.
     var gender = ""
+    /// Empty before Meerkat 2.0. No default, so a decoder can't leave it out.
+    var pronouns: String
+    /// Gone in Meerkat 2.0.
     var anniversary: PartialDate?
     var isDeceased = false
     var deceasedDate: PartialDate?
     var howWeMet = ""
     var foodPreference = ""
     var contactInformation = ""
+    /// One text about the contact, apart from the dated `notes`. Empty before Meerkat 2.0. No
+    /// default, so a decoder can't leave it out.
+    var note: String
     var customFields: [String: String] = [:]
     var employment = EmploymentHistory.empty
     var notes = ContactNotes.empty
@@ -299,6 +307,15 @@ struct ContactDetails: Hashable, Sendable {
 /// Meerkat's label for one of its gender values; a value it doesn't know shows as it is.
 func genderLabel(_ gender: String) -> String {
     genderLabels[gender] ?? gender
+}
+
+/// Meerkat's own gender values, in its web UI's order.
+let builtInGenders = ["male", "female", "other", "prefer_not_to_say"]
+
+/// What Meerkat stores for a gender typed as `text`: the value of the built-in label it equals in
+/// any letter case, else the text as it is.
+func genderValue(typed text: String) -> String {
+    builtInGenders.first { genderLabel($0).lowercased() == text.lowercased() } ?? text
 }
 
 private let genderLabels = [

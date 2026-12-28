@@ -112,7 +112,12 @@ func detailSections(for person: Person, settings: FieldSettings, maps: MapsApp,
     var sections = groups.map { group in
         let fieldRows = ContactField.allCases
             .filter { $0.group == group && settings.enabled.contains($0) }
-            .flatMap { field in rows(for: field, of: person, maps: maps).map { orEmpty($0, field.label) } ?? [] }
+            .flatMap { field in
+                let own = rows(for: field, of: person, maps: maps).map { orEmpty($0, field.label) } ?? []
+                // Meerkat has no setting for the pronouns: they follow the gender's.
+                guard field == .gender, settings.release == .v2 else { return own }
+                return own + orEmpty(textRow("Pronouns", person.details.pronouns), "Pronouns")
+            }
         let extra: [DetailRow] = switch group {
         case .name: fullNameRow(person, settings: settings)
         case .employment: person.details.employment.jobs.map(jobRow)
@@ -210,6 +215,7 @@ private func rows(for field: ContactField, of person: Person, maps: MapsApp) -> 
     case .howWeMet: return textRow(field.label, details.howWeMet)
     case .foodPreference: return textRow(field.label, details.foodPreference)
     case .contactInformation: return textRow(field.label, details.contactInformation)
+    case .note: return textRow(field.label, details.note)
     }
 }
 

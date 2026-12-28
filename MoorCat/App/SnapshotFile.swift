@@ -193,11 +193,11 @@ private struct StoredDetails: Codable {
 
     let emails, phones, urls, impps: [Value]
     let addresses: [Address]
-    let prefix, middleName, suffix, organization, department, jobTitle, role, workInformation, gender: String
+    let prefix, middleName, suffix, organization, department, jobTitle, role, workInformation, gender, pronouns: String
     let anniversary: String?
     let isDeceased: Bool
     let deceasedDate: String?
-    let howWeMet, foodPreference, contactInformation: String
+    let howWeMet, foodPreference, contactInformation, note: String
     let customFields: [String: String]
     let employment: [StoredJob]
     let notes: [StoredNote]
@@ -222,12 +222,14 @@ private struct StoredDetails: Codable {
         role = d.role
         workInformation = d.workInformation
         gender = d.gender
+        pronouns = d.pronouns
         anniversary = d.anniversary?.meerkatString
         isDeceased = d.isDeceased
         deceasedDate = d.deceasedDate?.meerkatString
         howWeMet = d.howWeMet
         foodPreference = d.foodPreference
         contactInformation = d.contactInformation
+        note = d.note
         customFields = d.customFields
         employment = d.employment.jobs.map(StoredJob.init)
         notes = d.notes.notes.map(StoredNote.init)
@@ -245,9 +247,9 @@ private struct StoredDetails: Codable {
             urls: values(urls), impps: values(impps),
             prefix: prefix, middleName: middleName, suffix: suffix, organization: organization,
             department: department, jobTitle: jobTitle, role: role, workInformation: workInformation,
-            gender: gender, anniversary: try parse(anniversary), isDeceased: isDeceased,
+            gender: gender, pronouns: pronouns, anniversary: try parse(anniversary), isDeceased: isDeceased,
             deceasedDate: try parse(deceasedDate), howWeMet: howWeMet, foodPreference: foodPreference,
-            contactInformation: contactInformation, customFields: customFields,
+            contactInformation: contactInformation, note: note, customFields: customFields,
             employment: EmploymentHistory(try employment.map { try $0.job() }),
             notes: ContactNotes(notes.map { $0.note() }),
             reminders: ContactReminders(reminders.map { $0.reminder() })

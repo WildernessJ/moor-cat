@@ -46,7 +46,7 @@ private typealias Stored = FieldSettingsServer.Stored
         #expect(server.stored.enabled == [
             "emails", "phones", "addresses", "urls", "impps", "prefix", "middle_name", "suffix", "nickname",
             "organization", "department", "job_title", "gender", "birthday", "is_deceased",
-            "how_we_met", "food_preference", "contact_information", "role",
+            "how_we_met", "food_preference", "contact_information", "note", "role",
         ])
     }
 
@@ -150,6 +150,8 @@ private typealias Stored = FieldSettingsServer.Stored
         #expect(settings.enabled == [.birthday])
         #expect(settings.replacing(.enabled(["anniversary", "gender"])).enabled == [.gender])
         #expect(FieldSettings.default.fields(in: .personal) == [.gender, .birthday, .anniversary, .isDeceased])
+        #expect(settings.fields(in: .about) == [.howWeMet, .foodPreference, .contactInformation, .note])
+        #expect(FieldSettings.default.fields(in: .about) == [.howWeMet, .foodPreference, .contactInformation])
     }
 }
 

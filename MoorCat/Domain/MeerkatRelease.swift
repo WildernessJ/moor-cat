@@ -9,7 +9,7 @@ enum MeerkatRelease: Int, Hashable, Sendable {
     /// The contact fields that the release has, in Meerkat's order.
     var contactFields: [ContactField] {
         switch self {
-        case .v1: ContactField.allCases
+        case .v1: ContactField.allCases.filter { $0 != .note }
         case .v2: ContactField.allCases.filter { $0 != .anniversary }
         }
     }

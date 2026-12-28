@@ -379,6 +379,28 @@ private extension FieldSettings {
         ], "the header shows the birthday, and Full Name the prefix")
     }
 
+    @Test func onMeerkat2ThePronounsFollowTheGenderAndTheNoteEndsTheAboutSection() {
+        let everyField = FieldSettings(enabled: Set(ContactField.allCases), customFieldNames: [], on: .v2)
+        let empty = detailSections(for: person(ContactDetails()), settings: everyField, maps: .apple)
+        #expect(empty.map { $0.rows.map(\.label) }.suffix(2) == [
+            ["Gender", "Pronouns", "Birthday", "Deceased"],
+            ["How We Met", "Food Preferences", "Additional Contact Information", "Note"],
+        ])
+
+        var details = ContactDetails(gender: "Male presenting")
+        details.pronouns = "they/them"
+        details.note = "Likes tea\nand cake "
+        let hiding = FieldSettings(enabled: [.gender, .note], customFieldNames: [], hidesEmpty: true, on: .v2)
+        #expect(rows(detailSections(for: person(details), settings: hiding, maps: .apple)) == [
+            Pair("Gender", "Male presenting"), Pair("Pronouns", "they/them"), Pair("Note", "Likes tea\nand cake"),
+        ])
+        #expect(rows(detailSections(for: person(ContactDetails(gender: "male")), settings: hiding, maps: .apple))
+            == [Pair("Gender", "Male")], "no empty rows")
+
+        let noGender = FieldSettings(enabled: [.birthday], customFieldNames: [], hidesEmpty: true, on: .v2)
+        #expect(detailSections(for: person(details), settings: noGender, maps: .apple).isEmpty)
+    }
+
     @Test func aDashThatTheUserTypedIsAValue() throws {
         let settings = FieldSettings(enabled: [.role], customFieldNames: [])
         let row = try #require(detailSections(for: person(ContactDetails(role: "—")), settings: settings, maps: .apple)

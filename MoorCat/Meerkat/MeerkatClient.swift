@@ -324,11 +324,13 @@ struct MeerkatClient: Sendable {
     }
 
     private static let pageSize = 100
+    /// Each release leaves out the names it doesn't know.
     private static let contactFields = [
         "ID", "firstname", "lastname", "nickname", "birthday", "archived", "photo", "photo_thumbnail",
         "emails", "phones", "addresses", "urls", "impps", "prefix", "middle_name", "suffix",
-        "organization", "department", "job_title", "role", "work_information", "gender", "anniversary",
-        "is_deceased", "deceased_date", "how_we_met", "food_preference", "contact_information", "custom_fields", "circles",
+        "organization", "department", "job_title", "role", "work_information", "gender", "pronouns", "anniversary",
+        "is_deceased", "deceased_date", "how_we_met", "food_preference", "contact_information", "note",
+        "custom_fields", "circles",
     ].joined(separator: ",")
 
     /// `GET /contacts/:id/profile_picture`: 404 is `.notFound`.
@@ -619,12 +621,16 @@ private struct WireContact: Decodable {
     let role: String
     let work_information: String
     let gender: String
+    /// Absent before Meerkat 2.0, as `note` is.
+    let pronouns: String?
+    /// Absent from Meerkat 2.0.
     let anniversary: String?
     let is_deceased: Bool
     let deceased_date: String
     let how_we_met: String
     let food_preference: String
     let contact_information: String
+    let note: String?
     let custom_fields: [String: String]?
     let circles: [String]?
     let relationships: [WireRelationship]?
@@ -784,7 +790,7 @@ private struct WireCreatedToken: Decodable {
 
 extension Person {
     /// One contact as `GET /contacts/:id`, a list page or a contact write's reply sends it, read
-    /// the way the refresh reads it. Nil when it isn't a Meerkat 1.8.0 contact.
+    /// the way the refresh reads it. Nil when it isn't a Meerkat contact.
     init?(record: JSONObject) {
         guard let data = try? JSONEncoder().encode(record),
               let wire = try? JSONDecoder().decode(WireContact.self, from: data)
@@ -822,12 +828,14 @@ private extension Person {
                 role: wire.role,
                 workInformation: wire.work_information,
                 gender: wire.gender,
+                pronouns: wire.pronouns ?? "",
                 anniversary: wire.anniversary.flatMap(PartialDate.init(meerkat:)),
                 isDeceased: wire.is_deceased,
                 deceasedDate: PartialDate(meerkat: wire.deceased_date),
                 howWeMet: wire.how_we_met,
                 foodPreference: wire.food_preference,
                 contactInformation: wire.contact_information,
+                note: wire.note ?? "",
                 customFields: wire.custom_fields ?? [:],
                 employment: EmploymentHistory((wire.employment_histories ?? []).map(Job.init(wire:))),
                 notes: ContactNotes((wire.notes ?? []).map(Note.init(wire:))),
