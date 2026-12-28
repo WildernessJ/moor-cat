@@ -86,6 +86,8 @@ private struct StoredSnapshot: Codable {
     let customFieldNames: [String]
     let hidesEmptyFields: Bool
     let release: Int
+    let hiddenTabs: [String]
+    let selfContact: UInt?
 
     init(_ snapshot: Snapshot) {
         fetchedAt = snapshot.fetchedAt
@@ -97,6 +99,8 @@ private struct StoredSnapshot: Codable {
         customFieldNames = snapshot.fieldSettings.customFieldNames
         hidesEmptyFields = snapshot.fieldSettings.hidesEmpty
         release = snapshot.fieldSettings.release.rawValue
+        hiddenTabs = snapshot.fieldSettings.hiddenTabs.map(\.rawValue).sorted()
+        selfContact = snapshot.fieldSettings.selfContact?.rawValue
     }
 
     func snapshot() throws -> Snapshot {
@@ -106,10 +110,16 @@ private struct StoredSnapshot: Codable {
             guard let field = ContactField(rawValue: key) else { throw SnapshotFormatError() }
             return field
         }
+        let hiddenTabs = try hiddenTabs.map { key in
+            guard let tab = ContactTab(rawValue: key) else { throw SnapshotFormatError() }
+            return tab
+        }
         guard let release = MeerkatRelease(rawValue: release) else { throw SnapshotFormatError() }
         return Snapshot(directory: directory, journal: Journal(journal.map { $0.note() }),
                         fieldSettings: FieldSettings(release: release, enabled: Set(enabled),
-                                                     customFieldNames: customFieldNames, hidesEmpty: hidesEmptyFields),
+                                                     customFieldNames: customFieldNames, hidesEmpty: hidesEmptyFields,
+                                                     hiddenTabs: Set(hiddenTabs),
+                                                     selfContact: selfContact.map { ContactID(rawValue: $0) }),
                         fetchedAt: fetchedAt)
     }
 }

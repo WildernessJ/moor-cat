@@ -1299,7 +1299,7 @@ struct LiveCheck {
 
         let field = ContactField.howWeMet
         let enabled = StoredFieldSettings(release: release, enabled: strings("enabled_contact_fields"), customFieldNames: nil,
-                                          hidesEmpty: false).enabled
+                                          hidesEmpty: false, hiddenTabs: [], selfContact: nil).enabled
         let others = enabled.filter { $0 != field.rawValue }
         let wasOn = others != enabled
         for on in [!wasOn, wasOn] {

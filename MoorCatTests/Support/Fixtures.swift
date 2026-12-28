@@ -2,8 +2,18 @@ import Foundation
 @testable import MoorCat
 
 extension FieldSettings {
-    init(enabled: Set<ContactField>, customFieldNames: [String], hidesEmpty: Bool = false, on release: MeerkatRelease = .v1) {
-        self.init(release: release, enabled: enabled, customFieldNames: customFieldNames, hidesEmpty: hidesEmpty)
+    init(enabled: Set<ContactField>, customFieldNames: [String], hidesEmpty: Bool = false, on release: MeerkatRelease = .v1,
+         hiding hiddenTabs: Set<ContactTab> = [], me selfContact: ContactID? = nil) {
+        self.init(release: release, enabled: enabled, customFieldNames: customFieldNames, hidesEmpty: hidesEmpty,
+                  hiddenTabs: hiddenTabs, selfContact: selfContact)
+    }
+}
+
+extension StoredFieldSettings {
+    /// As Meerkat 1.8.0 sends them.
+    init(enabled: [String]?, customFieldNames: [String]?, hidesEmpty: Bool) {
+        self.init(release: .v1, enabled: enabled, customFieldNames: customFieldNames, hidesEmpty: hidesEmpty,
+                  hiddenTabs: [], selfContact: nil)
     }
 }
 
@@ -173,9 +183,10 @@ enum Fixture {
         "custom_field_names": NSNull(), "created_at": "2026-05-01T10:00:00Z", "updated_at": "2026-05-01T10:00:00Z",
     ])
 
-    /// `hideEmptyFields: nil` leaves the key out, as before Meerkat 1.8.0.
+    /// `hideEmptyFields: nil` leaves the key out, as before Meerkat 1.8.0. `hiddenTabs` and
+    /// `selfContact` are only in the reply of Meerkat 2.0.
     static func user(_ release: MeerkatRelease = .v1, enabledFields: [String]? = nil, customFieldNames: [String]? = nil,
-                     hideEmptyFields: Bool? = false) -> Data {
+                     hideEmptyFields: Bool? = false, hiddenTabs: [String] = [], selfContact: Int? = nil) -> Data {
         var body: [String: Any] = [
             "id": 1, "username": "jason", "email": "", "language": "en", "date_format": "iso",
             "is_admin": false, "custom_field_names": customFieldNames.map { $0 as Any } ?? NSNull(),
@@ -183,8 +194,8 @@ enum Fixture {
         ]
         if let hideEmptyFields { body["hide_empty_contact_fields"] = hideEmptyFields }
         if release == .v2 {
-            body["hidden_contact_tabs"] = [String]()
-            body["self_contact_id"] = NSNull()
+            body["hidden_contact_tabs"] = hiddenTabs
+            body["self_contact_id"] = selfContact.map { $0 as Any } ?? NSNull()
         }
         return json(body)
     }

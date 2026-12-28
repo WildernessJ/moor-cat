@@ -81,6 +81,49 @@ private typealias Stored = FieldSettingsServer.Stored
         #expect(server.writes == [#"custom-fields {"names":["Pet"]}"#])
     }
 
+    @Test func hidingASectionKeepsTheKeysTheAppDoesNotKnow() async throws {
+        let server = FieldSettingsServer(Stored(release: .v2, hiddenTabs: ["gifts"]))
+        let client = server.client()
+
+        let hidden = try await client.changeFieldSettings(.tab(.employmentHistory, on: false))
+        #expect(hidden == .hiddenTabs(["gifts", "employment_history"]))
+        let shown = try await client.changeFieldSettings(.tab(.employmentHistory, on: true))
+        #expect(shown == .hiddenTabs(["gifts"]))
+
+        #expect(server.writes == [#"hidden-contact-tabs {"tabs":["gifts","employment_history"]}"#,
+                                  #"hidden-contact-tabs {"tabs":["gifts"]}"#])
+    }
+
+    @Test func markingAContactAsTheUserAndTakingTheMarkOff() async throws {
+        let server = FieldSettingsServer(Stored(release: .v2))
+        let client = server.client()
+
+        #expect(try await client.changeFieldSettings(.selfContact(ContactID(rawValue: 1))) == .selfContact(ContactID(rawValue: 1)))
+        #expect(server.stored.selfContact == 1)
+        #expect(server.writes == [#"self-contact {"contact_id":1}"#])
+
+        #expect(try await client.changeFieldSettings(.selfContact(nil)) == .selfContact(nil))
+        #expect(server.stored.selfContact == nil)
+        #expect(server.stub.requests.last?.httpMethod == "DELETE")
+        #expect(server.stub.requests.last?.httpBody == nil)
+    }
+
+    @Test func aContactThatIsGoneCannotBeTheUser() async throws {
+        let server = FieldSettingsServer(Stored(release: .v2))
+        await #expect(throws: SendFailure.gone) {
+            try await server.client().changeFieldSettings(.selfContact(ContactID(rawValue: 99)))
+        }
+    }
+
+    @Test(arguments: [
+        FieldSettingsChange.tab(.employmentHistory, on: false), .selfContact(ContactID(rawValue: 1)),
+    ])
+    func aMeerkat2ChangeTheServerAlreadyHoldsSendsNothing(_ change: FieldSettingsChange) async throws {
+        let server = FieldSettingsServer(Stored(release: .v2, hiddenTabs: ["employment_history"], selfContact: 1))
+        _ = try await server.client().changeFieldSettings(change)
+        #expect(server.writes.isEmpty)
+    }
+
     /// What the server holds already: the change landed before, or another client made it.
     @Test(arguments: [
         FieldSettingsChange.field(.phones, on: true), .field(.role, on: false), .hidesEmpty(true),

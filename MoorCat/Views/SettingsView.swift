@@ -94,6 +94,7 @@ struct SettingsView: View {
                     Text("Shows notes, activities and completed reminders in one list, newest first, as Meerkat's web page does.")
                 }
                 if model.canEdit { FieldSettingsSection() }
+                if model.canEdit && model.fieldSettings.release == .v2 { SelfContactSection() }
                 Section {
                     Toggle("Reminders", isOn: $showReminders)
                         .accessibilityIdentifier("show-reminders-tab")

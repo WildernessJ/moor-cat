@@ -52,6 +52,20 @@ private extension ContactField {
     static func known(_ keys: [String]) -> Set<ContactField> { Set(keys.compactMap(ContactField.init(rawValue:))) }
 }
 
+/// The contact page sections that Meerkat 2.0 lets an account hide (`OPTIONAL_CONTACT_TABS` in its
+/// frontend) and that the app shows. Raw values are Meerkat's keys.
+enum ContactTab: String, CaseIterable, Sendable {
+    case employmentHistory = "employment_history"
+
+    var label: String {
+        switch self {
+        case .employmentHistory: DetailGroup.employment.title
+        }
+    }
+
+    fileprivate static func known(_ keys: [String]) -> Set<ContactTab> { Set(keys.compactMap(ContactTab.init(rawValue:))) }
+}
+
 enum DetailGroup: Hashable, Sendable {
     case communication, name, work, employment, personal, about, custom
 
@@ -75,17 +89,25 @@ struct StoredFieldSettings: Hashable, Sendable {
     let enabled: [String]
     let customFieldNames: [String]
     let hidesEmpty: Bool
+    /// Meerkat's keys, with those Moor Cat doesn't know, such as `gifts`. Empty before Meerkat 2.0.
+    let hiddenTabs: [String]
+    /// Nil before Meerkat 2.0.
+    let selfContact: ContactID?
 
     /// Null enabled keys mean that the account never chose: Meerkat's default.
-    init(release: MeerkatRelease, enabled: [String]?, customFieldNames: [String]?, hidesEmpty: Bool) {
+    init(release: MeerkatRelease, enabled: [String]?, customFieldNames: [String]?, hidesEmpty: Bool,
+         hiddenTabs: [String], selfContact: ContactID?) {
         self.release = release
         self.enabled = enabled ?? release.defaultContactFields.map(\.rawValue)
         self.customFieldNames = customFieldNames ?? []
         self.hidesEmpty = hidesEmpty
+        self.hiddenTabs = hiddenTabs
+        self.selfContact = selfContact
     }
 }
 
-/// The account's field choices from `GET /users/me`, and the release that sent them.
+/// What `GET /users/me` says about the account: the release that sent it, the field choices, the
+/// hidden contact page sections, and the contact that is the user.
 struct FieldSettings: Hashable, Sendable {
     let release: MeerkatRelease
     /// Never holds a field that the release lacks.
@@ -96,22 +118,30 @@ struct FieldSettings: Hashable, Sendable {
     fileprivate(set) var customFieldNames: [String]
     /// False: the contact page shows an enabled field with no value as "—".
     fileprivate(set) var hidesEmpty: Bool
+    fileprivate(set) var hiddenTabs: Set<ContactTab>
+    /// The contact that represents the user, if they marked one. It can name a contact that the
+    /// snapshot lacks.
+    fileprivate(set) var selfContact: ContactID?
 
     /// What the screens use before the first snapshot: an account on 1.8.0 that never chose.
     static let `default` = FieldSettings(StoredFieldSettings(release: .v1, enabled: nil, customFieldNames: nil,
-                                                             hidesEmpty: false))
+                                                             hidesEmpty: false, hiddenTabs: [], selfContact: nil))
 
-    init(release: MeerkatRelease, enabled: Set<ContactField>, customFieldNames: [String], hidesEmpty: Bool) {
+    init(release: MeerkatRelease, enabled: Set<ContactField>, customFieldNames: [String], hidesEmpty: Bool,
+         hiddenTabs: Set<ContactTab>, selfContact: ContactID?) {
         self.release = release
         self.enabled = enabled.intersection(release.contactFields)
         self.customFieldNames = customFieldNames
         self.hidesEmpty = hidesEmpty
+        self.hiddenTabs = hiddenTabs
+        self.selfContact = selfContact
     }
 
     /// Keys Moor Cat doesn't know are dropped, as the web UI does.
     init(_ stored: StoredFieldSettings) {
         self.init(release: stored.release, enabled: ContactField.known(stored.enabled),
-                  customFieldNames: stored.customFieldNames, hidesEmpty: stored.hidesEmpty)
+                  customFieldNames: stored.customFieldNames, hidesEmpty: stored.hidesEmpty,
+                  hiddenTabs: ContactTab.known(stored.hiddenTabs), selfContact: stored.selfContact)
     }
 
     /// The birthday to show, or nil when the account switched the birthday field off. This covers
@@ -128,15 +158,22 @@ struct FieldSettings: Hashable, Sendable {
 }
 
 extension FieldSettings {
-    /// These settings with one of the three as the server now holds it.
+    /// These settings with one of them as the server now holds it.
     func replacing(_ value: FieldSettingValue) -> FieldSettings {
         var settings = self
         switch value {
         case .enabled(let keys): settings.enabled = ContactField.known(keys)
         case .customFieldNames(let names): settings.customFieldNames = names
         case .hidesEmpty(let hidesEmpty): settings.hidesEmpty = hidesEmpty
+        case .hiddenTabs(let keys): settings.hiddenTabs = ContactTab.known(keys)
+        case .selfContact(let contact): settings.selfContact = contact
         }
         return settings
+    }
+
+    /// The settings after Meerkat deletes the contact: it can no longer be the user.
+    func forgetting(_ contact: ContactID) -> FieldSettings {
+        selfContact == contact ? replacing(.selfContact(nil)) : self
     }
 
     /// The group's fields that this server has, in Meerkat's order.
@@ -145,11 +182,13 @@ extension FieldSettings {
     }
 }
 
-/// One of the three settings, whole: what each of Meerkat's three PATCH endpoints replaces.
+/// One of the settings, whole: what each of Meerkat's endpoints for them replaces.
 enum FieldSettingValue: Hashable, Sendable {
     case enabled([String])
     case customFieldNames([String])
     case hidesEmpty(Bool)
+    case hiddenTabs([String])
+    case selfContact(ContactID?)
 }
 
 extension StoredFieldSettings {
@@ -158,6 +197,8 @@ extension StoredFieldSettings {
         case .enabled(let keys): keys == enabled
         case .customFieldNames(let names): names == customFieldNames
         case .hidesEmpty(let hidesEmpty): hidesEmpty == self.hidesEmpty
+        case .hiddenTabs(let keys): keys == hiddenTabs
+        case .selfContact(let contact): contact == selfContact
         }
     }
 }
@@ -168,6 +209,9 @@ enum FieldSettingsChange: Hashable, Sendable {
     case field(ContactField, on: Bool)
     case hidesEmpty(Bool)
     case customFields(CustomFieldsChange)
+    /// On shows the section. Only from Meerkat 2.0, as for `selfContact`.
+    case tab(ContactTab, on: Bool)
+    case selfContact(ContactID?)
 
     /// What the screens show once the change is made.
     func applied(to settings: FieldSettings) -> FieldSettings {
@@ -177,6 +221,9 @@ enum FieldSettingsChange: Hashable, Sendable {
         case .field(let field, on: false): settings.enabled.remove(field)
         case .hidesEmpty(let hidesEmpty): settings.hidesEmpty = hidesEmpty
         case .customFields(let change): settings.customFieldNames = change.applied(to: settings.customFieldNames)
+        case .tab(let tab, on: true): settings.hiddenTabs.remove(tab)
+        case .tab(let tab, on: false): settings.hiddenTabs.insert(tab)
+        case .selfContact(let contact): settings.selfContact = contact
         }
         return settings
     }
@@ -189,6 +236,10 @@ enum FieldSettingsChange: Hashable, Sendable {
         case .field(let field, on: false): .enabled(stored.enabled.filter { $0 != field.rawValue })
         case .hidesEmpty(let hidesEmpty): .hidesEmpty(hidesEmpty)
         case .customFields(let change): .customFieldNames(change.applied(to: stored.customFieldNames))
+        case .tab(let tab, on: true): .hiddenTabs(stored.hiddenTabs.filter { $0 != tab.rawValue })
+        case .tab(let tab, on: false):
+            .hiddenTabs(stored.hiddenTabs.contains(tab.rawValue) ? stored.hiddenTabs : stored.hiddenTabs + [tab.rawValue])
+        case .selfContact(let contact): .selfContact(contact)
         }
     }
 }

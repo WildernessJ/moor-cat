@@ -72,7 +72,8 @@ import Testing
                          birthday: nil, isArchived: false, thumbnail: .none, photo: nil,
                          details: Sample.fullDetails)
         let settings = FieldSettings(enabled: [.phones, .role, .isDeceased, .note],
-                                     customFieldNames: ["Shirt size", "Allergies"], hidesEmpty: true, on: .v2)
+                                     customFieldNames: ["Shirt size", "Allergies"], hidesEmpty: true, on: .v2, hiding: [.employmentHistory],
+                                     me: ContactID(rawValue: 7))
         let key = SnapshotKey(Sample.credentials)
 
         let restored = try SnapshotFile.open(

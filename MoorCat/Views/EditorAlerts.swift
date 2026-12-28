@@ -324,7 +324,11 @@ private struct FieldSettingsAlertModifier: ViewModifier {
     var message: String {
         switch failure {
         case .gone:
-            "This account was deleted on the server."
+            if case .selfContact(_?)? = unsent.first {
+                "That contact was deleted on the server."
+            } else {
+                "This account was deleted on the server."
+            }
         case .rejected(let reason):
             "The server refused the change: \(reason)"
         case .notSaved(let error):

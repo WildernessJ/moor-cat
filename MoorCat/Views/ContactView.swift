@@ -58,8 +58,9 @@ struct ContactView: View {
             let today = CalendarDay(.now, in: .current)
             List {
                 Section {
-                    header(page.person, birthday: birthday)
-                    if model.canEdit, let birthday {
+                    header(page.person, birthday: birthday, isSelf: settings.selfContact == id)
+                    // Meerkat's web app offers no reminder of the user's own birthday either.
+                    if model.canEdit, settings.selfContact != id, let birthday {
                         birthdayReminderToggle(page.person, birthday: birthday)
                     }
                 }
@@ -175,7 +176,7 @@ struct ContactView: View {
         }
     }
 
-    private func header(_ person: Person, birthday: PartialDate?) -> some View {
+    private func header(_ person: Person, birthday: PartialDate?, isSelf: Bool) -> some View {
         HStack(spacing: 16) {
             Avatar(person: person, size: 96, resolution: .full)
                 .overlay { if model.canEdit { photoPicker } }
@@ -193,6 +194,12 @@ struct ContactView: View {
                         .foregroundStyle(.secondary)
                         .accessibilityLabel("Circles: \(circles)")
                         .accessibilityIdentifier("contact-circles")
+                }
+                if isSelf {
+                    Text("Me")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .accessibilityIdentifier("contact-me")
                 }
                 if person.isArchived {
                     Text("Archived")

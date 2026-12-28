@@ -260,8 +260,10 @@ struct MeerkatClient: Sendable {
     func storedFieldSettings() async throws(MeerkatError) -> StoredFieldSettings {
         let me = try await get("users/me", query: [], as: WireMe.self)
         guard let hidesEmpty = me.hide_empty_contact_fields else { throw .serverTooOld }
-        return StoredFieldSettings(release: me.hidden_contact_tabs == nil ? .v1 : .v2, enabled: me.enabled_contact_fields, customFieldNames: me.custom_field_names,
-                                   hidesEmpty: hidesEmpty)
+        return StoredFieldSettings(release: me.hidden_contact_tabs == nil ? .v1 : .v2, enabled: me.enabled_contact_fields,
+                                   customFieldNames: me.custom_field_names, hidesEmpty: hidesEmpty,
+                                   hiddenTabs: me.hidden_contact_tabs ?? [],
+                                   selfContact: me.self_contact_id.map { ContactID(rawValue: $0) })
     }
 
     func directory() async throws(MeerkatError) -> Directory {
@@ -749,6 +751,8 @@ private struct WireMe: Decodable {
     let hide_empty_contact_fields: Bool?
     /// Absent before Meerkat 2.0.
     let hidden_contact_tabs: [String]?
+    /// Absent before Meerkat 2.0, and null when no contact is marked.
+    let self_contact_id: UInt?
 }
 
 private struct WireErrorEnvelope: Decodable {

@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// Which contact fields the account uses, and whether a contact page shows the empty ones. Each
-/// switch moves at once; `FieldSettingsEditor` sends the change, and Settings shows its alert.
+/// Which contact fields and page sections the account uses, and whether a contact page shows the
+/// empty fields. Each switch moves at once; `FieldSettingsEditor` sends the change, and Settings
+/// shows its alert.
 struct ContactFieldsView: View {
     @Environment(AppModel.self) private var model
 
@@ -30,7 +31,21 @@ struct ContactFieldsView: View {
                 } header: {
                     Text(group.title)
                 } footer: {
-                    if group == Self.groups.last { Text(FieldSettingsSection.perAccount) }
+                    if group == Self.groups.last, settings.release == .v1 { Text(FieldSettingsSection.perAccount) }
+                }
+            }
+            if settings.release == .v2 {
+                Section {
+                    ForEach(ContactTab.allCases, id: \.self) { tab in
+                        Toggle(tab.label, isOn: Binding(get: { !settings.hiddenTabs.contains(tab) }, set: { isOn in
+                            model.fieldSettingsEditor?.change(.tab(tab, on: isOn))
+                        }))
+                        .accessibilityIdentifier("contact-tab-\(tab.rawValue)")
+                    }
+                } header: {
+                    Text("Contact Page Sections")
+                } footer: {
+                    Text(FieldSettingsSection.perAccount)
                 }
             }
         }
@@ -186,5 +201,41 @@ struct FieldSettingsSection: View {
         } footer: {
             Text(Self.perAccount)
         }
+    }
+}
+
+/// The contact that represents the user, from Meerkat 2.0: a pick from the directory, and Remove.
+struct SelfContactSection: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let marked = model.fieldSettings.selfContact
+        Section {
+            NavigationLink {
+                ParticipantPicker(chosen: chosen, title: "Me", single: true)
+            } label: {
+                LabeledContent("Contact", value: marked.map(name) ?? "None")
+            }
+            .accessibilityIdentifier("settings-self-contact")
+            if marked != nil {
+                Button("Remove Mark", role: .destructive) { model.fieldSettingsEditor?.change(.selfContact(nil)) }
+                    .accessibilityIdentifier("settings-self-contact-remove")
+            }
+        } header: {
+            Text("Me")
+        } footer: {
+            Text("The contact that represents you gets a “Me” badge and is left out of Meerkat's birthday suggestions.")
+        }
+    }
+
+    private func name(_ id: ContactID) -> String {
+        model.directory.person(id)?.displayName ?? "A contact not on this phone yet"
+    }
+
+    /// The picker's one choice.
+    private var chosen: Binding<Set<ContactID>> {
+        Binding(get: { Set(model.fieldSettings.selfContact.map { [$0] } ?? []) }, set: { chosen in
+            if let id = chosen.first { model.fieldSettingsEditor?.change(.selfContact(id)) }
+        })
     }
 }

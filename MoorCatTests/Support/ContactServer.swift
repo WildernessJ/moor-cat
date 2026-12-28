@@ -32,9 +32,9 @@ final class ContactServer: Sendable {
     /// are its preloads. Meerkat 2.0 has `note` and `pronouns`, trims the pronouns and the gender, and has
     /// no `anniversary`.
     init(contacts: [[String: Any]], customFieldNames: [String]? = nil, release: MeerkatRelease = .v1,
-         middleware: Middleware? = nil) {
+         selfContact: Int? = nil, middleware: Middleware? = nil) {
         let table = ContactTable(contacts: contacts, release: release,
-                                 me: Fixture.user(release, customFieldNames: customFieldNames))
+                                 me: Fixture.user(release, customFieldNames: customFieldNames, selfContact: selfContact))
         self.table = table
         stub = StubServer { request in
             if let middleware { return try middleware(request, table.respond) }

@@ -21,18 +21,16 @@ import Testing
 
     @Test func neverChosenSettingsHideRoleAndWorkInformation() {
         let details = ContactDetails(jobTitle: "Engineer", role: "Lead", workInformation: "Night shifts")
-        let settings = FieldSettings(StoredFieldSettings(release: .v1, enabled: nil, customFieldNames: nil, hidesEmpty: true))
+        let settings = FieldSettings(StoredFieldSettings(enabled: nil, customFieldNames: nil, hidesEmpty: true))
         #expect(rows(detailSections(for: person(details), settings: settings, maps: .apple)) == [Pair("Job Title", "Engineer")])
 
-        let chosen = FieldSettings(StoredFieldSettings(release: .v1, enabled: ["role", "work_information"],
-                                                       customFieldNames: nil, hidesEmpty: true))
+        let chosen = FieldSettings(StoredFieldSettings(enabled: ["role", "work_information"], customFieldNames: nil, hidesEmpty: true))
         #expect(rows(detailSections(for: person(details), settings: chosen, maps: .apple))
             == [Pair("Role", "Lead"), Pair("Work Information", "Night shifts")])
     }
 
     @Test func unknownFieldKeysAreDropped() {
-        let settings = FieldSettings(StoredFieldSettings(release: .v1, enabled: ["phones", "shoe_size", ""],
-                                                         customFieldNames: nil, hidesEmpty: true))
+        let settings = FieldSettings(StoredFieldSettings(enabled: ["phones", "shoe_size", ""], customFieldNames: nil, hidesEmpty: true))
         #expect(settings.enabled == [.phones])
     }
 
@@ -72,6 +70,14 @@ import Testing
                                      employment: EmploymentHistory([job(1, organization: "Acme", start: "2021")]))
         let none = FieldSettings(enabled: [], customFieldNames: [], hidesEmpty: true)
         #expect(rows(detailSections(for: person(details), settings: none, maps: .apple)) == [Pair("2021 – Current", "Acme")])
+    }
+
+    @Test func hiddenJobsLeaveNoSectionEvenWhenTheAppCanEdit() {
+        let details = ContactDetails(organization: "Acme",
+                                     employment: EmploymentHistory([job(1, organization: "Acme", start: "2021")]))
+        let hiding = FieldSettings(enabled: [.organization], customFieldNames: [], on: .v2, hiding: [.employmentHistory])
+        let sections = detailSections(for: person(details), settings: hiding, maps: .apple, editable: [.employment])
+        #expect(sections.map(\.group) == [.work])
     }
 
     @Test func jobLinesFollowMeerkatsWebUI() {

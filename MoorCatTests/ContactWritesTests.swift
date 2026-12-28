@@ -607,6 +607,20 @@ private func adaDraft() throws -> ContactDraft {
         #expect(model.snapshot?.reminderAgenda(today: CalendarDay(2026, 12, 1)).isEmpty == true)
     }
 
+    @Test(arguments: [(3, nil), (4, 4)] as [(Int, UInt?)])
+    func onlyDeletingTheUsersOwnContactTakesTheMarkOff(_ marked: Int, _ left: UInt?) async throws {
+        let server = ContactServer(contacts: [ada(), Fixture.contact(4, "Grace")], release: .v2, selfContact: marked)
+        let model = await signedIn(server)
+        #expect(model.fieldSettings.selfContact == ContactID(rawValue: UInt(marked)))
+        let editor = try #require(model.editor(EditTarget<ContactResource>.existing(adaID)))
+        await editor.open()
+
+        await editor.delete()
+
+        #expect(editor.phase == .finished)
+        #expect(model.fieldSettings.selfContact?.rawValue == left)
+    }
+
     @Test func aContactChangedSinceItOpenedIsNotDeleted() async throws {
         let server = ContactServer(contacts: [ada()])
         let model = await signedIn(server)

@@ -102,13 +102,15 @@ enum DetailAction: Hashable, Sendable {
 /// fields show: a field shows when the account enables it, and one that holds only whitespace shows
 /// as "—", or not at all when the account hides empty fields.
 /// `maps` has no default, so a caller can't ignore the chosen app by leaving it out. A group in
-/// `editable` shows even when it is empty, so the page has a place for its Add button.
+/// `editable` shows even when it is empty, so the page has a place for its Add button. The jobs never
+/// show when the account hides them.
 func detailSections(for person: Person, settings: FieldSettings, maps: MapsApp,
                     editable: Set<DetailGroup> = []) -> [DetailSection] {
     func orEmpty(_ rows: [DetailRow], _ label: String) -> [DetailRow] {
         rows.isEmpty && !settings.hidesEmpty ? [.empty(label)] : rows
     }
-    let groups: [DetailGroup] = [.communication, .name, .work, .employment, .personal, .about]
+    var groups: [DetailGroup] = [.communication, .name, .work, .employment, .personal, .about]
+    if settings.hiddenTabs.contains(.employmentHistory) { groups.removeAll { $0 == .employment } }
     var sections = groups.map { group in
         let fieldRows = ContactField.allCases
             .filter { $0.group == group && settings.enabled.contains($0) }

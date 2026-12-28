@@ -494,4 +494,9 @@ struct Snapshot: Sendable {
         Snapshot(directory: directory ?? self.directory, journal: journal ?? self.journal,
                  fieldSettings: fieldSettings ?? self.fieldSettings, fetchedAt: fetchedAt)
     }
+
+    /// The snapshot after Meerkat deletes the contact.
+    func removingPerson(_ id: ContactID) -> Snapshot {
+        replacing(directory: directory.removingPerson(id), fieldSettings: fieldSettings.forgetting(id))
+    }
 }
