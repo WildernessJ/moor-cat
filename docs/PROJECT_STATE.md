@@ -18,10 +18,10 @@ _Last updated: 2026-12-28_
   27.3, XcodeGen 2.49.1) runs project drift, `make test-build` and `make test` on each pull request
   and push to `main`. Ruleset "Main": pull request, squash only, `test` required; the repository
   admin bypasses it, so checkpoint commits go straight to `main` (convention, not enforced).
-- Issues (ADR-0018): route labels `pstack` and `session`, milestones `1.0`, `1.1` and `Later`.
+- Issues (ADR-0018): route labels `pstack` and `session`, milestones `1.0`, `1.1`, `1.2` and `Later`.
 - In 1.0, each checked by Jason on the phone: browse, edit and the offline snapshot (format 13);
   password or token sign-in; plain HTTP to a local-network or Tailscale server (ADR-0017).
-- On `main` for 1.1, in no TestFlight build yet: the Activities tab, and activities with
+- 1.1.0 is a GitHub release only (tag `v1.1.0`, 2026-12-28, ADR-0024), in no TestFlight build: the Activities tab, and activities with
   no people (#157); completed reminders on the contact page, not offline (#158, ADR-0020); New
   Contact in the relationship editor's contact picker (#159); contact list
   sort orders (#160); field settings, and a contact page that follows Hide Empty Fields (#161,
@@ -30,6 +30,7 @@ _Last updated: 2026-12-28_
   the phone 2026-12-27, Lock Screen, restart and VoiceOver included.
 - Supported Meerkat: 1.8.0 and later (ADR-0012). The latest release is 2.0.1.
 - Meerkat 2.0.1 test server: a throwaway container with 68 made-up contacts (`CLAUDE.local.md`).
+  Live-check of 1.1.0 with writes, 2026-12-28: 0 mismatches.
 - Upstream `main` test server (ADR-0019; access in `CLAUDE.local.md`): runs `main` at `8f12585`,
   rebuilt by hand 2026-12-23. The app works with it since #150; build 1.0.0 cannot refresh against
   it. Read-only live-check 2026-12-23: 1,009 contacts, 0 mismatches.
@@ -39,18 +40,14 @@ _Last updated: 2026-12-28_
   and the widget tests passed, without writes.
 
 ## Next up
-Jason, 2026-12-18: ship the public 1.0, whatever upstream does. Do the groups in order.
-1. **Decide first** 1.0 and Meerkat 2.0: does the fixed 1.0.0 build (branch `fix/1.0.0-meerkat-2`)
-   replace the one in review? To replace it: push the branch, `make testflight` from it, a phone
-   check, then Jason swaps the build in App Store Connect, and the `v1.0.0` tag and pre-release
-   move to the new commit. If Apple approves the present build first, it still fails on Meerkat 2.0.
-   Then `[session]` #29 record App Review's answer, and `[session]` #120 on approval
-   (`gh release edit v1.0.0 --prerelease=false`, Jason releases, tear down the demo server).
-2. Meerkat 2.0 support: `[session]` #85 first (API reference at the tag, new fields, and two calls
-   for Jason: how the app detects 2.0, and the oldest supported version); then `[pstack]` #152 trash
-   and delete wording; `[pstack]` #151 life events.
-3. More from Meerkat 2.0: `[pstack]` #145 device sign-in, `[session]` #114 remove a profile photo,
-   `[pstack]` #153 gifts, `[pstack]` #154 smaller parity items.
+Jason, 2026-12-28: build 1.2 (Meerkat 2.0). If 1.0.0 still waits for App Review when 1.2 is ready,
+1.2 replaces it (ADR-0024). Do the groups in order.
+1. Meerkat 2.0 base: `[pstack]` #85 first (API reference at the tag, the 2.0 flag of ADR-0023, new
+   fields); then `[pstack]` #152 trash and delete wording.
+2. Meerkat 2.0 records: `[pstack]` #151 life events, `[pstack]` #153 gifts (both can load from
+   `GET /export`, comment on #151), `[pstack]` #173 images on notes and activities.
+3. Rest of 1.2: `[session]` #114 remove a profile photo, `[pstack]` #145 device sign-in, `[pstack]`
+   #154 smaller parity items. Then the 1.2 release: screenshots, signed build, App Review.
 4. iOS integration (Later): `[pstack]` #142 App Intents first (they can run in the app's own process,
    so they may not need the widgets' App Group, ADR-0022); then `[pstack]` #140 Spotlight and
    `[session]` #141 share a contact card.
@@ -58,17 +55,17 @@ Jason, 2026-12-18: ship the public 1.0, whatever upstream does. Do the groups in
 6. Parity group C (later or never): `[session]` #126, the audit list. Split an item out when it is next.
 
 ## Holds
-- The 1.1 release: every issue in the milestone is closed, but no issue covers the release itself
-  (new screenshots, version number, TestFlight build). Jason decides when; 1.0 is still in review.
+- `[session]` #29 and `[session]` #120 wait for App Review's answer on 1.0.0, or for 1.2. If Apple
+  approves 1.0.0 first, Jason decides whether to release it: that build fails on Meerkat 2.0. Then
+  tear down the demo server (`CLAUDE.local.md`).
 - Ask upstream to add life events and gifts to `includes=` on `GET /contacts` (#151): not asked yet.
-  2.0.1 does not have them, so the snapshot would need one more request for each contact.
+  2.0.1 does not have them; `GET /export` has both in one CSV (read in the source, not tried).
 - `[session]` #90 seed-dev diary text for journal notes: waits for the next dev reseed.
 - Jason's own Meerkat use (off Baikal): it waited on a release with upstream #365 and #366. 2.0 has
   both; Jason decides when.
 
 ## Unverified
-- On Meerkat 2.0, `main` itself has not run: live-check and the live UI test ran only from the 1.0.0
-  fix branch. An edit of an activity that has an `end_date` should keep it (read in the code, not
+- On Meerkat 2.0, the live UI test ran only from the 1.0.0 fix branch, not from `main`. An edit of an activity that has an `end_date` should keep it (read in the code, not
   tried). Until #151 the app shows no anniversaries there.
 - Widgets (#143): no signed Release build yet. The first `make testflight` must register the App Group
   `group.org.holdy.moorcat` and the id `org.holdy.moorcat.widgets`. A tap on a contact that the app no
@@ -81,7 +78,7 @@ Jason, 2026-12-18: ship the public 1.0, whatever upstream does. Do the groups in
   He checked the rest of #158, saw the Activities tab (#157), and checked
   #159 and #160, large text included, 2026-12-24, and #161 and #162, large text and VoiceOver included,
   2026-12-27.
-- The README and App Store screenshots show four tabs; the app now has five. Retake them for 1.1,
+- The README and App Store screenshots show four tabs; the app now has five. Retake them for 1.2,
   with Hide Empty Fields on for the dev account (CLAUDE.md, App Store screenshots).
 - The weekly rebuild of the `main` test server: both paths were run by hand; no scheduled run
   has happened yet. Nobody acts on its notification unless a session runs live-check.
