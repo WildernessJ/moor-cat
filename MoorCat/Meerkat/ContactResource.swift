@@ -121,8 +121,8 @@ enum ContactResource: EditableResource {
     }
 
     /// A contact the directory holds takes the reply's contact fields and keeps what the reply
-    /// lacks or a contact write doesn't change: its notes, reminders, jobs, photo, thumbnail and
-    /// archived flag. Its relationship rows and activities live outside `Person` and stay. A
+    /// lacks or a contact write doesn't change: its notes, reminders, jobs, life events, photo,
+    /// thumbnail and archived flag. Its relationship rows and activities live outside `Person` and stay. A
     /// deleted contact leaves as `Snapshot.removingPerson` says. The journal holds only notes with
     /// no contact, so it never changes.
     static func patch(_ snapshot: Snapshot, _ change: RecordChange<Person>) -> Snapshot? {
@@ -138,6 +138,7 @@ enum ContactResource: EditableResource {
         details.employment = held.details.employment
         details.notes = held.details.notes
         details.reminders = held.details.reminders
+        details.lifeEvents = held.details.lifeEvents
         let merged = Person(id: reply.id, firstName: reply.firstName, lastName: reply.lastName, nickname: reply.nickname,
                             birthday: reply.birthday, isArchived: held.isArchived, thumbnail: held.thumbnail,
                             photo: held.photo, details: details, circles: reply.circles)

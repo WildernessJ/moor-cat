@@ -90,6 +90,7 @@ final class FieldSettingsServer: Sendable {
                 case "GET contacts": return .init(status: 200, body: contacts)
                 case "GET activities": return .init(status: 200, body: Fixture.activities([]))
                 case "GET notes": return .init(status: 200, body: Fixture.journal([]))
+                case "GET export" where stored.release == .v2: return .csv(Fixture.export())
                 default: return .init(status: 404, body: Fixture.error("NOT_FOUND", "Route not found"))
                 }
             }

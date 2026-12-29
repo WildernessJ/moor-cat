@@ -53,7 +53,7 @@ struct SnapshotFile: Sendable {
     // The header is the authenticated data, so an edited header fails like any other damage.
     // Bump the version when a Stored type changes shape (convention, not enforced: a new optional
     // field would read old files without complaint).
-    private static let formatVersion: UInt16 = 15
+    private static let formatVersion: UInt16 = 16
     private static let header = Data("MCSNAP".utf8) + withUnsafeBytes(of: formatVersion.bigEndian) { Data($0) }
 
     static func seal(_ snapshot: Snapshot, key: SnapshotKey) throws -> Data {
@@ -212,6 +212,7 @@ private struct StoredDetails: Codable {
     let employment: [StoredJob]
     let notes: [StoredNote]
     let reminders: [StoredReminder]
+    let lifeEvents: [StoredLifeEvent]
 
     init(_ d: ContactDetails) {
         func values(_ list: [LabeledValue]) -> [Value] { list.map { Value(label: $0.label, value: $0.value) } }
@@ -244,6 +245,7 @@ private struct StoredDetails: Codable {
         employment = d.employment.jobs.map(StoredJob.init)
         notes = d.notes.notes.map(StoredNote.init)
         reminders = d.reminders.reminders.map(StoredReminder.init)
+        lifeEvents = d.lifeEvents.events.map(StoredLifeEvent.init)
     }
 
     func details() throws -> ContactDetails {
@@ -262,7 +264,8 @@ private struct StoredDetails: Codable {
             contactInformation: contactInformation, note: note, customFields: customFields,
             employment: EmploymentHistory(try employment.map { try $0.job() }),
             notes: ContactNotes(notes.map { $0.note() }),
-            reminders: ContactReminders(reminders.map { $0.reminder() })
+            reminders: ContactReminders(reminders.map { $0.reminder() }),
+            lifeEvents: ContactLifeEvents(try lifeEvents.map { try $0.event() })
         )
     }
 }
@@ -346,6 +349,23 @@ private struct StoredReminder: Codable {
     func reminder() -> Reminder {
         Reminder(id: id, message: message, remindAt: remindAt, recurrence: Recurrence(meerkat: recurrence),
                  byMail: byMail, reoccursFromCompletion: reoccursFromCompletion)
+    }
+}
+
+private struct StoredLifeEvent: Codable {
+    let id: UInt
+    let type, note: String
+    let date: String?
+
+    init(_ event: LifeEvent) {
+        id = event.id
+        type = event.type
+        note = event.note
+        date = event.date?.meerkatString
+    }
+
+    func event() throws -> LifeEvent {
+        LifeEvent(id: id, type: type, date: try parse(date), note: note)
     }
 }
 

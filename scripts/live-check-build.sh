@@ -17,10 +17,12 @@ swiftc -swift-version 6 -warnings-as-errors -parse-as-library -O \
   "$root/MoorCat/Domain/PeriodDate.swift" \
   "$root/MoorCat/Domain/Timeline.swift" \
   "$root/MoorCat/Domain/Reminders.swift" \
+  "$root/MoorCat/Domain/LifeEvents.swift" \
   "$root/MoorCat/Domain/PhotoUpload.swift" \
   "$root/MoorCat/Domain/Trash.swift" \
   "$root/MoorCat/Domain/BirthdayReminder.swift" \
   "$root/MoorCat/Meerkat/MeerkatClient.swift" \
+  "$root/MoorCat/Meerkat/ExportFile.swift" \
   "$root/MoorCat/Meerkat/JSONValue.swift" \
   "$root/MoorCat/Meerkat/MeerkatWrites.swift" \
   "$root/MoorCat/Meerkat/NoteResource.swift" \

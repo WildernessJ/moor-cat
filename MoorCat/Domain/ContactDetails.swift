@@ -353,6 +353,9 @@ struct ContactDetails: Hashable, Sendable {
     var employment = EmploymentHistory.empty
     var notes = ContactNotes.empty
     var reminders = ContactReminders.empty
+    /// Empty before Meerkat 2.0, and in every reply about one contact: only the refresh and the
+    /// contact's own list have them. No default, so a decoder can't leave them out.
+    var lifeEvents: ContactLifeEvents
 }
 
 /// Meerkat's label for one of its gender values; a value it doesn't know shows as it is.
