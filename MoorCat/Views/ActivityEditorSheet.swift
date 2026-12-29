@@ -50,8 +50,7 @@ struct ActivityEditorSheet: View {
     }
 
     private var form: some View {
-        let choices = ParticipantChoices(directory: model.directory, pinned: editor.draft.participants, query: "")
-        return Form {
+        Form {
             // Vertical, so a long value wraps instead of truncating at large text sizes.
             Section {
                 TextField("Title", text: $editor.draft.title, axis: .vertical)
@@ -67,19 +66,7 @@ struct ActivityEditorSheet: View {
                     .lineLimit(3...8)
             }
             Section("People") {
-                ForEach(choices.pinned) { person in
-                    Label(person.displayName, systemImage: "person")
-                }
-                .onDelete { editor.draft.participants.subtract($0.map { choices.pinned[$0].id }) }
-                ForEach(choices.unknown, id: \.self) { _ in
-                    Label("A contact not on this phone yet", systemImage: "person.badge.clock")
-                        .foregroundStyle(.secondary)
-                }
-                .onDelete { editor.draft.participants.subtract($0.map { choices.unknown[$0] }) }
-                NavigationLink("Choose People") {
-                    ParticipantPicker(chosen: $editor.draft.participants)
-                }
-                .accessibilityIdentifier("activity-editor-people")
+                ParticipantRows(chosen: $editor.draft.participants, id: "activity-editor-people")
             }
             if !editor.isNew {
                 Section {
@@ -103,6 +90,30 @@ struct ActivityEditorSheet: View {
             Button("Add End Date", systemImage: "plus") { editor.draft.endDay = editor.draft.day.adding(days: 1) }
                 .accessibilityIdentifier("activity-editor-add-end-date")
         }
+    }
+}
+
+/// The chosen people, each removed with a swipe, then the way to the picker.
+struct ParticipantRows: View {
+    @Environment(AppModel.self) private var model
+    @Binding var chosen: Set<ContactID>
+    let id: String
+
+    var body: some View {
+        let choices = ParticipantChoices(directory: model.directory, pinned: chosen, query: "")
+        ForEach(choices.pinned) { person in
+            Label(person.displayName, systemImage: "person")
+        }
+        .onDelete { chosen.subtract($0.map { choices.pinned[$0].id }) }
+        ForEach(choices.unknown, id: \.self) { _ in
+            Label("A contact not on this phone yet", systemImage: "person.badge.clock")
+                .foregroundStyle(.secondary)
+        }
+        .onDelete { chosen.subtract($0.map { choices.unknown[$0] }) }
+        NavigationLink("Choose People") {
+            ParticipantPicker(chosen: $chosen)
+        }
+        .accessibilityIdentifier(id)
     }
 }
 

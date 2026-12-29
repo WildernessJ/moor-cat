@@ -264,6 +264,31 @@ import Testing
         #expect(row("Anniversary", "1990-02-30", "") == Pair("Unknown Date", "Anniversary"))
     }
 
+    @Test func aGiftRowShowsItsStatusDateNotesOthersAndASafeLink() throws {
+        func gift(_ id: UInt, _ status: GiftStatus, _ date: String = "", description: String = "", url: String = "",
+                  for contacts: Set<UInt> = [1]) -> Gift {
+            Gift(id: id, title: " Tea ", description: description, url: url, status: status, date: PeriodDate(meerkat: date),
+                 contacts: Set(contacts.map(ContactID.init(rawValue:))))
+        }
+        let people = [Sample.person(1, "Alice"), Sample.person(2, "Zoe"), Sample.person(3, "Bob")]
+        let directory = Directory(people: people, rows: [], gifts: [
+            gift(1, .idea, "2026-06", description: " Green \n", url: " shop.example.org/tea?size=2 ", for: [1, 2, 3]),
+            gift(2, .given, url: "javascript:alert(1)"),
+            gift(3, .received, url: "the shop in town", for: [1, 2]),
+        ])
+        let page = try #require(directory.page(for: ContactID(rawValue: 1)))
+
+        #expect(giftRows(for: page, settings: .hidingEmpty) == [
+            GiftRow(id: 1, title: "Tea", caption: "Idea · \(PeriodDate.month(year: 2026, month: 6).formatted())",
+                    description: "Green", others: "Also for Bob Smith, Zoe Smith",
+                    link: URL(string: "https://shop.example.org/tea?size=2")),
+            GiftRow(id: 2, title: "Tea", caption: "Given", description: "", others: nil, link: nil),
+            GiftRow(id: 3, title: "Tea", caption: "Received", description: "", others: "Also from Zoe Smith", link: nil),
+        ])
+        let hiding = FieldSettings(enabled: [], customFieldNames: [], on: .v2, hiding: [.gifts])
+        #expect(giftRows(for: page, settings: hiding).isEmpty)
+    }
+
     @Test func deceasedRowShowsTheDateOrYes() throws {
         let withDate = ContactDetails(isDeceased: true, deceasedDate: PartialDate(meerkat: "1852-11-27"))
         let row = try #require(detailSections(for: person(withDate), settings: .hidingEmpty, maps: .apple).first?.rows.first)

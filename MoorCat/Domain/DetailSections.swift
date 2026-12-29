@@ -183,6 +183,36 @@ func reminderRows(for person: Person, today: CalendarDay) -> [ReminderRow] {
     person.details.reminders.reminders.map { ReminderRow($0, today: today) }
 }
 
+/// A gift as the contact page shows it.
+struct GiftRow: Identifiable, Hashable, Sendable {
+    let id: UInt
+    let title: String
+    /// The status, then the date if there is one.
+    let caption: String
+    let description: String
+    /// Names the other people of a shared gift.
+    let others: String?
+    /// Nil when the gift's link can't make a safe one.
+    let link: URL?
+}
+
+extension GiftRow {
+    init(_ entry: GiftEntry) {
+        let gift = entry.gift
+        let names = entry.people.map(\.displayName).joined(separator: ", ")
+        self.init(id: gift.id, title: trimmed(gift.title),
+                  caption: [gift.status.label, gift.date?.formatted()].compactMap(\.self).joined(separator: " · "),
+                  description: trimmed(gift.description),
+                  others: names.isEmpty ? nil : "Also \(gift.status == .received ? "from" : "for") \(names)",
+                  link: DetailAction.open(trimmed(gift.url)).url)
+    }
+}
+
+/// None when the account hides the gifts.
+func giftRows(for page: ContactPage, settings: FieldSettings) -> [GiftRow] {
+    settings.hiddenTabs.contains(.gifts) ? [] : page.gifts.map(GiftRow.init)
+}
+
 /// The completed reminders the contact page lists before Show All: the newest five, so a weekly
 /// reminder's history can't push the notes and activities far down.
 func listedCompletions(_ completions: [ReminderCompletion], showsAll: Bool) -> [ReminderCompletion] {

@@ -14,6 +14,7 @@ struct ContactView: View {
     @State private var relationshipEditor: RecordEditor<RelationshipResource>?
     @State private var jobEditor: RecordEditor<JobResource>?
     @State private var lifeEventEditor: RecordEditor<LifeEventResource>?
+    @State private var giftEditor: RecordEditor<GiftResource>?
     @State private var completion: RecordCompleter<ReminderResource>?
     @State private var pickedPhoto: PhotosPickerItem?
     @State private var photoUpload: PhotoUploader?
@@ -55,9 +56,12 @@ struct ContactView: View {
             let openRelationship: ((EditTarget<RelationshipResource>) -> Void)? =
                 model.canEdit ? { relationshipEditor = model.editor($0) } : nil
             let openJob: ((EditTarget<JobResource>) -> Void)? = model.canEdit ? { jobEditor = model.editor($0) } : nil
-            // Only Meerkat 2.0 has life events. On 1.8.0 the snapshot holds none, so nothing shows.
+            // Only Meerkat 2.0 has life events and gifts. On 1.8.0 the snapshot holds none, so nothing shows.
             let openLifeEvent: ((EditTarget<LifeEventResource>) -> Void)? =
                 model.canEdit && settings.release == .v2 ? { lifeEventEditor = model.editor($0) } : nil
+            let openGift: ((EditTarget<GiftResource>) -> Void)? =
+                model.canEdit && settings.release == .v2 && !settings.hiddenTabs.contains(.gifts)
+                    ? { giftEditor = model.editor($0) } : nil
             let birthday = settings.shownBirthday(page.person.birthday)
             let today = CalendarDay(.now, in: .current)
             List {
@@ -103,6 +107,7 @@ struct ContactView: View {
                                            completions: historyLayout == .separate ? reminderHistory.completions : [],
                                            showsAll: $showsAllCompletions, delete: deleteCompletion)
                 }
+                GiftSection(rows: giftRows(for: page, settings: settings), contact: id, open: openGift)
                 switch historyLayout {
                 case .separate:
                     LifeEventSection(events: page.person.details.lifeEvents.events, contact: id, open: openLifeEvent)
@@ -139,6 +144,7 @@ struct ContactView: View {
             .sheet(item: $relationshipEditor) { RelationshipEditorSheet(editor: $0, owner: id) }
             .sheet(item: $jobEditor) { JobEditorSheet(editor: $0) }
             .sheet(item: $lifeEventEditor) { LifeEventEditorSheet(editor: $0) }
+            .sheet(item: $giftEditor) { GiftEditorSheet(editor: $0) }
             .confirmationDialog(archiveConfirmation(page.person).title, isPresented: $confirmingArchive,
                                 titleVisibility: .visible) {
                 Button("Archive Contact", role: .destructive) { setArchived(true) }
@@ -396,6 +402,72 @@ private struct AddLifeEventButton: View {
     var body: some View {
         Button("Add Life Event", systemImage: "plus") { open(.new(in: contact)) }
             .accessibilityIdentifier("life-event-add")
+    }
+}
+
+/// Gifts, each with its link, then Add Gift when the app can edit. No gifts and no editing, no section.
+private struct GiftSection: View {
+    let rows: [GiftRow]
+    let contact: ContactID
+    let open: ((EditTarget<GiftResource>) -> Void)?
+
+    var body: some View {
+        if !rows.isEmpty || open != nil {
+            Section("Gifts") {
+                ForEach(rows) { row in
+                    Group {
+                        if let open {
+                            Button { open(.existing(row.id)) } label: { GiftRowView(row: row) }
+                                .accessibilityHint("Opens the editor")
+                        } else {
+                            GiftRowView(row: row)
+                        }
+                    }
+                    .contextMenu {
+                        Button("Copy", systemImage: "doc.on.doc") {
+                            UIPasteboard.general.string = [row.title, row.description].filter { !$0.isEmpty }.joined(separator: "\n")
+                        }
+                    }
+                    .accessibilityIdentifier("gift-row")
+                    if let link = row.link {
+                        Link(destination: link) {
+                            Label { HostNameText(link.host() ?? link.absoluteString) } icon: { Image(systemName: "link") }
+                        }
+                        .contextMenu {
+                            Button("Copy", systemImage: "doc.on.doc") { UIPasteboard.general.string = link.absoluteString }
+                        }
+                        .accessibilityIdentifier("gift-link")
+                    }
+                }
+                if let open {
+                    Button("Add Gift", systemImage: "plus") { open(.new(in: contact)) }
+                        .accessibilityIdentifier("gift-add")
+                }
+            }
+        }
+    }
+}
+
+private struct GiftRowView: View {
+    let row: GiftRow
+
+    // Color.primary and Color.secondary, not .primary: inside a Button, the styles resolve to the tint.
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(row.title)
+                .font(.headline)
+            Text(row.caption)
+                .font(.subheadline)
+                .foregroundStyle(Color.secondary)
+            if !row.description.isEmpty { Text(row.description) }
+            if let others = row.others {
+                Text(others)
+                    .font(.subheadline)
+                    .foregroundStyle(Color.secondary)
+            }
+        }
+        .foregroundStyle(Color.primary)
+        .accessibilityElement(children: .combine)
     }
 }
 
