@@ -780,8 +780,8 @@ final class LiveUITests: XCTestCase {
     }
 
     /// #85: the Meerkat 2.0 fields, all on a test contact of its own: note, pronouns and a typed gender,
-    /// a relationship with dates, an activity over several days, the "Me" mark and a hidden Employment
-    /// History. Deletes the activity and the contact, restores the contact from the trash, then deletes
+    /// a relationship with dates, a life event (#151), an activity over several days, the "Me" mark and a hidden
+    /// Employment History. Deletes the life event, the activity and the contact, restores the contact from the trash, then deletes
     /// it again and for good, so a passing run leaves nothing (#152). It acts only on the trash row with
     /// its own unique name, and never taps Empty: the trash can hold real contacts of the account.
     @MainActor
@@ -875,6 +875,44 @@ final class LiveUITests: XCTestCase {
         XCTAssertTrue(label("Male presenting").exists, "the typed gender on the contact page")
         reach(label("A note for \(last)"), "the note on the contact page")
         attach("m5 contact page")
+
+        func lifeEvent(_ text: String) -> XCUIElement {
+            app.descendants(matching: .any).matching(identifier: "detail-text")
+                .matching(NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@", "Anniversary", text)).firstMatch
+        }
+        let eventType = detail("life-event-editor-type", app)
+        let eventNote = detail("life-event-editor-note", app)
+        func saveLifeEvent(note: String) {
+            replaceText(in: eventNote, with: note)
+            app.buttons["life-event-editor-save"].tap()
+            XCTAssertTrue(eventType.waitForNonExistence(timeout: 15), "saving closes the life event editor")
+        }
+        reach(app.buttons["life-event-add"], "Add Life Event on the contact page")
+        app.buttons["life-event-add"].tap()
+        XCTAssertTrue(eventType.waitForExistence(timeout: 3), "the life event editor opened")
+        app.buttons["life-event-editor-presets"].tap()
+        app.buttons["Anniversary"].tap()
+        XCTAssertEqual(eventType.value as? String, "Anniversary", "a pick from the menu fills the type")
+        attach("m5a life event editor")
+        saveLifeEvent(note: "Dinner \(last)")
+        XCTAssertTrue(lifeEvent("Dinner \(last)").waitForExistence(timeout: 5), "the row shows the type and the note")
+        reach(lifeEvent("Dinner \(last)"), "the life event's row")
+        attach("m5b life event row")
+        lifeEvent("Dinner \(last)").tap()
+        XCTAssertTrue(eventType.waitForExistence(timeout: 10), "the editor opened the life event")
+        saveLifeEvent(note: "Lunch \(last)")
+        XCTAssertTrue(lifeEvent("Lunch \(last)").waitForExistence(timeout: 5), "the row shows the edited note")
+        reach(lifeEvent("Lunch \(last)"), "the edited life event's row")
+        attach("m5c edited life event")
+        lifeEvent("Lunch \(last)").tap()
+        XCTAssertTrue(eventType.waitForExistence(timeout: 10), "the editor opened the life event again")
+        reach(app.buttons["life-event-editor-delete"], "Delete Life Event in the editor")
+        app.buttons["life-event-editor-delete"].tap()
+        let confirmEvent = detail("life-event-editor-confirm-delete", app)
+        XCTAssertTrue(confirmEvent.waitForExistence(timeout: 3), "Delete asks first")
+        attach("m5d confirm life event delete")
+        confirmEvent.tap()
+        XCTAssertTrue(lifeEvent(last).waitForNonExistence(timeout: 15), "the life event is gone")
 
         reach(app.buttons["Add Activity"], "Add Activity on the contact page")
         app.buttons["Add Activity"].tap()
