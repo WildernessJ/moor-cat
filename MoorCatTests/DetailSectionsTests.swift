@@ -252,6 +252,18 @@ import Testing
         #expect(detailSections(for: ada, settings: .hidingEmpty, maps: .apple).isEmpty)
     }
 
+    @Test func aLifeEventRowShowsItsDateWithNoAgeThenTheTypeAndTheNote() {
+        func row(_ type: String, _ date: String, _ note: String) -> Pair {
+            let row = lifeEventRow(LifeEvent(id: 1, type: type, date: PartialDate(meerkat: date), note: note))
+            return Pair(row.label, row.value)
+        }
+        #expect(row("Wedding", "1990-06-12", " In the rain,\nat home \n")
+            == Pair(day("1990-06-12"), "Wedding\nIn the rain,\nat home"))
+        #expect(row("Anniversary", "--06-12", " ") == Pair(day("--06-12"), "Anniversary"))
+        #expect(!row("Anniversary", "--06-12", "").label.contains("2000"), "no year is made up")
+        #expect(row("Anniversary", "1990-02-30", "") == Pair("Unknown Date", "Anniversary"))
+    }
+
     @Test func deceasedRowShowsTheDateOrYes() throws {
         let withDate = ContactDetails(isDeceased: true, deceasedDate: PartialDate(meerkat: "1852-11-27"))
         let row = try #require(detailSections(for: person(withDate), settings: .hidingEmpty, maps: .apple).first?.rows.first)

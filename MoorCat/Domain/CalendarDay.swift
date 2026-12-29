@@ -49,7 +49,7 @@ struct CalendarDay: Hashable, Comparable, Sendable {
         }
     }
 
-    private var utcMidnight: Date {
+    var utcMidnight: Date {
         Self.utc.date(from: DateComponents(year: year, month: month, day: day))!
     }
 

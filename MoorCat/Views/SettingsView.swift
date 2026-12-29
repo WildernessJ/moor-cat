@@ -91,7 +91,8 @@ struct SettingsView: View {
                 } header: {
                     Text("Contact Page")
                 } footer: {
-                    Text("Shows notes, activities and completed reminders in one list, newest first, as Meerkat's web page does.")
+                    Text("Shows notes, activities\(model.fieldSettings.release == .v2 ? ", life events" : "") and completed "
+                        + "reminders in one list, newest first, as Meerkat's web page does.")
                 }
                 if model.canEdit { FieldSettingsSection() }
                 if model.canEdit && model.fieldSettings.release == .v2 { SelfContactSection() }

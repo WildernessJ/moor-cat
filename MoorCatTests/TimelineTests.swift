@@ -127,6 +127,37 @@ import Testing
         #expect(items.map(\.id) == [.completion(2), .completion(8), .note(1)])
     }
 
+    @Test func lifeEventsMergeByDayAndTheOnesWithNoYearOrNoDateComeAfterEverything() {
+        let items = contactTimeline(
+            notes: ContactNotes([note(1, "2026-05-01T00:00:00Z"), note(2, "1990-01-01T00:00:00Z")]),
+            activities: [activity(4, "2026-05-01T00:00:00Z")], completions: [completion(5, "2026-05-01T00:00:00Z")],
+            lifeEvents: ContactLifeEvents([
+                lifeEvent(1, "someday"), lifeEvent(2, "--03-04"), lifeEvent(3, "2026-05-01"), lifeEvent(4, "2010-06-12"),
+                lifeEvent(5, "--12-31"), lifeEvent(6, "2026-05-02"), lifeEvent(9, "2026-05-01"),
+            ]),
+            timeZone: .gmt
+        )
+        #expect(items.map(\.id) == [
+            .lifeEvent(6), .note(1), .activity(4), .completion(5), .lifeEvent(9), .lifeEvent(3), .lifeEvent(4), .note(2),
+            .lifeEvent(5), .lifeEvent(2), .lifeEvent(1),
+        ])
+    }
+
+    @Test func aLifeEventKeepsItsOwnDayInEveryTimeZone() throws {
+        for name in ["America/New_York", "Pacific/Kiritimati"] {
+            let items = contactTimeline(
+                notes: ContactNotes([note(1, "2026-12-24T00:00:00Z"), note(2, "2026-12-23T00:00:00Z")]), activities: [],
+                lifeEvents: ContactLifeEvents([lifeEvent(3, "2026-12-24")]),
+                timeZone: try #require(TimeZone(identifier: name))
+            )
+            #expect(items.map(\.id) == [.note(1), .lifeEvent(3), .note(2)])
+        }
+    }
+
+    private func lifeEvent(_ id: UInt, _ date: String) -> LifeEvent {
+        LifeEvent(id: id, type: "Moved", date: PartialDate(meerkat: date), note: "")
+    }
+
     private func completion(_ id: UInt, _ date: String) -> ReminderCompletion {
         ReminderCompletion(id: id, message: "c\(id)", completedAt: try! Date.ISO8601FormatStyle().parse(date))
     }
