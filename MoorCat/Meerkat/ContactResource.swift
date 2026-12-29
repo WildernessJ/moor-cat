@@ -153,8 +153,8 @@ enum ContactResource: EditableResource {
                 + "Activities stay, without \(name). Other contacts keep their relationships to \(name), unlinked. "
                 + "This can't be undone."
         case .v2:
-            "Meerkat moves the contact to its trash, with its notes, reminders, jobs, relationships and life events. "
-                + "Activities stay, without the contact. The relationships of other contacts are unlinked, and a "
+            "Meerkat moves the contact to its trash, with its notes, reminders, jobs, relationships, life events and "
+                + "gifts. Activities stay, without the contact, and so do gifts shared with others. The relationships of other contacts are unlinked, and a "
                 + "restore does not link them again. You can restore the contact from Trash in Settings until "
                 + "Meerkat deletes it for good."
         }
