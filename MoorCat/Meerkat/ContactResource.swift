@@ -144,12 +144,20 @@ enum ContactResource: EditableResource {
         return snapshot.replacing(directory: snapshot.directory.upserting(merged))
     }
 
-    /// The question before Delete Contact, from what Meerkat 1.8.0's delete removes and keeps.
-    static func deleteConfirmation(name: String) -> (title: String, message: String) {
-        ("Delete \(name)?",
-         "Meerkat also deletes the notes, reminders, jobs and relationships of \(name). "
-             + "Activities stay, without \(name). Other contacts keep their relationships to \(name), unlinked. "
-             + "This can't be undone.")
+    /// The question before Delete Contact, from what the release's delete removes and keeps.
+    static func deleteConfirmation(name: String, on release: MeerkatRelease) -> (title: String, message: String) {
+        let message = switch release {
+        case .v1:
+            "Meerkat also deletes the notes, reminders, jobs and relationships of \(name). "
+                + "Activities stay, without \(name). Other contacts keep their relationships to \(name), unlinked. "
+                + "This can't be undone."
+        case .v2:
+            "Meerkat moves the contact to its trash, with its notes, reminders, jobs, relationships and life events. "
+                + "Activities stay, without the contact. The relationships of other contacts are unlinked, and a "
+                + "restore does not link them again. You can restore the contact from Trash in Settings until "
+                + "Meerkat deletes it for good."
+        }
+        return ("Delete \(name)?", message)
     }
 
     /// The question before Archive Contact, with what Meerkat's web app says it deletes.

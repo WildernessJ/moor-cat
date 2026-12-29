@@ -262,8 +262,17 @@ private func adaDraft() throws -> ContactDraft {
         #expect(patched.upcomingBirthdays(from: today).map(\.id) == [.contact(grace.id)])
     }
 
-    @Test func theDeleteConfirmationNamesTheContactAndWhatGoesWithIt() {
-        let confirmation = ContactResource.deleteConfirmation(name: "Ada Lovelace")
+    @Test func onMeerkat2TheDeleteConfirmationSaysThatTheContactGoesToTheTrash() {
+        let confirmation = ContactResource.deleteConfirmation(name: "Ada Lovelace", on: .v2)
+        #expect(confirmation.title == "Delete Ada Lovelace?")
+        #expect(confirmation.message == "Meerkat moves the contact to its trash, with its notes, reminders, jobs, "
+            + "relationships and life events. Activities stay, without the contact. The relationships of other "
+            + "contacts are unlinked, and a restore does not link them again. You can restore the contact from "
+            + "Trash in Settings until Meerkat deletes it for good.")
+    }
+
+    @Test func onMeerkat1TheDeleteConfirmationSaysThatItIsFinal() {
+        let confirmation = ContactResource.deleteConfirmation(name: "Ada Lovelace", on: .v1)
         #expect(confirmation.title == "Delete Ada Lovelace?")
         #expect(confirmation.message == "Meerkat also deletes the notes, reminders, jobs and relationships of Ada Lovelace. "
             + "Activities stay, without Ada Lovelace. Other contacts keep their relationships to Ada Lovelace, "
