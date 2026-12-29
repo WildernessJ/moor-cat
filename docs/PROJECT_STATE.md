@@ -1,6 +1,6 @@
 # Project State — Moor Cat
 
-_Last updated: 2026-12-28_
+_Last updated: 2026-12-29_
 
 ## Live now
 - 1.0.0 is Waiting for Review (submitted 2026-12-20, checked 2026-12-27): build
@@ -31,40 +31,41 @@ _Last updated: 2026-12-28_
 - TestFlight: 1.2.0 build `20261229.0243`, commit `6b24a03`, uploaded 2026-12-28 so that Jason's phone
   works with Meerkat 2.0. Checked by Jason on the phone the same day:
   it refreshes against his 2.0.1 server, and the widgets show data. It is an unfinished 1.2 and is not submitted to App Review: no tag yet. It holds all
-  of 1.1.0 and the 1.2 work below.
+  of 1.1.0 and, of the 1.2 work below, only the 2.0 flag and #85.
 - On `main` for 1.2: the Meerkat 2.0 flag (`MeerkatRelease`, ADR-0023) and the
   new 2.0 fields (#85, PR #174): contact note, pronouns and typed gender, relationship dates, activity
   end date, hidden Employment History, the "Me" contact. Snapshot format 15. Checked by Jason on the phone
   2026-12-28, large text, VoiceOver and a 1.8.0 server included.
+  Not in the TestFlight build: the trash (#152, PR #178), with delete wording for each release and a Trash
+  screen in Settings that restores a contact, deletes it for good or empties the trash.
 - Supported Meerkat: 1.8.0 and later (ADR-0012). The latest release is 2.0.1. API references:
   `docs/meerkat-api-1.8.0.md` and `docs/meerkat-api-2.0.1.md`.
 - Meerkat 2.0.1 test server: a throwaway container with 68 made-up contacts (`CLAUDE.local.md`).
   2026-12-28, with #85: live-check with writes, 0 mismatches; the live UI suite with writes, all but the
-  two test steps of #175 and the password test (no password set).
+  two test steps of #175 and the password test (no password set). 2026-12-29, with #152: live-check with
+  writes, 0 mismatches; `testMeerkat2Fields` with the trash steps passed.
 - Upstream `main` test server (ADR-0019; access in `CLAUDE.local.md`): runs `main` at `8f12585`,
   rebuilt by hand 2026-12-23. The app works with it since #150; build 1.0.0 cannot refresh against
   it. Read-only live-check 2026-12-23: 1,009 contacts, 0 mismatches.
 - Jason's own server: upgraded from 1.8.0 to 2.0.1 on 2026-12-28. Read-only live-check after it: 118
   contacts, 0 mismatches. The rollback steps are in `CLAUDE.local.md`.
-- Dev server (#32, 1.8.0): 1,010 contacts. 2026-12-28, with #85: live-check with writes, 0 mismatches;
-  `LiveUITests` with writes passed. The widget tests last passed there after #143.
+- Dev server (#32, 1.8.0): 1,010 contacts. 2026-12-29, with #152: live-check with writes, 0 mismatches.
+  2026-12-28, with #85: `LiveUITests` with writes passed. The widget tests last passed there after #143.
 
 ## Next up
 Jason, 2026-12-28: build 1.2 (Meerkat 2.0). If 1.0.0 still waits for App Review when 1.2 is ready,
 1.2 replaces it (ADR-0024). Do the groups in order.
-1. Meerkat 2.0 base: `[pstack]` #152 trash and delete wording. On 2.0 the app still says that a delete
-   can't be undone.
-2. Meerkat 2.0 records: `[pstack]` #151 life events, `[pstack]` #153 gifts (both can load from
+1. Meerkat 2.0 records: `[pstack]` #151 life events, `[pstack]` #153 gifts (both can load from
    `GET /export`, comment on #151), `[pstack]` #173 images on notes and activities.
-3. Rest of 1.2: `[session]` #176 a menu can scroll an editor back to the focused field, `[session]` #114
+2. Rest of 1.2: `[session]` #176 a menu can scroll an editor back to the focused field, `[session]` #114
    remove a profile photo, `[pstack]` #145 device sign-in, `[pstack]`
    #154 smaller parity items. Then the 1.2 release: screenshots, signed build, App Review.
-4. iOS integration (Later): `[pstack]` #142 App Intents first (they can run in the app's own process,
+3. iOS integration (Later): `[pstack]` #142 App Intents first (they can run in the app's own process,
    so they may not need the widgets' App Group, ADR-0022); then `[pstack]` #140 Spotlight and
    `[session]` #141 share a contact card.
-5. Accessibility (Later, low priority): `[pstack]` #139, with an appearance setting.
-6. Test upkeep (Later): `[session]` #175, two live UI test steps that depend on the server's data.
-7. Parity group C (later or never): `[session]` #126, the audit list. Split an item out when it is next.
+4. Accessibility (Later, low priority): `[pstack]` #139, with an appearance setting.
+5. Test upkeep (Later): `[session]` #175, two live UI test steps that depend on the server's data.
+6. Parity group C (later or never): `[session]` #126, the audit list. Split an item out when it is next.
 
 ## Holds
 - `[session]` #29 and `[session]` #120 wait for App Review's answer on 1.0.0, or for 1.2. If Apple
@@ -78,6 +79,8 @@ Jason, 2026-12-28: build 1.2 (Meerkat 2.0). If 1.0.0 still waits for App Review 
 - The stopped 1.8.0 container and its data stay as the rollback copy until Jason trusts 2.0.1.
 
 ## Unverified
+- Trash (#152), not checked by Jason on the phone: the delete wording, Restore, Delete for Good and Empty
+  Trash, large text and VoiceOver. Its failure alerts were never seen on screen.
 - Until #151 the app shows no anniversaries on Meerkat 2.0.
 - On 2.0 the Birthdays tab and the widget still list the "Me" contact (comment on #154).
 - Widgets (#143): a tap on a contact that the app no
