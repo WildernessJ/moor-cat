@@ -53,7 +53,7 @@ struct SnapshotFile: Sendable {
     // The header is the authenticated data, so an edited header fails like any other damage.
     // Bump the version when a Stored type changes shape (convention, not enforced: a new optional
     // field would read old files without complaint).
-    private static let formatVersion: UInt16 = 16
+    private static let formatVersion: UInt16 = 17
     private static let header = Data("MCSNAP".utf8) + withUnsafeBytes(of: formatVersion.bigEndian) { Data($0) }
 
     static func seal(_ snapshot: Snapshot, key: SnapshotKey) throws -> Data {
@@ -81,6 +81,7 @@ private struct StoredSnapshot: Codable {
     let people: [StoredPerson]
     let rows: [StoredRow]
     let activities: [StoredActivity]
+    let gifts: [StoredGift]
     let journal: [StoredNote]
     let enabledFields: [String]
     let customFieldNames: [String]
@@ -94,6 +95,7 @@ private struct StoredSnapshot: Codable {
         people = snapshot.directory.people.map(StoredPerson.init)
         rows = snapshot.directory.rows.map(StoredRow.init)
         activities = snapshot.directory.activities.map(StoredActivity.init)
+        gifts = snapshot.directory.gifts.map(StoredGift.init)
         journal = snapshot.journal.notes.map(StoredNote.init)
         enabledFields = snapshot.fieldSettings.enabled.map(\.rawValue).sorted()
         customFieldNames = snapshot.fieldSettings.customFieldNames
@@ -105,7 +107,7 @@ private struct StoredSnapshot: Codable {
 
     func snapshot() throws -> Snapshot {
         let directory = Directory(people: try people.map { try $0.person() }, rows: try rows.map { try $0.row() },
-                                  activities: activities.map { $0.activity() })
+                                  activities: activities.map { $0.activity() }, gifts: try gifts.map { try $0.gift() })
         let enabled = try enabledFields.map { key in
             guard let field = ContactField(rawValue: key) else { throw SnapshotFormatError() }
             return field
@@ -389,6 +391,29 @@ private struct StoredActivity: Codable {
     func activity() -> Activity {
         Activity(id: id, title: title, date: date, endDate: endDate, location: location, description: description,
                  participants: Set(participants.map { ContactID(rawValue: $0) }))
+    }
+}
+
+/// The status is stored as Meerkat's string, so a value Moor Cat doesn't know survives.
+private struct StoredGift: Codable {
+    let id: UInt
+    let title, description, url, status: String
+    let date: String?
+    let contacts: [UInt]
+
+    init(_ gift: Gift) {
+        id = gift.id
+        title = gift.title
+        description = gift.description
+        url = gift.url
+        status = gift.status.meerkatValue
+        date = gift.date?.meerkatString
+        contacts = gift.contacts.map(\.rawValue).sorted()
+    }
+
+    func gift() throws -> Gift {
+        Gift(id: id, title: title, description: description, url: url, status: GiftStatus(meerkat: status),
+             date: try parsePeriodDate(date), contacts: Set(contacts.map { ContactID(rawValue: $0) }))
     }
 }
 
