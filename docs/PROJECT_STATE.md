@@ -37,26 +37,31 @@ _Last updated: 2026-12-29_
   end date, hidden Employment History, the "Me" contact. Snapshot format 15. Checked by Jason on the phone
   2026-12-28, large text, VoiceOver and a 1.8.0 server included.
   Not in the TestFlight build: the trash (#152, PR #178), with delete wording for each release and a Trash
-  screen in Settings that restores a contact, deletes it for good or empties the trash.
+  screen in Settings that restores a contact, deletes it for good or empties the trash; and life events
+  (#151, PR #179, ADR-0025), shown, added, edited and deleted on the contact page, offline reading included.
+  Snapshot format 16.
 - Supported Meerkat: 1.8.0 and later (ADR-0012). The latest release is 2.0.1. API references:
   `docs/meerkat-api-1.8.0.md` and `docs/meerkat-api-2.0.1.md`.
 - Meerkat 2.0.1 test server: a throwaway container with 68 made-up contacts (`CLAUDE.local.md`).
   2026-12-28, with #85: live-check with writes, 0 mismatches; the live UI suite with writes, all but the
-  two test steps of #175 and the password test (no password set). 2026-12-29, with #152: live-check with
-  writes, 0 mismatches; `testMeerkat2Fields` with the trash steps passed.
+  two test steps of #175 and the password test (no password set). 2026-12-29, with #151: live-check with
+  writes, 0 mismatches, and a read-only one with six made-up life events, 0 mismatches; the live UI tests
+  passed, `testMeerkat2Fields` included, but for the birthday step of #175, the password test (no password
+  set) and the widget tests (stopped before the end).
 - Upstream `main` test server (ADR-0019; access in `CLAUDE.local.md`): runs `main` at `8f12585`,
   rebuilt by hand 2026-12-23. The app works with it since #150; build 1.0.0 cannot refresh against
   it. Read-only live-check 2026-12-23: 1,009 contacts, 0 mismatches.
 - Jason's own server: upgraded from 1.8.0 to 2.0.1 on 2026-12-28. Read-only live-check after it: 118
   contacts, 0 mismatches. The rollback steps are in `CLAUDE.local.md`.
 - Dev server (#32, 1.8.0): 1,010 contacts. 2026-12-29, with #152: live-check with writes, 0 mismatches.
+  With #151 only its write checks were run (`MEERKAT_WRITES_ONLY=1`): all passed.
   2026-12-28, with #85: `LiveUITests` with writes passed. The widget tests last passed there after #143.
 
 ## Next up
 Jason, 2026-12-28: build 1.2 (Meerkat 2.0). If 1.0.0 still waits for App Review when 1.2 is ready,
 1.2 replaces it (ADR-0024). Do the groups in order.
-1. Meerkat 2.0 records: `[pstack]` #151 life events, `[pstack]` #153 gifts (both can load from
-   `GET /export`, comment on #151), `[pstack]` #173 images on notes and activities.
+1. Meerkat 2.0 records: `[pstack]` #153 gifts (`ExportFile` can read them from `GET /export`,
+   ADR-0025), `[pstack]` #173 images on notes and activities.
 2. Rest of 1.2: `[session]` #176 a menu can scroll an editor back to the focused field, `[session]` #114
    remove a profile photo, `[pstack]` #145 device sign-in, `[pstack]`
    #154 smaller parity items. Then the 1.2 release: screenshots, signed build, App Review.
@@ -71,8 +76,8 @@ Jason, 2026-12-28: build 1.2 (Meerkat 2.0). If 1.0.0 still waits for App Review 
 - `[session]` #29 and `[session]` #120 wait for App Review's answer on 1.0.0, or for 1.2. If Apple
   approves 1.0.0 first, Jason decides whether to release it: that build fails on Meerkat 2.0. Then
   tear down the demo server (`CLAUDE.local.md`).
-- Ask upstream to add life events and gifts to `includes=` on `GET /contacts` (#151): not asked yet.
-  2.0.1 does not have them; `GET /export` has both in one CSV (read in the source, not tried).
+- Ask upstream to add life events and gifts to `includes=` on `GET /contacts`: not asked yet. It would
+  replace the second download of each refresh (ADR-0025).
 - `[session]` #90 seed-dev diary text for journal notes: waits for the next dev reseed.
 - Jason's own Meerkat use (off Baikal): it waited on a release with upstream #365 and #366. His server now
   has both (2.0.1); Jason decides when.
@@ -81,7 +86,11 @@ Jason, 2026-12-28: build 1.2 (Meerkat 2.0). If 1.0.0 still waits for App Review 
 ## Unverified
 - Trash (#152), not checked by Jason on the phone: the delete wording, Restore, Delete for Good and Empty
   Trash, large text and VoiceOver. Its failure alerts were never seen on screen.
-- Until #151 the app shows no anniversaries on Meerkat 2.0.
+- Life events (#151), not checked by Jason on the phone: his real anniversaries on the contact page and
+  offline, add, edit and delete, both page layouts, large text and VoiceOver. It needs a new build: the
+  TestFlight build still shows no anniversaries on Meerkat 2.0.
+- On Meerkat 2.0, the timeline step of `testSignInAndOpenFamily` can take a dated life event for a note, so
+  it proves less there (not filed).
 - On 2.0 the Birthdays tab and the widget still list the "Me" contact (comment on #154).
 - Widgets (#143): a tap on a contact that the app no
   longer holds was read in the code, not tried.
