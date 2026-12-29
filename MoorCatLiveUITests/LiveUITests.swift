@@ -780,9 +780,9 @@ final class LiveUITests: XCTestCase {
     }
 
     /// #85: the Meerkat 2.0 fields, all on a test contact of its own: note, pronouns and a typed gender,
-    /// a relationship with dates, a life event (#151), an activity over several days, the "Me" mark and a hidden
-    /// Employment History. Deletes the life event, the activity and the contact, restores the contact from the trash, then deletes
-    /// it again and for good, so a passing run leaves nothing (#152). It acts only on the trash row with
+    /// a relationship with dates, a gift (#153), a life event (#151), an activity over several days, the "Me" mark
+    /// and a hidden Employment History. Deletes the gift, the life event, the activity and the contact, restores
+    /// the contact from the trash, then deletes it again and for good, so a passing run leaves nothing (#152). It acts only on the trash row with
     /// its own unique name, and never taps Empty: the trash can hold real contacts of the account.
     @MainActor
     func testMeerkat2Fields() throws {
@@ -875,6 +875,51 @@ final class LiveUITests: XCTestCase {
         XCTAssertTrue(label("Male presenting").exists, "the typed gender on the contact page")
         reach(label("A note for \(last)"), "the note on the contact page")
         attach("m5 contact page")
+
+        func gift(_ title: String, _ status: String) -> XCUIElement {
+            app.descendants(matching: .any).matching(identifier: "gift-row")
+                .matching(NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@", title, status)).firstMatch
+        }
+        let giftTitle = detail("gift-editor-title", app)
+        func openGift(_ row: XCUIElement) {
+            reach(row, "the gift's row")
+            row.tap()
+            XCTAssertTrue(giftTitle.waitForExistence(timeout: 10), "the editor opened the gift")
+        }
+        func saveGift() {
+            app.buttons["gift-editor-save"].tap()
+            XCTAssertTrue(giftTitle.waitForNonExistence(timeout: 15), "saving closes the gift editor")
+        }
+        reach(app.buttons["gift-add"], "Add Gift on the contact page")
+        app.buttons["gift-add"].tap()
+        XCTAssertTrue(giftTitle.waitForExistence(timeout: 3), "the gift editor opened")
+        replaceText(in: giftTitle, with: "Tea \(last)")
+        replaceText(in: detail("gift-editor-link", app), with: "example.org/tea")
+        attach("m5e gift editor")
+        saveGift()
+        XCTAssertTrue(gift("Tea \(last)", "Idea").waitForExistence(timeout: 5), "the row shows the title and the status")
+        reach(detail("gift-link", app), "the gift's link")
+        attach("m5f gift row")
+        openGift(gift("Tea \(last)", "Idea"))
+        replaceText(in: giftTitle, with: "Coffee \(last)")
+        saveGift()
+        XCTAssertTrue(gift("Coffee \(last)", "Idea").waitForExistence(timeout: 5), "the row shows the edited title")
+        openGift(gift("Coffee \(last)", "Idea"))
+        let markGiven = app.buttons["gift-editor-mark-given"]
+        markGiven.tap()
+        XCTAssertTrue(markGiven.waitForNonExistence(timeout: 3), "a given gift has no Mark as Given")
+        attach("m5g gift marked as given")
+        saveGift()
+        XCTAssertTrue(gift("Coffee \(last)", "Given").waitForExistence(timeout: 5), "the row says Given")
+        attach("m5h given gift")
+        openGift(gift("Coffee \(last)", "Given"))
+        reach(app.buttons["gift-editor-delete"], "Delete Gift in the editor")
+        app.buttons["gift-editor-delete"].tap()
+        let confirmGift = detail("gift-editor-confirm-delete", app)
+        XCTAssertTrue(confirmGift.waitForExistence(timeout: 3), "Delete asks first")
+        attach("m5i confirm gift delete")
+        confirmGift.tap()
+        XCTAssertTrue(gift(last, "Given").waitForNonExistence(timeout: 15), "the gift is gone")
 
         func lifeEvent(_ text: String) -> XCUIElement {
             app.descendants(matching: .any).matching(identifier: "detail-text")

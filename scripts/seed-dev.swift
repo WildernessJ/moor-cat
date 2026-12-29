@@ -14,6 +14,7 @@ import UniformTypeIdentifiers
 // The data comes from a fixed seed: two runs make the same people, links and texts. Dates are
 // relative to the day of the run, so overdue reminders and upcoming birthdays stay current. An
 // anniversary is a contact field on Meerkat 1.8.0 and a life event on 2.0.
+// Only 2.0 gets gifts. They come last, so they change nothing else that the seed gives.
 
 @main
 struct SeedDev {
@@ -360,20 +361,20 @@ struct World {
 extension World {
     func upload(to api: API, random: inout SplitMix64) async throws {
         // Only Meerkat 2.0 sends this key (ADR-0023).
-        let hasLifeEvents = try await api.send("GET", "users/me")["hidden_contact_tabs"] != nil
+        let isMeerkat2 = try await api.send("GET", "users/me")["hidden_contact_tabs"] != nil
         try await api.send("PATCH", "users/custom-fields", json: ["names": Words.customFields])
 
         var people = self.people
         print("Contacts")
         for i in people.indices {
-            let response = try await api.send("POST", "contacts", json: contactBody(people[i], anniversary: !hasLifeEvents, &random))
+            let response = try await api.send("POST", "contacts", json: contactBody(people[i], anniversary: !isMeerkat2, &random))
             guard let contact = response["contact"] as? [String: Any], let id = contact["ID"] as? Int else {
                 throw HTTPError(request: "POST contacts", status: 201, body: "no contact ID in the answer")
             }
             people[i].id = id
         }
 
-        if hasLifeEvents {
+        if isMeerkat2 {
             print("Life events")
             for person in people {
                 guard let anniversary = person.anniversary else { continue }
@@ -476,6 +477,23 @@ extension World {
         print("Archived contacts")
         for person in people where person.archived {
             try await api.send("POST", "contacts/\(person.id)/archive")
+        }
+
+        guard isMeerkat2 else { return }
+        print("Gifts")
+        let statuses = ["idea", "given", "received"]
+        for n in 0..<max(6, people.count / 5) {
+            let status = statuses[n % statuses.count]
+            let day = iso(daysAgo: status == "idea" ? -random.int(1...300) : random.int(1...1100))
+            var ids = Set<Int>()
+            for _ in 0..<(random.chance(0.3) ? random.int(2...3) : 1) { ids.insert(random.pick(active).id) }
+            var body: [String: Any] = [
+                "title": random.pick(Words.gifts), "status": status, "contact_ids": ids.sorted(),
+                "date": String(day.prefix(random.pick([0, 4, 7, 10]))),
+            ]
+            if random.chance(0.5) { body["description"] = Text.sentences(1...2, &random) }
+            if random.chance(0.4) { body["url"] = "https://shop.example.com/item/\(random.int(100...999))" }
+            try await api.send("POST", "gifts", json: body)
         }
     }
 
@@ -671,6 +689,10 @@ enum Words {
     static let places = [
         "Their place", "Our place", "Riverside Park", "The Corner Café", "Main Street Diner", "Community Center",
         "Lake Cabin", "Trailhead parking lot", "City Library", "Airport",
+    ]
+    static let gifts = [
+        "Wool scarf", "Cookbook", "Tea sampler", "Board game", "Concert tickets", "Fountain pen", "House plant",
+        "Picnic blanket", "Jigsaw puzzle", "Coffee beans", "Bird feeder", "Travel mug", "Photo album", "Garden gloves",
     ]
     static let activityTitles = [
         "Dinner", "Coffee", "Hike", "Birthday party", "Game night", "Wedding", "Graduation", "Phone call",

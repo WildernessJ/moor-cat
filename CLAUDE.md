@@ -62,7 +62,7 @@ WildernessJ/moor-cat (public since 2026-12-19); MIT license (ADR-0001). Meant fo
   with no participants, with `GET /activities`,
   reminders with `GET /reminders`, circle members with `GET /contacts?circle=`, and journal notes
   with `GET /notes`, and on Meerkat 2.0 each contact's life events with
-  `GET /contacts/:id/life-events` (#151, ADR-0025), and checks that every contact with a photo has a
+  `GET /contacts/:id/life-events` (#151, ADR-0025) and gifts with `GET /contacts/:id/gifts` (#153), and checks that every contact with a photo has a
   thumbnail, fetching each one a server sends as a path (#118);
   `make live-ui-test` drives the app on the simulator and saves screenshots to
   `build/LiveUI-*.xcresult`. `make widget-ui-test` runs `WidgetUITests`, which adds the two widgets to
@@ -97,7 +97,12 @@ WildernessJ/moor-cat (public since 2026-12-19); MIT license (ADR-0001). Meant fo
   On Meerkat 2.0, on a test contact of its own it then creates a life event with a note that is hard
   to read from a CSV, runs the failed-POST check, takes the year off its date and deletes it. After
   each step it checks that a GET of the contact's list is what the app's patch predicts, and before the
-  delete that a fresh snapshot holds the same event (#151). It deletes that contact with the cleanup delete. Then on another
+  delete that a fresh snapshot holds the same event (#151). It deletes that contact with the cleanup delete. On two more test
+  contacts it creates a gift for both with notes that are hard to read from a CSV, runs the failed-POST
+  check, changes only the title (both contacts must stay), marks the gift as given, takes one contact off
+  it and deletes it. After each step it checks that a GET of each contact's list is what the app's patch
+  predicts, and before the delete that a fresh snapshot holds the same gift (#153). It deletes both
+  contacts with the cleanup delete. Then on another
   test contact with a birthday it switches the birthday reminder on, puts the reminder a year
   later, changes only the birthday's year, changes the birthday and clears it through the app's
   `BirthdayReminderWriter`, checks with a GET of the contact's reminders that the reminder is made
@@ -119,7 +124,7 @@ WildernessJ/moor-cat (public since 2026-12-19); MIT license (ADR-0001). Meant fo
   each of the account's field settings through the app's client, checks each with a GET, and
   puts the exact old values back, also after a failed step (#161). On Meerkat 2.0 it also writes the
   2.0 fields: a contact's note, pronouns and typed gender, a relationship's dates, an activity's end
-  date, the hidden Employment History and the "Me" contact (#85). On 1.8.0 it says that it skips them. After a failed step it deletes what it made, the contact with
+  date, the hidden Employment History and Gifts, and the "Me" contact (#85). On 1.8.0 it says that it skips them. After a failed step it deletes what it made, the contact with
   the cleanup delete: a plain `DELETE /contacts/:id`, and on Meerkat 2.0 also a
   `DELETE /trash/contacts/:id` for that one id, so that no test contact stays in the trash.
   `MEERKAT_WRITES_ONLY=1` stops after that. Never call `DELETE /trash/contacts` (Empty Trash) in
@@ -129,7 +134,7 @@ WildernessJ/moor-cat (public since 2026-12-19); MIT license (ADR-0001). Meant fo
   and delete it, add one with no people on the Activities tab and delete it (#157), and add a
   relationship whose contact it makes in the picker, then delete both (#159), and flip Hide Empty
   Fields and back, then add, rename and remove a custom field (#161). On Meerkat 2.0 it also fills the 2.0 fields on a
-  test contact, adds an anniversary as a life event, edits it and deletes it (#151), marks the contact as "Me", hides Employment History and puts all of it back (#85). Then it deletes
+  test contact, adds a gift, edits it, marks it as given and deletes it (#153), adds an anniversary as a life event, edits it and deletes it (#151), marks the contact as "Me", hides Employment History and puts all of it back (#85). Then it deletes
   the contact, restores it from the trash, deletes it again and deletes it for good (#152). It skips all of this
   when the account already has a "Me" contact. Writes are off by default because live-check is sometimes pointed at a server with
   real data.
@@ -149,7 +154,7 @@ WildernessJ/moor-cat (public since 2026-12-19); MIT license (ADR-0001). Meant fo
   move the scroll positions: turn on Hide Empty Fields for the dev account first (#161). For the 6.3-inch slot, scale copies to 1206×2622 with
   `sips -z 2622 1206`.
 - **Test data:** `make seed-dev` fills an empty Meerkat account with made-up contacts, links,
-  notes, activities, reminders, jobs and pictures (`SEED_CONTACTS`, default 1000). It refuses an
+  notes, activities, reminders, jobs, pictures and, on Meerkat 2.0, gifts (`SEED_CONTACTS`, default 1000). It refuses an
   account that holds data. The same seed gives the same data. At Meerkat's rate limit, 1,000
   contacts take about an hour; while it runs, other requests to that server get 429. To reseed,
   recreate the account or the server's database.

@@ -33,7 +33,8 @@ The screenshots show made-up people from a test server.
   Archive and unarchive a contact. A filter shows archived contacts.
 - **Contact pages.** Phone numbers, emails, addresses (opened in the maps app you choose), web
   links, custom fields, the profile photo, employment history, notes, activities, reminders and
-  completed reminders. On Meerkat 2.0, also life events, such as anniversaries.
+  completed reminders. On Meerkat 2.0, also life events, such as
+  anniversaries, and gifts: ideas, and what you gave and received.
 - **Field settings.** Choose which contact fields show, name your custom fields, and show or hide
   empty fields. These settings belong to your Meerkat account, so the web app follows them too.
 - **Relationships.** Each contact's family, partners, friends and colleagues, with their gender
@@ -48,7 +49,8 @@ The screenshots show made-up people from a test server.
   description, location or a person's name.
 - **Journal.** Notes that belong to no contact, with search.
 - **Editing.** Create, edit and delete contacts, relationships, jobs, notes, reminders,
-  activities and life events, and change profile photos (with a crop step). Deleting a contact asks first.
+  activities, life events and gifts, and change profile photos (with a crop step). Deleting a contact
+  asks first.
 - **Trash.** On Meerkat 2.0, a deleted contact goes to the trash. In Settings, you can restore it,
   delete it for good, or empty the trash. On Meerkat 1.8.0, a delete is final.
 - **Offline.** The app keeps an encrypted copy of your contacts on the phone, so you can look
