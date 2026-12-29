@@ -46,7 +46,7 @@ extension ActivityDraft {
 }
 
 extension ContactDetails {
-    /// Details as Meerkat 1.8.0 sends them, with no pronouns and no note.
+    /// Details as Meerkat 1.8.0 sends them, with no pronouns, no note and no life events.
     init(
         emails: [LabeledValue] = [], phones: [LabeledValue] = [], addresses: [PostalAddress] = [],
         urls: [LabeledValue] = [], impps: [LabeledValue] = [], prefix: String = "", middleName: String = "",
@@ -61,7 +61,8 @@ extension ContactDetails {
                   jobTitle: jobTitle, role: role, workInformation: workInformation, gender: gender, pronouns: "",
                   anniversary: anniversary, isDeceased: isDeceased, deceasedDate: deceasedDate, howWeMet: howWeMet,
                   foodPreference: foodPreference, contactInformation: contactInformation, note: "",
-                  customFields: customFields, employment: employment, notes: notes, reminders: reminders)
+                  customFields: customFields, employment: employment, notes: notes, reminders: reminders,
+                  lifeEvents: .empty)
     }
 }
 
@@ -156,6 +157,37 @@ enum Fixture {
         ]
         if !participants.isEmpty { activity["contacts"] = participants.map { contact($0, "", last: "", relationships: nil) } }
         return activity
+    }
+
+    /// A life event of Meerkat 2.0, which sends no times with it.
+    static func lifeEvent(_ id: Int, owner: Int, type: String = "Anniversary", date: String = "2010-06-12",
+                          note: String = "") -> [String: Any] {
+        ["ID": id, "contact_id": owner, "type": type, "date": date, "note": note]
+    }
+
+    /// `GET /export` of Meerkat 2.0 (export_controller.go, v2.0.1), with only the sections around the life
+    /// events. `note` is the text of a contact's note, which comes before them.
+    static func export(_ lifeEvents: [[String: Any]] = [], note: String = "Hi") -> Data {
+        let events = lifeEvents.map { event in
+            ["ID", "contact_id", "", "type", "date", "note"].map { key in event[key].map { "\($0)" } ?? "Alice Smith" }
+        }
+        let sections: [(String, [[String]])] = [
+            ("CONTACTS", [["ID", "First Name", "Note"], ["1", "Alice", ""]]),
+            ("NOTES", [["ID", "Contact ID", "Content"], ["7", "1", note]]),
+            ("LIFE EVENTS", [["ID", "Contact ID", "Contact Name", "Type", "Date", "Note"]] + events),
+            ("GIFTS", [["ID", "Title"], ["3", "Tea"]]),
+        ]
+        return Data(sections.map { "=== \($0) ===\n" + csv($1) }.joined(separator: "\n").utf8)
+    }
+
+    /// Rows as Go's `encoding/csv` writes them: it quotes a field only when it has to.
+    static func csv(_ rows: [[String]]) -> String {
+        rows.map { row in
+            row.map { field in
+                let plain = !field.unicodeScalars.contains { ",\"\r\n".unicodeScalars.contains($0) } && !field.hasPrefix(" ")
+                return plain ? field : "\"" + field.replacingOccurrences(of: "\"", with: "\"\"") + "\""
+            }.joined(separator: ",") + "\n"
+        }.joined()
     }
 
     static func page(_ contacts: [[String: Any]]?, total: Int, page: Int = 1) -> Data {

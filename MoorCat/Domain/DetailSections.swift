@@ -240,6 +240,12 @@ func jobRow(_ job: Job) -> DetailRow {
     return DetailRow(label: job.dateRange, value: lines.joined(separator: "\n"), action: nil)
 }
 
+/// The date as the label, the type and then the note as the value.
+func lifeEventRow(_ event: LifeEvent) -> DetailRow {
+    DetailRow(label: event.date?.formattedDate() ?? "Unknown Date",
+              value: [event.type, event.note].map(trimmed).filter { !$0.isEmpty }.joined(separator: "\n"), action: nil)
+}
+
 private func textRow(_ label: String, _ value: String, action: DetailAction? = nil) -> [DetailRow] {
     let value = trimmed(value)
     guard !value.isEmpty else { return [] }

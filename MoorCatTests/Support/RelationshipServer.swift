@@ -114,6 +114,7 @@ private final class RelationshipTable: Sendable {
         if route == "GET users/me" { return .init(status: 200, body: Fixture.user(release)) }
         if route == "GET activities" { return .init(status: 200, body: Fixture.activities([])) }
         if route == "GET notes" { return .init(status: 200, body: Fixture.journal([])) }
+        if route == "GET export", release == .v2 { return .csv(Fixture.export()) }
         return state.withLock { state in
             if route == "GET contacts" {
                 let page = state.contacts.keys.sorted().map { id in

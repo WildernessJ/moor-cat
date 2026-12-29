@@ -213,7 +213,11 @@ private func adaDraft() throws -> ContactDraft {
     }
 
     @Test func thePatchKeepsWhatTheReplyLacksAndIsIdempotent() throws {
-        let held = try #require(ContactResource.parse(jsonObject(ada(["archived": true]))))
+        var held = try #require(ContactResource.parse(jsonObject(ada(["archived": true]))))
+        let lifeEvents = ContactLifeEvents([
+            LifeEvent(id: 70, type: "Anniversary", date: PartialDate(meerkat: "1835-07-08"), note: ""),
+        ])
+        held.details.lifeEvents = lifeEvents
         let other = try #require(ContactResource.parse(jsonObject(Fixture.contact(4, "Grace", last: "Hopper"))))
         let row = RelationshipRow(id: 30, owner: adaID, label: "Child", linked: nil, name: "Byron", birthday: nil)
         let snapshot = Snapshot(directory: Directory(people: [held, other], rows: [row]), journal: Journal([]),
@@ -234,6 +238,7 @@ private func adaDraft() throws -> ContactDraft {
             #expect(person.details.notes == held.details.notes)
             #expect(person.details.reminders == held.details.reminders)
             #expect(person.details.employment == held.details.employment)
+            #expect(person.details.lifeEvents == lifeEvents, "no contact reply has them")
             #expect(person.thumbnail == held.thumbnail)
             #expect(person.thumbnail != .none)
             #expect(person.photo == held.photo)

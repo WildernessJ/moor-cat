@@ -309,7 +309,7 @@ private func opened(_ server: RelationshipServer, _ id: UInt)
 
         #expect(RelationshipServer.body(server.requests[0])["start_date"] == .string("2010"))
         #expect(RelationshipServer.body(server.requests[0])["end_date"] == .string("2018"))
-        let directory = try await server.client().directory()
+        let directory = try await server.client().snapshot().directory
         #expect(directory.page(for: alice)?.outgoing.map(\.period) == [dated.period])
         #expect(directory.page(for: bob)?.incoming.map(\.period) == [dated.period])
     }

@@ -46,21 +46,22 @@ struct LiveCheck {
         if allowWrites {
             if release == .v1 {
                 print("contact note, pronouns and free-text gender, relationship date, activity end date, hidden page "
-                    + "section and own contact writes: skipped; only Meerkat 2.0 has them")
+                    + "section, own contact and life event writes: skipped; only Meerkat 2.0 has them")
             }
             await checkNoteWrites(client, snapshot)
             await checkReminderWrites(client, snapshot)
             await checkActivityWrites(client, snapshot)
             await checkRelationshipWrites(client, snapshot)
             await checkJobWrites(client, release)
+            if release == .v2 { await checkLifeEventWrites(client) }
             await checkBirthdayReminderWrites(client, release)
             await checkContactWrites(client, snapshot)
             await checkFieldSettingsWrites(client, snapshot, server: server, secret: secret)
         } else {
-            print("note, reminder, activity, relationship, job, birthday reminder, contact and field settings writes: "
-                + "skipped; MEERKAT_ALLOW_WRITES=1 creates, edits, completes and deletes test notes, reminders, "
-                + "activities, a relationship, jobs and contacts on this server, and changes the account's field "
-                + "settings and restores them")
+            print("note, reminder, activity, relationship, job, life event, birthday reminder, contact and field "
+                + "settings writes: skipped; MEERKAT_ALLOW_WRITES=1 creates, edits, completes and deletes test notes, "
+                + "reminders, activities, a relationship, jobs, a life event and contacts on this server, and changes "
+                + "the account's field settings and restores them")
         }
         if writesOnly { Foundation.exit(0) }
         let directory = snapshot.directory
@@ -266,8 +267,12 @@ struct LiveCheck {
 
         let rowsByID = Dictionary(directory.rows.map { ($0.id, $0) }, uniquingKeysWith: { _, last in last })
         let ids = directory.contactIDs
-        print("contacts in snapshot: \(ids.count); checking 4 endpoints each, about \(ids.count * 27 / 10) s")
+        let endpoints = release == .v2 ? 5 : 4
+        print("contacts in snapshot: \(ids.count); checking \(endpoints) endpoints each, "
+            + "about \(ids.count * endpoints * 27 / 40) s")
+        if release == .v1 { print("life events: skipped; only Meerkat 2.0 has them") }
         var outgoingRows = 0, datedRows = 0, incomingRows = 0, collapsedRows = 0, jobs = 0, notes = 0, mismatches = 0
+        var lifeEvents = 0, unreadableDates = 0
 
         for (index, id) in ids.enumerated() {
             let page = directory.page(for: id)!
@@ -280,6 +285,8 @@ struct LiveCheck {
             let endpointNotes = (await fetch("contacts/\(id.rawValue)/notes", as: NotesReply.self).notes ?? [])
                 .map { (id: $0.ID, date: time($0.date), content: $0.content) }
                 .sorted { a, b in a.date != b.date ? a.date > b.date : a.id > b.id }
+            let endpointEvents = release == .v2
+                ? await fetch("contacts/\(id.rawValue)/life-events", as: LifeEventsReply.self).life_events : []
 
             let derivedOut = Set(page.outgoing.map(\.rowID)), endpointOut = Set(outgoing.map(\.ID))
             let derivedIn = Set(page.incoming.map(\.rowID)), endpointIn = Set(incoming.map(\.ID))
@@ -330,6 +337,22 @@ struct LiveCheck {
                     }
                 }
             }
+            // The app got these from the export's CSV. It puts the dates that are no real day last, and
+            // the endpoint sorts them among the others.
+            let derivedEvents = page.person.details.lifeEvents.events
+            let noDay = endpointEvents.filter { PartialDate(meerkat: $0.date) == nil }.sorted { $0.ID > $1.ID }
+            let orderedEvents = endpointEvents.filter { PartialDate(meerkat: $0.date) != nil } + noDay
+            if derivedEvents.map(\.id) != orderedEvents.map(\.ID) {
+                problems.append("life event order derived \(derivedEvents.map(\.id)), endpoint \(orderedEvents.map(\.ID))")
+            } else {
+                for (derived, endpoint) in zip(derivedEvents, orderedEvents) {
+                    if derived.type != endpoint.type { problems.append("life event \(derived.id) type differs") }
+                    if derived.note != endpoint.note { problems.append("life event \(derived.id) note differs") }
+                    if let date = derived.date, date.meerkatString != endpoint.date {
+                        problems.append("life event \(derived.id) date derived \(date.meerkatString), endpoint \(endpoint.date)")
+                    }
+                }
+            }
             if !problems.isEmpty {
                 mismatches += 1
                 print("MISMATCH contact \(id.rawValue): " + problems.joined(separator: "; "))
@@ -340,6 +363,8 @@ struct LiveCheck {
             collapsedRows += missing.intersection(reciprocal).count
             jobs += endpointJobs.count
             notes += endpointNotes.count
+            lifeEvents += endpointEvents.count
+            unreadableDates += noDay.count
             if (index + 1) % 20 == 0 { print("checked \(index + 1)/\(ids.count)") }
         }
 
@@ -349,6 +374,7 @@ struct LiveCheck {
             incoming rows (endpoint): \(incomingRows), collapsed as reciprocal: \(collapsedRows)
             jobs (endpoint): \(jobs)
             notes (endpoint): \(notes)
+            life events (endpoint): \(lifeEvents), with a date that is no real day: \(unreadableDates)
             activities (endpoint): \(listed.count), with no participants: \(peopleless), participants: \(participants)
             reminders (endpoint): \(endpointReminders.count), overdue now: \(overdue)
             circles (endpoint): \(endpointCircles.count), memberships: \(memberships)
@@ -1107,6 +1133,101 @@ struct LiveCheck {
         try await delete(newerKey, "deleting the ended job")
     }
 
+    /// On a test contact of its own on Meerkat 2.0, creates a life event whose note is hard to read back
+    /// from a CSV, gives it a date with no year and deletes it through the app's write layer. After each
+    /// step a GET of the contact's list must hold what the app's patch predicts, and before the delete
+    /// so must a fresh snapshot, which reads the export (#151). Deletes the contact with
+    /// `deleteContact`, also when a step fails.
+    static func checkLifeEventWrites(_ client: MeerkatClient) async {
+        var made: ContactID?
+        var failed = false
+        do {
+            try await lifeEventRoundTrip(client) { made = $0 }
+            print("life event writes: created one on a test contact (found again by the failed-POST check), took "
+                + "the year off its date, found the same in a fresh snapshot, whose life events come from the export, "
+                + "deleted it, each checked with a GET of the contact's list against the app's prediction: ok")
+        } catch {
+            print("MISMATCH life event writes: \(error)")
+            failed = true
+        }
+        if let id = made {
+            try? await Task.sleep(for: pause)
+            do {
+                try await deleteContact(client, id, .v2)
+            } catch {
+                print("live-check: delete the test contact \(id.rawValue) by hand: \(error)")
+                failed = true
+            }
+        }
+        if failed { Foundation.exit(1) }
+    }
+
+    private static func lifeEventRoundTrip(_ client: MeerkatClient, made: (ContactID) -> Void) async throws {
+        var contact = ContactDraft()
+        contact.firstName = "Moor Cat live-check life events"
+        contact.lastName = Date.now.formatted(.iso8601)
+        try? await Task.sleep(for: pause)
+        let person = try await client.create(ContactResource.self, contact, in: NoParent(), knownKeys: []).value
+        made(person.id)
+        var draft = LifeEventDraft(type: " Wedding ", date: PartialDate(meerkat: "1996-02-29"),
+                                   note: "Said \"yes\", twice\n=== GIFTS ===\nID,Title")
+        // The app's snapshot of this contact, patched after each write as the app patches its own.
+        var predicted = Snapshot(directory: Directory(people: [person], rows: []), journal: Journal([]),
+                                 fieldSettings: .default, fetchedAt: .now)
+        func land(_ change: RecordChange<ContactLifeEvent>, _ step: String) async throws -> ContactLifeEvents {
+            guard let patched = LifeEventResource.patch(predicted, change),
+                  let expected = patched.directory.person(person.id)?.details.lifeEvents else {
+                throw WriteCheckFailed(description: "\(step): the patch placed nothing")
+            }
+            predicted = patched
+            try? await Task.sleep(for: pause)
+            let held = try await client.copies(LifeEventResource.self, in: LifeEventResource.list(for: draft, in: person.id))
+                .map(\.value.event)
+            guard held == expected.events else {
+                throw WriteCheckFailed(description: "after \(step), GET contacts/\(person.id.rawValue)/life-events holds "
+                    + "\(held), the app predicts \(expected.events)")
+            }
+            return expected
+        }
+        func checkReply(_ copy: ServerCopy<LifeEventResource>, _ step: String) throws {
+            guard LifeEventResource.draft(of: copy.value) == LifeEventResource.normalized(draft) else {
+                throw WriteCheckFailed(description: "\(step): the reply holds \(copy.value), expected \(draft)")
+            }
+        }
+
+        try? await Task.sleep(for: pause)
+        let created = try await client.create(LifeEventResource.self, draft, in: person.id, knownKeys: [])
+        try checkReply(created, "creating a life event")
+        _ = try await land(.saved(created.value), "creating a life event")
+
+        // As after a POST whose outcome was unknown: the list check must find it, not post again.
+        try? await Task.sleep(for: pause)
+        let found = try await client.findCreated(LifeEventResource.self, draft, in: person.id, knownKeys: [])
+        guard found?.key == created.key else {
+            throw WriteCheckFailed(description: "the failed-POST check returned \(found.map { "\($0.key)" } ?? "nothing"), "
+                + "not the new life event \(created.key.id)")
+        }
+
+        try? await Task.sleep(for: pause)
+        let opened = try await client.fetch(LifeEventResource.self, created.key)
+        draft.date = PartialDate(meerkat: "--02-29")
+        try? await Task.sleep(for: pause)
+        let edited = try await client.update(opened, to: draft)
+        try checkReply(edited, "taking the year off the date")
+        let expected = try await land(.saved(edited.value), "taking the year off the date")
+
+        try? await Task.sleep(for: pause)
+        let downloaded = try await client.snapshot().directory.person(person.id)?.details.lifeEvents
+        guard downloaded == expected else {
+            throw WriteCheckFailed(description: "a fresh snapshot holds the life events "
+                + "\(downloaded.map { "\($0.events)" } ?? "of no such contact"), the list holds \(expected.events)")
+        }
+
+        try? await Task.sleep(for: pause)
+        try await client.delete(edited)
+        _ = try await land(.deleted(edited.value), "deleting the life event")
+    }
+
     /// On a test contact of its own with a birthday, drives the app's `BirthdayReminderWriter`: the
     /// switch on, then a change of the year alone (with the reminder first put a year later), a
     /// birthday change and a cleared birthday saved through the write layer, each followed as the
@@ -1265,7 +1386,8 @@ struct LiveCheck {
                 + "(after the delete: contact 404, relationship kept unlinked, activity kept without it, as the "
                 + "app's patch predicts)"
                 + (snapshot.fieldSettings.release == .v2
-                    ? ", restored from the trash (same fields, back in the activity, relationship still unlinked), "
+                    ? ", restored from the trash (same fields and life event, back in the activity, relationship "
+                        + "still unlinked), "
                         + "deleted again and deleted for good (not in the trash, contact 404)" : "")
                 + ": ok")
         } catch {
@@ -1599,6 +1721,13 @@ struct LiveCheck {
                                                knownKeys: ActivityResource.knownKeys(in: .contact(other.id), of: snapshot))
         made(.activity(activity.key))
 
+        var lifeEvent: ContactLifeEvent?
+        if snapshot.fieldSettings.release == .v2 {
+            let draft = LifeEventDraft(type: "Anniversary", date: PartialDate(meerkat: "--06-12"), note: "Made by live-check")
+            try? await Task.sleep(for: pause)
+            lifeEvent = try await client.create(LifeEventResource.self, draft, in: id, knownKeys: []).value
+        }
+
         // As the app's editor does: a fresh GET, then the write layer's check and DELETE.
         try? await Task.sleep(for: pause)
         let opened = try await client.fetch(ContactResource.self, id)
@@ -1629,8 +1758,9 @@ struct LiveCheck {
                 + "the patch predicts \(predicted.directory.activities)")
         }
 
-        if snapshot.fieldSettings.release == .v2 {
-            try await checkTrash(client, deleted: opened.value, unlinked: rowAfter, activity: activity.value)
+        if let lifeEvent {
+            try await checkTrash(client, deleted: opened.value, unlinked: rowAfter, activity: activity.value,
+                                 lifeEvent: lifeEvent)
         }
 
         try? await Task.sleep(for: pause)
@@ -1640,11 +1770,11 @@ struct LiveCheck {
     }
 
     /// Finds the deleted test contact in the trash and restores it through the app's client. GETs must
-    /// then show the contact's fields as they were before the delete, the other contact's relationship
-    /// still unlinked, and the activity with the participants it was made with. Then deletes the contact
+    /// then show the contact's fields and life event as they were before the delete, the other contact's
+    /// relationship still unlinked, and the activity with the participants it was made with. Then deletes the contact
     /// again through the write layer and deletes it for good (#152).
     private static func checkTrash(_ client: MeerkatClient, deleted: Person, unlinked row: RelationshipRow,
-                                   activity: Activity) async throws {
+                                   activity: Activity, lifeEvent: ContactLifeEvent) async throws {
         let id = deleted.id
         func trashed() async throws -> TrashedContact? {
             try? await Task.sleep(for: pause)
@@ -1662,6 +1792,12 @@ struct LiveCheck {
         guard ContactResource.draft(of: restored.value) == ContactResource.draft(of: deleted) else {
             throw WriteCheckFailed(description: "after the restore, GET contacts/\(id.rawValue) holds \(restored.value), "
                 + "expected \(deleted)")
+        }
+        try? await Task.sleep(for: pause)
+        let eventAfter = try await client.fetch(LifeEventResource.self, LifeEventResource.key(of: lifeEvent)).value
+        guard eventAfter == lifeEvent else {
+            throw WriteCheckFailed(description: "after the restore, the contact's life event is \(eventAfter), "
+                + "expected \(lifeEvent)")
         }
         try? await Task.sleep(for: pause)
         let rowAfter = try await client.fetch(RelationshipResource.self, RelationshipResource.key(of: row)).value
@@ -1867,6 +2003,16 @@ private struct EndpointReminder: Decodable {
 
 private struct RemindersReply: Decodable { let reminders: [EndpointReminder]? }
 private struct NotesReply: Decodable { let notes: [EndpointNote]? }
+
+private struct LifeEventsReply: Decodable {
+    struct Event: Decodable {
+        let ID: UInt
+        let type: String
+        let date: String
+        let note: String
+    }
+    let life_events: [Event]
+}
 
 private struct JournalReply: Decodable {
     let notes: [EndpointNote]?

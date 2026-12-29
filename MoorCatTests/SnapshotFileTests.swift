@@ -260,6 +260,11 @@ enum Sample {
             Reminder(id: 60, message: "Ask about the Engine", remindAt: Date(timeIntervalSince1970: 1_796_428_800),
                      recurrence: .other("fortnightly")),
             Reminder(id: 62, message: "Tea", remindAt: Date(timeIntervalSince1970: 1_764_547_200), recurrence: .once),
+        ]),
+        lifeEvents: ContactLifeEvents([
+            LifeEvent(id: 70, type: "Wedding", date: PartialDate(meerkat: "1835-07-08"), note: "To William,\nat home"),
+            LifeEvent(id: 71, type: "Anniversary", date: PartialDate(meerkat: "--07-08"), note: ""),
+            LifeEvent(id: 72, type: "First met", date: nil, note: ""),
         ])
     )
 

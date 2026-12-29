@@ -12,7 +12,8 @@ import UniformTypeIdentifiers
 // into a real account. SEED_CONTACTS sets the size (default 1000).
 //
 // The data comes from a fixed seed: two runs make the same people, links and texts. Dates are
-// relative to the day of the run, so overdue reminders and upcoming birthdays stay current.
+// relative to the day of the run, so overdue reminders and upcoming birthdays stay current. An
+// anniversary is a contact field on Meerkat 1.8.0 and a life event on 2.0.
 
 @main
 struct SeedDev {
@@ -358,16 +359,27 @@ struct World {
 
 extension World {
     func upload(to api: API, random: inout SplitMix64) async throws {
+        // Only Meerkat 2.0 sends this key (ADR-0023).
+        let hasLifeEvents = try await api.send("GET", "users/me")["hidden_contact_tabs"] != nil
         try await api.send("PATCH", "users/custom-fields", json: ["names": Words.customFields])
 
         var people = self.people
         print("Contacts")
         for i in people.indices {
-            let response = try await api.send("POST", "contacts", json: contactBody(people[i], &random))
+            let response = try await api.send("POST", "contacts", json: contactBody(people[i], anniversary: !hasLifeEvents, &random))
             guard let contact = response["contact"] as? [String: Any], let id = contact["ID"] as? Int else {
                 throw HTTPError(request: "POST contacts", status: 201, body: "no contact ID in the answer")
             }
             people[i].id = id
+        }
+
+        if hasLifeEvents {
+            print("Life events")
+            for person in people {
+                guard let anniversary = person.anniversary else { continue }
+                try await api.send("POST", "contacts/\(person.id)/life-events",
+                                   json: ["type": "Anniversary", "date": format(anniversary)])
+            }
         }
 
         print("Relationships")
@@ -469,14 +481,14 @@ extension World {
 
     func adultAge(_ person: Person) -> Int? { person.born.year.map { thisYear - $0 } }
 
-    func contactBody(_ p: Person, _ random: inout SplitMix64) -> [String: Any] {
+    func contactBody(_ p: Person, anniversary: Bool, _ random: inout SplitMix64) -> [String: Any] {
         var body: [String: Any] = ["firstname": p.first, "lastname": p.last, "gender": p.gender.rawValue]
         if p.hasBirthday {
             body["birthday"] = p.yearKnown ? format(p.born) : String(format: "--%02d-%02d", p.born.month ?? 1, p.born.day ?? 1)
         }
         for (key, value) in [("nickname", p.nickname), ("middle_name", p.middle), ("prefix", p.prefix), ("suffix", p.suffix)]
             where !value.isEmpty { body[key] = value }
-        if let anniversary = p.anniversary { body["anniversary"] = format(anniversary) }
+        if anniversary, let date = p.anniversary { body["anniversary"] = format(date) }
         if let deceased = p.deceased {
             body["is_deceased"] = true
             if random.chance(0.8) { body["deceased_date"] = format(deceased) }

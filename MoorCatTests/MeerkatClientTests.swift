@@ -42,11 +42,11 @@ import Testing
             let page = Int(query(request)["page"] ?? "") ?? 0
             return .init(status: 200, body: pages.indices.contains(page - 1) ? pages[page - 1] : Data())
         })
-        let directory = try await server.client().directory()
+        let directory = try await server.client().snapshot().directory
 
         #expect(directory.contactIDs.count == 250)
         #expect(contactRequests(server).map { query($0)["page"] } == ["1", "2", "3"])
-        let first = query(try #require(server.requests.first))
+        let first = query(try #require(contactRequests(server).first))
         #expect(first["limit"] == "100")
         #expect(first["sort"] == "id")
         #expect(first["order"] == "asc")
@@ -63,7 +63,7 @@ import Testing
             let contacts = page == 1 ? (1...100).map { Fixture.contact($0, "P\($0)") } : []
             return .init(status: 200, body: Fixture.page(contacts, total: 250, page: page))
         })
-        let directory = try await server.client().directory()
+        let directory = try await server.client().snapshot().directory
         #expect(contactRequests(server).count == 2)
         #expect(directory.contactIDs.count == 100)
     }
@@ -110,7 +110,7 @@ import Testing
         ]
         let body = Fixture.page(contacts, total: 2)
         let server = StubServer(contacts: { _ in .init(status: 200, body: body) })
-        let directory = try await server.client().directory()
+        let directory = try await server.client().snapshot().directory
 
         let alice = try #require(directory.page(for: ContactID(rawValue: 1)))
         #expect(alice.person.birthday == PartialDate(meerkat: "1980-05-06"))
@@ -134,14 +134,14 @@ import Testing
         ]
         let body = Fixture.page(contacts, total: 2)
         let server = StubServer(contacts: { _ in .init(status: 200, body: body) })
-        let directory = try await server.client().directory()
+        let directory = try await server.client().snapshot().directory
 
         let alice = try #require(directory.page(for: ContactID(rawValue: 1)))
         #expect(alice.person.circles == ["Family", "Book Club"])
         #expect(alice.outgoing.first?.other == .unlinked(name: "Kid", birthday: nil, gender: "female"))
         #expect(directory.rows.map(\.gender) == ["female"])
         #expect(directory.page(for: ContactID(rawValue: 2))?.person.circles == [])
-        let asked = (query(try #require(server.requests.first))["fields"] ?? "").split(separator: ",")
+        let asked = (query(try #require(contactRequests(server).first))["fields"] ?? "").split(separator: ",")
         #expect(asked.contains("circles"))
     }
 
@@ -152,7 +152,7 @@ import Testing
         ]
         let body = Fixture.page(contacts, total: 2)
         let server = StubServer(contacts: { _ in .init(status: 200, body: body) })
-        let directory = try await server.client().directory()
+        let directory = try await server.client().snapshot().directory
 
         #expect(directory.page(for: ContactID(rawValue: 1))?.person.photo?.serverName
             == "4f1c9a2e-0d1b-4c55-9e2a-7d3b1c0e5f6a_photo.jpg")
@@ -162,8 +162,8 @@ import Testing
 
     @Test func directoryRequestsPhotoField() async throws {
         let server = StubServer(contacts: { _ in .init(status: 200, body: Fixture.page([], total: 0)) })
-        _ = try await server.client().directory()
-        let asked = (query(try #require(server.requests.first))["fields"] ?? "").split(separator: ",")
+        _ = try await server.client().snapshot().directory
+        let asked = (query(try #require(contactRequests(server).first))["fields"] ?? "").split(separator: ",")
         #expect(asked.contains("photo"))
     }
 
@@ -200,11 +200,17 @@ import Testing
             ],
         ])
         let body = Fixture.page([contact], total: 1)
-        let server = StubServer(contacts: { _ in .init(status: 200, body: body) })
-        let directory = try await server.client().directory()
+        let export = Fixture.export([
+            Fixture.lifeEvent(72, owner: 7, type: "First met", date: "someday"),
+            Fixture.lifeEvent(70, owner: 7, type: "Wedding", date: "1835-07-08", note: "To William,\nat home"),
+            Fixture.lifeEvent(71, owner: 7, date: "--07-08"),
+        ])
+        let server = StubServer(me: Fixture.user(.v2), export: { _ in .csv(export) },
+                                contacts: { _ in .init(status: 200, body: body) })
+        let directory = try await server.client().snapshot().directory
 
         #expect(directory.page(for: ContactID(rawValue: 7))?.person.details == Sample.fullDetails)
-        let asked = Set((query(try #require(server.requests.first))["fields"] ?? "").split(separator: ","))
+        let asked = Set((query(try #require(contactRequests(server).first))["fields"] ?? "").split(separator: ","))
         #expect(asked.isSuperset(of: [
             "emails", "phones", "addresses", "urls", "impps", "prefix", "middle_name", "suffix", "organization",
             "department", "job_title", "role", "work_information", "gender", "pronouns", "anniversary", "is_deceased",
@@ -224,7 +230,7 @@ import Testing
         ])
         let body = Fixture.page([contact], total: 1)
         let server = StubServer(contacts: { _ in .init(status: 200, body: body) })
-        let directory = try await server.client().directory()
+        let directory = try await server.client().snapshot().directory
 
         let jobs = try #require(directory.page(for: ContactID(rawValue: 10))).person.details.employment.jobs
         #expect(jobs.map(\.id) == [32, 33, 31])
@@ -249,7 +255,7 @@ import Testing
         ]
         let body = Fixture.page(contacts, total: 2)
         let server = StubServer(contacts: { _ in .init(status: 200, body: body) })
-        let directory = try await server.client().directory()
+        let directory = try await server.client().snapshot().directory
 
         let notes = try #require(directory.page(for: ContactID(rawValue: 10))).person.details.notes.notes
         #expect(notes.map(\.id) == [3, 4, 2, 1])
@@ -268,7 +274,7 @@ import Testing
         let body = Fixture.page([contact], total: 1)
         let server = StubServer(contacts: { _ in .init(status: 200, body: body) })
         await #expect(throws: MeerkatError.unexpectedResponse(context: "contacts.0.notes.0.date")) {
-            try await server.client().directory()
+            try await server.client().snapshot().directory
         }
     }
 
@@ -287,7 +293,7 @@ import Testing
         ]
         let body = Fixture.page(contacts, total: 2)
         let server = StubServer(contacts: { _ in .init(status: 200, body: body) })
-        let directory = try await server.client().directory()
+        let directory = try await server.client().snapshot().directory
 
         let ada = try #require(directory.page(for: ContactID(rawValue: 10))).person.details.reminders.reminders
         #expect(ada.map(\.id) == [64, 71, 65, 66, 67, 68, 69, 70, 62])
@@ -308,7 +314,7 @@ import Testing
         let body = Fixture.page([contact], total: 1)
         let server = StubServer(contacts: { _ in .init(status: 200, body: body) })
         await #expect(throws: MeerkatError.unexpectedResponse(context: "contacts.0.reminders.0.remind_at")) {
-            try await server.client().directory()
+            try await server.client().snapshot().directory
         }
     }
 
@@ -355,7 +361,7 @@ import Testing
             let page = Int(query(request)["page"] ?? "") ?? 0
             return .init(status: 200, body: pages.indices.contains(page - 1) ? pages[page - 1] : Data())
         }, contacts: { _ in .init(status: 200, body: Fixture.page([Fixture.contact(1, "Alice")], total: 1)) })
-        let directory = try await server.client().directory()
+        let directory = try await server.client().snapshot().directory
 
         #expect(directory.activities.count == 250)
         #expect(directory.page(for: ContactID(rawValue: 1))?.activities.count == 250)
@@ -367,7 +373,7 @@ import Testing
     @Test func nullActivitiesIsNone() async throws {
         let server = StubServer(activities: { _ in .init(status: 200, body: Fixture.activities(nil)) },
                                 contacts: { _ in .init(status: 200, body: Fixture.page([Fixture.contact(1, "Alice")], total: 1)) })
-        let directory = try await server.client().directory()
+        let directory = try await server.client().snapshot().directory
         #expect(directory.activities.isEmpty)
         #expect(directory.contactIDs.count == 1)
     }
@@ -377,7 +383,7 @@ import Testing
             .init(status: 200, body: Fixture.activities([Fixture.activity(30, title: "Dinner", date: "2026-11-15")]))
         }, contacts: { _ in .init(status: 200, body: Fixture.page([Fixture.contact(1, "Alice")], total: 1)) })
         await #expect(throws: MeerkatError.unexpectedResponse(context: "activities.0.date")) {
-            try await server.client().directory()
+            try await server.client().snapshot().directory
         }
     }
 
@@ -428,7 +434,7 @@ import Testing
         let body = Fixture.page(contacts, total: contacts.count)
         let server = StubServer(contacts: { _ in .init(status: 200, body: body) })
 
-        let directory = try await server.client().directory()
+        let directory = try await server.client().snapshot().directory
 
         func thumbnail(_ id: UInt) -> Thumbnail? { directory.person(ContactID(rawValue: id))?.thumbnail }
         #expect(thumbnail(1) == .inline(jpeg))
@@ -467,7 +473,7 @@ import Testing
     @Test func nullListsAndCustomFieldsDecodeAsEmpty() async throws {
         let body = Fixture.page([Fixture.contact(1, "Alice")], total: 1)
         let server = StubServer(contacts: { _ in .init(status: 200, body: body) })
-        let directory = try await server.client().directory()
+        let directory = try await server.client().snapshot().directory
         #expect(directory.page(for: ContactID(rawValue: 1))?.person.details == ContactDetails())
     }
 
@@ -494,7 +500,7 @@ import Testing
 
     @Test func nullContactsSliceIsAnEmptyDirectory() async throws {
         let server = StubServer(contacts: { _ in .init(status: 200, body: Fixture.page(nil, total: 0)) })
-        let directory = try await server.client().directory()
+        let directory = try await server.client().snapshot().directory
         #expect(directory.contactIDs.isEmpty)
     }
 
@@ -527,7 +533,7 @@ import Testing
 
     @Test func rateLimitMapsToRateLimited() async {
         let server = StubServer { _ in .init(status: 429, body: Fixture.error("RATE_LIMIT_EXCEEDED")) }
-        await #expect(throws: MeerkatError.rateLimited) { try await server.client().directory() }
+        await #expect(throws: MeerkatError.rateLimited) { try await server.client().snapshot().directory }
     }
 
     @Test func notFoundMapsToNotFound() async {
@@ -555,7 +561,7 @@ import Testing
         let body = Fixture.page([broken], total: 1)
         let server = StubServer(contacts: { _ in .init(status: 200, body: body) })
         await #expect(throws: MeerkatError.unexpectedResponse(context: "contacts.0.firstname")) {
-            try await server.client().directory()
+            try await server.client().snapshot().directory
         }
     }
 
@@ -584,13 +590,13 @@ import Testing
 
     @Test func failedLaterPageFailsTheWholeSnapshot() async {
         let first = Fixture.page((1...100).map { Fixture.contact($0, "P\($0)") }, total: 150)
-        let server = StubServer { request in
+        let server = StubServer(contacts: { request in
             query(request)["page"] == "1"
                 ? .init(status: 200, body: first)
                 : .init(status: 500, body: Fixture.error("INTERNAL_ERROR"))
-        }
+        })
         await #expect(throws: MeerkatError.server(code: "INTERNAL_ERROR", message: "message")) {
-            try await server.client().directory()
+            try await server.client().snapshot().directory
         }
     }
 }

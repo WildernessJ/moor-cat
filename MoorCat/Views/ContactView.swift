@@ -13,6 +13,7 @@ struct ContactView: View {
     @State private var contactEditor: RecordEditor<ContactResource>?
     @State private var relationshipEditor: RecordEditor<RelationshipResource>?
     @State private var jobEditor: RecordEditor<JobResource>?
+    @State private var lifeEventEditor: RecordEditor<LifeEventResource>?
     @State private var completion: RecordCompleter<ReminderResource>?
     @State private var pickedPhoto: PhotosPickerItem?
     @State private var photoUpload: PhotoUploader?
@@ -54,6 +55,9 @@ struct ContactView: View {
             let openRelationship: ((EditTarget<RelationshipResource>) -> Void)? =
                 model.canEdit ? { relationshipEditor = model.editor($0) } : nil
             let openJob: ((EditTarget<JobResource>) -> Void)? = model.canEdit ? { jobEditor = model.editor($0) } : nil
+            // Only Meerkat 2.0 has life events. On 1.8.0 the snapshot holds none, so nothing shows.
+            let openLifeEvent: ((EditTarget<LifeEventResource>) -> Void)? =
+                model.canEdit && settings.release == .v2 ? { lifeEventEditor = model.editor($0) } : nil
             let birthday = settings.shownBirthday(page.person.birthday)
             let today = CalendarDay(.now, in: .current)
             List {
@@ -101,16 +105,19 @@ struct ContactView: View {
                 }
                 switch historyLayout {
                 case .separate:
+                    LifeEventSection(events: page.person.details.lifeEvents.events, contact: id, open: openLifeEvent)
                     ActivitySections(activities: page.activities, contact: id, open: openActivity)
                     NotesSection(rows: noteRows(page.person.details.notes), contact: id, open: openNote)
                 case .timeline:
                     TimelineSections(items: page.timeline(completions: reminderHistory?.completions ?? []),
-                                     openNote: openNote, openActivity: openActivity,
+                                     contact: id, openNote: openNote, openActivity: openActivity,
+                                     openLifeEvent: openLifeEvent,
                                      deletion: reminderHistory?.deletion ?? .idle, deleteCompletion: deleteCompletion)
                     if let openNote, let openActivity {
                         Section {
                             Button("Add Note", systemImage: "plus") { openNote(.new(in: .contact(id))) }
                             Button("Add Activity", systemImage: "plus") { openActivity(.new(in: .contact(id))) }
+                            if let openLifeEvent { AddLifeEventButton(contact: id, open: openLifeEvent) }
                         }
                     }
                 }
@@ -131,6 +138,7 @@ struct ContactView: View {
             .sheet(item: $activityEditor) { ActivityEditorSheet(editor: $0) }
             .sheet(item: $relationshipEditor) { RelationshipEditorSheet(editor: $0, owner: id) }
             .sheet(item: $jobEditor) { JobEditorSheet(editor: $0) }
+            .sheet(item: $lifeEventEditor) { LifeEventEditorSheet(editor: $0) }
             .confirmationDialog(archiveConfirmation(page.person).title, isPresented: $confirmingArchive,
                                 titleVisibility: .visible) {
                 Button("Archive Contact", role: .destructive) { setArchived(true) }
@@ -354,6 +362,43 @@ private struct NotesSection: View {
     }
 }
 
+/// Life events, then Add Life Event when the app can edit. No events and no editing, no section.
+private struct LifeEventSection: View {
+    let events: [LifeEvent]
+    let contact: ContactID
+    let open: ((EditTarget<LifeEventResource>) -> Void)?
+
+    var body: some View {
+        if !events.isEmpty || open != nil {
+            Section("Life Events") {
+                ForEach(events) { LifeEventRowView(event: $0, contact: contact, open: open) }
+                if let open { AddLifeEventButton(contact: contact, open: open) }
+            }
+        }
+    }
+}
+
+private struct LifeEventRowView: View {
+    let event: LifeEvent
+    let contact: ContactID
+    let open: ((EditTarget<LifeEventResource>) -> Void)?
+
+    var body: some View {
+        DetailRowView(row: lifeEventRow(event),
+                      onTap: open.map { open in { open(.existing(LifeEventKey(contact: contact, id: event.id))) } })
+    }
+}
+
+private struct AddLifeEventButton: View {
+    let contact: ContactID
+    let open: (EditTarget<LifeEventResource>) -> Void
+
+    var body: some View {
+        Button("Add Life Event", systemImage: "plus") { open(.new(in: contact)) }
+            .accessibilityIdentifier("life-event-add")
+    }
+}
+
 private struct DetailRowView: View {
     let row: DetailRow
     var onTap: (() -> Void)?
@@ -494,8 +539,10 @@ private struct ActivitySections: View {
 /// header.
 private struct TimelineSections: View {
     let items: [TimelineItem]
+    let contact: ContactID
     let openNote: ((EditTarget<NoteResource>) -> Void)?
     let openActivity: ((EditTarget<ActivityResource>) -> Void)?
+    let openLifeEvent: ((EditTarget<LifeEventResource>) -> Void)?
     let deletion: ReminderHistory.Deletion
     let deleteCompletion: (UInt) -> Void
 
@@ -515,6 +562,12 @@ private struct TimelineSections: View {
                 Section {
                     ReminderCompletionRow(completion: completion, inTimeline: true, deletion: deletion,
                                           delete: deleteCompletion)
+                } header: {
+                    if let header { Text(header) }
+                }
+            case .lifeEvent(let event):
+                Section {
+                    LifeEventRowView(event: event, contact: contact, open: openLifeEvent)
                 } header: {
                     if let header { Text(header) }
                 }

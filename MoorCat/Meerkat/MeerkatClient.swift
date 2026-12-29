@@ -250,8 +250,13 @@ struct MeerkatClient: Sendable {
         let contacts = try await contacts()
         let activities = try await activities()
         let journal = try await journal()
-        return Snapshot(directory: Self.directory(of: contacts, activities: activities), journal: journal,
-                        fieldSettings: FieldSettings(stored), fetchedAt: .now)
+        let lifeEvents = stored.release == .v2 ? try await lifeEvents() : [:]
+        let directory = Directory(
+            people: contacts.map { Person(wire: $0, lifeEvents: lifeEvents[ContactID(rawValue: $0.ID)] ?? .empty) },
+            rows: contacts.flatMap { ($0.relationships ?? []).map(RelationshipRow.init(wire:)) },
+            activities: activities
+        )
+        return Snapshot(directory: directory, journal: journal, fieldSettings: FieldSettings(stored), fetchedAt: .now)
     }
 
     /// Meerkat added `hide_empty_contact_fields` in 1.8.0, with no `omitempty`: every reply from
@@ -266,11 +271,6 @@ struct MeerkatClient: Sendable {
                                    selfContact: me.self_contact_id.map { ContactID(rawValue: $0) })
     }
 
-    func directory() async throws(MeerkatError) -> Directory {
-        let contacts = try await contacts()
-        return Self.directory(of: contacts, activities: try await activities())
-    }
-
     private func contacts() async throws(MeerkatError) -> [WireContact] {
         try await allPages("contacts", query: [
             URLQueryItem(name: "sort", value: "id"),
@@ -279,14 +279,6 @@ struct MeerkatClient: Sendable {
             URLQueryItem(name: "includes", value: "relationships,employment_history,notes,reminders"),
             URLQueryItem(name: "fields", value: Self.contactFields),
         ], as: WireContactPage.self)
-    }
-
-    private static func directory(of contacts: [WireContact], activities: [Activity]) -> Directory {
-        Directory(
-            people: contacts.map(Person.init(wire:)),
-            rows: contacts.flatMap { ($0.relationships ?? []).map(RelationshipRow.init(wire:)) },
-            activities: activities
-        )
     }
 
     /// Every activity, those with no participants too, which no contact's list holds (#157).
@@ -299,6 +291,23 @@ struct MeerkatClient: Sendable {
     /// `GET /notes` lists only the notes that belong to no contact.
     func journal() async throws(MeerkatError) -> Journal {
         Journal(try await allPages("notes", query: [], as: WireNotePage.self).map(Note.init(wire:)))
+    }
+
+    /// Every contact's life events, from `GET /export`: no list of contacts holds them, and
+    /// `GET /contacts/:id/life-events` would cost a request for each contact (ADR-0025). Only
+    /// Meerkat 2.0 has the section.
+    private func lifeEvents() async throws(MeerkatError) -> [ContactID: ContactLifeEvents] {
+        let (data, status) = try await send("export", query: [], accept: "text/csv")
+        guard let export = ExportFile(data) else { throw .notMeerkat(httpStatus: status) }
+        let section = "LIFE EVENTS"
+        var events: [ContactID: [LifeEvent]] = [:]
+        for row in try export.rows(of: section, columns: ["ID", "Contact ID", "Type", "Date", "Note"]) {
+            guard let id = UInt(row[0]) else { throw .unexpectedResponse(context: "export.\(section).ID") }
+            guard let contact = UInt(row[1]) else { throw .unexpectedResponse(context: "export.\(section).Contact ID") }
+            events[ContactID(rawValue: contact), default: []]
+                .append(LifeEvent(id: id, type: row[2], date: PartialDate(meerkat: row[3]), note: row[4]))
+        }
+        return events.mapValues(ContactLifeEvents.init)
     }
 
     /// `GET /contacts/:id/reminder-completions`, newest first and not paged. 404 is `.notFound`.
@@ -819,17 +828,17 @@ private struct WireCreatedToken: Decodable {
 
 extension Person {
     /// One contact as `GET /contacts/:id`, a list page or a contact write's reply sends it, read
-    /// the way the refresh reads it. Nil when it isn't a Meerkat contact.
+    /// the way the refresh reads it, but with no life events. Nil when it isn't a Meerkat contact.
     init?(record: JSONObject) {
         guard let data = try? JSONEncoder().encode(record),
               let wire = try? JSONDecoder().decode(WireContact.self, from: data)
         else { return nil }
-        self.init(wire: wire)
+        self.init(wire: wire, lifeEvents: .empty)
     }
 }
 
 private extension Person {
-    init(wire: WireContact) {
+    init(wire: WireContact, lifeEvents: ContactLifeEvents) {
         self.init(
             id: ContactID(rawValue: wire.ID),
             firstName: wire.firstname,
@@ -872,7 +881,8 @@ private extension Person {
                     Reminder(id: $0.ID, message: $0.message, remindAt: $0.remind_at.date,
                              recurrence: Recurrence(meerkat: $0.recurrence), byMail: $0.by_mail ?? false,
                              reoccursFromCompletion: $0.reoccur_from_completion ?? false)
-                })
+                }),
+                lifeEvents: lifeEvents
             ),
             circles: wire.circles ?? []
         )

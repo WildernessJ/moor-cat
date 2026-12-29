@@ -415,12 +415,13 @@ struct GenderPicker: View {
 }
 
 /// A date that Meerkat can store without its year: a picker, Year Unknown where the field allows
-/// it, and Remove; or Add when there is none.
+/// it, and Remove when `removable`; or Add when there is none.
 struct PartialDateRows: View {
     let title: String
     @Binding var date: PartialDate?
     let id: String
     var yearOptional = true
+    var removable = true
     /// The latest day the picker offers, for a date that can't be in the future.
     var latest: Date?
 
@@ -434,7 +435,9 @@ struct PartialDateRows: View {
                 .accessibilityLabel("\(title): Year Unknown")
                 .accessibilityIdentifier("contact-editor-\(id)-year-unknown")
             }
-            Button("Remove \(title)", role: .destructive) { date = nil }
+            if removable {
+                Button("Remove \(title)", role: .destructive) { date = nil }
+            }
         } else {
             Button("Add \(title)", systemImage: "plus") {
                 date = PartialDate(CalendarDay(.now, in: .current), yearKnown: true)

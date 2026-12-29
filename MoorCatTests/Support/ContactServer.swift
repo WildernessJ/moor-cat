@@ -166,6 +166,7 @@ private final class ContactTable: Sendable {
         if route == "GET users/me" { return .init(status: 200, body: me) }
         if route == "GET activities" { return .init(status: 200, body: Fixture.activities([])) }
         if route == "GET notes" { return .init(status: 200, body: Fixture.journal([])) }
+        if route == "GET export", release == .v2 { return .csv(Fixture.export()) }
         let query = Dictionary(
             (URLComponents(url: request.url!, resolvingAgainstBaseURL: false)?.queryItems ?? []).map { ($0.name, $0.value ?? "") },
             uniquingKeysWith: { _, last in last })
