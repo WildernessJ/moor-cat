@@ -21,14 +21,18 @@ _Last updated: 2026-12-28_
 - Issues (ADR-0018): route labels `pstack` and `session`, milestones `1.0`, `1.1`, `1.2` and `Later`.
 - In 1.0, each checked by Jason on the phone: browse, edit and the offline snapshot (format 13);
   password or token sign-in; plain HTTP to a local-network or Tailscale server (ADR-0017).
-- 1.1.0 is a GitHub release only (tag `v1.1.0`, 2026-12-28, ADR-0024), in no TestFlight build: the Activities tab, and activities with
+- 1.1.0 is a GitHub release only (tag `v1.1.0`, 2026-12-28, ADR-0024): the Activities tab, and activities with
   no people (#157); completed reminders on the contact page, not offline (#158, ADR-0020); New
   Contact in the relationship editor's contact picker (#159); contact list
   sort orders (#160); field settings, and a contact page that follows Hide Empty Fields (#161,
   ADR-0021, snapshot format 14); Change Password in Settings (#162); Birthdays and Reminders widgets
   for the Home Screen and the Lock Screen (#143, ADR-0022), checked by Jason on
   the phone 2026-12-27, Lock Screen, restart and VoiceOver included.
-- On `main` for 1.2, in no TestFlight build: the Meerkat 2.0 flag (`MeerkatRelease`, ADR-0023) and the
+- TestFlight: 1.2.0 build `20261229.0243`, commit `6b24a03`, uploaded 2026-12-28 so that Jason's phone
+  works with Meerkat 2.0. Jason installed it the same day, and
+  the widgets show data. It is an unfinished 1.2 and is not submitted to App Review: no tag yet. It holds all
+  of 1.1.0 and the 1.2 work below.
+- On `main` for 1.2: the Meerkat 2.0 flag (`MeerkatRelease`, ADR-0023) and the
   new 2.0 fields (#85, PR #174): contact note, pronouns and typed gender, relationship dates, activity
   end date, hidden Employment History, the "Me" contact. Snapshot format 15. Checked by Jason on the phone
   2026-12-28, large text, VoiceOver and a 1.8.0 server included.
@@ -40,6 +44,8 @@ _Last updated: 2026-12-28_
 - Upstream `main` test server (ADR-0019; access in `CLAUDE.local.md`): runs `main` at `8f12585`,
   rebuilt by hand 2026-12-23. The app works with it since #150; build 1.0.0 cannot refresh against
   it. Read-only live-check 2026-12-23: 1,009 contacts, 0 mismatches.
+- Jason's own server: upgraded from 1.8.0 to 2.0.1 on 2026-12-28. Read-only live-check after it: 118
+  contacts, 0 mismatches. The rollback steps are in `CLAUDE.local.md`.
 - Dev server (#32, 1.8.0): 1,010 contacts. 2026-12-28, with #85: live-check with writes, 0 mismatches;
   `LiveUITests` with writes passed. The widget tests last passed there after #143.
 
@@ -50,7 +56,8 @@ Jason, 2026-12-28: build 1.2 (Meerkat 2.0). If 1.0.0 still waits for App Review 
    can't be undone.
 2. Meerkat 2.0 records: `[pstack]` #151 life events, `[pstack]` #153 gifts (both can load from
    `GET /export`, comment on #151), `[pstack]` #173 images on notes and activities.
-3. Rest of 1.2: `[session]` #114 remove a profile photo, `[pstack]` #145 device sign-in, `[pstack]`
+3. Rest of 1.2: `[session]` #176 a menu can scroll an editor back to the focused field, `[session]` #114
+   remove a profile photo, `[pstack]` #145 device sign-in, `[pstack]`
    #154 smaller parity items. Then the 1.2 release: screenshots, signed build, App Review.
 4. iOS integration (Later): `[pstack]` #142 App Intents first (they can run in the app's own process,
    so they may not need the widgets' App Group, ADR-0022); then `[pstack]` #140 Spotlight and
@@ -66,14 +73,15 @@ Jason, 2026-12-28: build 1.2 (Meerkat 2.0). If 1.0.0 still waits for App Review 
 - Ask upstream to add life events and gifts to `includes=` on `GET /contacts` (#151): not asked yet.
   2.0.1 does not have them; `GET /export` has both in one CSV (read in the source, not tried).
 - `[session]` #90 seed-dev diary text for journal notes: waits for the next dev reseed.
-- Jason's own Meerkat use (off Baikal): it waited on a release with upstream #365 and #366. 2.0 has
-  both; Jason decides when.
+- Jason's own Meerkat use (off Baikal): it waited on a release with upstream #365 and #366. His server now
+  has both (2.0.1); Jason decides when.
+- The stopped 1.8.0 container and its data stay as the rollback copy until Jason trusts 2.0.1.
 
 ## Unverified
 - Until #151 the app shows no anniversaries on Meerkat 2.0.
 - On 2.0 the Birthdays tab and the widget still list the "Me" contact (comment on #154).
-- Widgets (#143): no signed Release build yet. The first `make testflight` must register the App Group
-  `group.org.holdy.moorcat` and the id `org.holdy.moorcat.widgets`. A tap on a contact that the app no
+- TestFlight build 1.2.0 on the phone: Jason did not say whether it refreshes against his 2.0.1 server.
+- Widgets (#143): a tap on a contact that the app no
   longer holds was read in the code, not tried.
 - App Review can still question ADR-0006 and ADR-0010, or the demo server sign-in, or ask
   about VPN again (CLAUDE.md, Release).
@@ -93,8 +101,10 @@ Jason, 2026-12-28: build 1.2 (Meerkat 2.0). If 1.0.0 still waits for App Review 
   warning, and Try Again after a lost reply can make a second contact (comment on #150).
 - The Reminders badge (#61) changing at local midnight in a running app.
 - Large text: a long organization cut off in the job editor (PR #111, not filed).
-- No live-check has run against Jason's real data, only phone spot checks (2026-12-07).
-- Whether Jason's servers set `TRUSTED_PROXIES`: all clients may share one rate-limit bucket.
+- Contacts that Jason deleted before the 2.0 upgrade are in Meerkat's trash. Meerkat deletes them for good about
+  2027-01-27; he restores any that he wants first.
+- Jason's own server does not set `TRUSTED_PROXIES`: all clients behind the proxy share one rate-limit
+  bucket. The 2.0 release notes say to set it.
 - Contact archive (#124): no live UI test drives it.
 - Contacts list with Show Archived on: no subtitle; archived thumbnails still download last.
 - Older live-check runs left 35 reminder completion records on the first dev contact. New runs
