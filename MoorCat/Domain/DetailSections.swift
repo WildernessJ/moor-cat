@@ -189,6 +189,7 @@ struct GiftRow: Identifiable, Hashable, Sendable {
     let title: String
     /// The status, then the date if there is one.
     let caption: String
+    /// The notes, then the text of a link that can't make a safe one, so it still shows.
     let description: String
     /// Names the other people of a shared gift.
     let others: String?
@@ -199,12 +200,14 @@ struct GiftRow: Identifiable, Hashable, Sendable {
 extension GiftRow {
     init(_ entry: GiftEntry) {
         let gift = entry.gift
+        let link = DetailAction.open(trimmed(gift.url)).url
         let names = entry.people.map(\.displayName).joined(separator: ", ")
         self.init(id: gift.id, title: trimmed(gift.title),
                   caption: [gift.status.label, gift.date?.formatted()].compactMap(\.self).joined(separator: " · "),
-                  description: trimmed(gift.description),
+                  description: [gift.description, link == nil ? gift.url : ""].map(trimmed).filter { !$0.isEmpty }
+                      .joined(separator: "\n"),
                   others: names.isEmpty ? nil : "Also \(gift.status == .received ? "from" : "for") \(names)",
-                  link: DetailAction.open(trimmed(gift.url)).url)
+                  link: link)
     }
 }
 

@@ -282,8 +282,9 @@ import Testing
             GiftRow(id: 1, title: "Tea", caption: "Idea · \(PeriodDate.month(year: 2026, month: 6).formatted())",
                     description: "Green", others: "Also for Bob Smith, Zoe Smith",
                     link: URL(string: "https://shop.example.org/tea?size=2")),
-            GiftRow(id: 2, title: "Tea", caption: "Given", description: "", others: nil, link: nil),
-            GiftRow(id: 3, title: "Tea", caption: "Received", description: "", others: "Also from Zoe Smith", link: nil),
+            GiftRow(id: 2, title: "Tea", caption: "Given", description: "javascript:alert(1)", others: nil, link: nil),
+            GiftRow(id: 3, title: "Tea", caption: "Received", description: "the shop in town",
+                    others: "Also from Zoe Smith", link: nil),
         ])
         let hiding = FieldSettings(enabled: [], customFieldNames: [], on: .v2, hiding: [.gifts])
         #expect(giftRows(for: page, settings: hiding).isEmpty)

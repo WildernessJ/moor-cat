@@ -14,8 +14,8 @@ struct TrashedContact: Identifiable, Hashable, Sendable {
 
     var purgeConfirmation: (title: String, message: String) {
         ("Delete \(displayName) for good?",
-         "Meerkat deletes the notes, reminders, jobs, relationships, life events and photo of \(displayName) too. "
-             + "This can't be undone.")
+         "Meerkat deletes the notes, reminders, jobs, relationships, life events and photo of \(displayName) too, "
+             + "and the gifts that no one else shares. This can't be undone.")
     }
 }
 
