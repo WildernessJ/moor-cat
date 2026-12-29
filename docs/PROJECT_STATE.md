@@ -29,8 +29,8 @@ _Last updated: 2026-12-28_
   for the Home Screen and the Lock Screen (#143, ADR-0022), checked by Jason on
   the phone 2026-12-27, Lock Screen, restart and VoiceOver included.
 - TestFlight: 1.2.0 build `20261229.0243`, commit `6b24a03`, uploaded 2026-12-28 so that Jason's phone
-  works with Meerkat 2.0. Jason installed it the same day, and
-  the widgets show data. It is an unfinished 1.2 and is not submitted to App Review: no tag yet. It holds all
+  works with Meerkat 2.0. Checked by Jason on the phone the same day:
+  it refreshes against his 2.0.1 server, and the widgets show data. It is an unfinished 1.2 and is not submitted to App Review: no tag yet. It holds all
   of 1.1.0 and the 1.2 work below.
 - On `main` for 1.2: the Meerkat 2.0 flag (`MeerkatRelease`, ADR-0023) and the
   new 2.0 fields (#85, PR #174): contact note, pronouns and typed gender, relationship dates, activity
@@ -80,7 +80,6 @@ Jason, 2026-12-28: build 1.2 (Meerkat 2.0). If 1.0.0 still waits for App Review 
 ## Unverified
 - Until #151 the app shows no anniversaries on Meerkat 2.0.
 - On 2.0 the Birthdays tab and the widget still list the "Me" contact (comment on #154).
-- TestFlight build 1.2.0 on the phone: Jason did not say whether it refreshes against his 2.0.1 server.
 - Widgets (#143): a tap on a contact that the app no
   longer holds was read in the code, not tried.
 - App Review can still question ADR-0006 and ADR-0010, or the demo server sign-in, or ask
