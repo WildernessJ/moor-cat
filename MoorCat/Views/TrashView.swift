@@ -106,7 +106,6 @@ struct TrashView: View {
 private struct TrashRow: View {
     let contact: TrashedContact
     let phase: ContactTrash.Phase
-    /// Deletes for good only after the row's confirmation.
     let perform: (ContactTrash.Action) -> Void
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var confirmingPurge = false

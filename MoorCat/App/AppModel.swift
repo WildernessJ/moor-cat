@@ -259,7 +259,6 @@ final class AppModel {
     /// Only Meerkat 2.0 has a trash (ADR-0023).
     var hasTrash: Bool { canEdit && fieldSettings.release == .v2 }
 
-    /// Nil exactly when `hasTrash` is false.
     func contactTrash() -> ContactTrash? {
         guard hasTrash, let account else { return nil }
         let credentials = account.client.credentials

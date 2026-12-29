@@ -19,7 +19,6 @@ struct TrashedContact: Identifiable, Hashable, Sendable {
     }
 }
 
-/// The account's deleted contacts, from Meerkat 2.0.
 struct Trash: Hashable, Sendable {
     /// In Meerkat's order: the newest deletion first.
     var contacts: [TrashedContact]

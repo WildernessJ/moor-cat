@@ -455,7 +455,7 @@ private struct TrashAlertModifier: ViewModifier {
     var message: String {
         switch failure {
         case .gone:
-            // Only a restore tells that a contact is gone; without a trash route, Empty answers the same.
+            // Empty gets a 404 only when the server has no trash route.
             action == .empty ? AppModel.message(for: .notFound) : "This contact was already deleted for good."
         case .rejected(let reason):
             "The server refused: \(reason)"

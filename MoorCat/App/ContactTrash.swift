@@ -8,9 +8,7 @@ import Observation
 final class ContactTrash {
     enum Action: Hashable, Sendable {
         case restore(ContactID)
-        /// Deletes one contact for good.
         case purge(ContactID)
-        /// Deletes every contact in the trash for good.
         case empty
     }
 
@@ -22,7 +20,6 @@ final class ContactTrash {
 
     /// Nil until a load succeeds. A failed reload keeps it.
     private(set) var trash: Trash?
-    /// Why the last load failed; nil after one that succeeded.
     private(set) var loadFailure: MeerkatError?
     private(set) var phase: Phase = .idle
     var isBusy: Bool { if case .sending = phase { true } else { false } }
