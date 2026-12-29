@@ -30,7 +30,8 @@ _Last updated: 2026-12-28_
   the phone 2026-12-27, Lock Screen, restart and VoiceOver included.
 - On `main` for 1.2, in no TestFlight build: the Meerkat 2.0 flag (`MeerkatRelease`, ADR-0023) and the
   new 2.0 fields (#85, PR #174): contact note, pronouns and typed gender, relationship dates, activity
-  end date, hidden Employment History, the "Me" contact. Snapshot format 15.
+  end date, hidden Employment History, the "Me" contact. Snapshot format 15. Checked by Jason on the phone
+  2026-12-28, large text, VoiceOver and a 1.8.0 server included.
 - Supported Meerkat: 1.8.0 and later (ADR-0012). The latest release is 2.0.1. API references:
   `docs/meerkat-api-1.8.0.md` and `docs/meerkat-api-2.0.1.md`.
 - Meerkat 2.0.1 test server: a throwaway container with 68 made-up contacts (`CLAUDE.local.md`).
@@ -69,9 +70,6 @@ Jason, 2026-12-28: build 1.2 (Meerkat 2.0). If 1.0.0 still waits for App Review 
   both; Jason decides when.
 
 ## Unverified
-- On the phone, not checked by Jason: the 2.0 fields (#85). They need a sign-in to a 2.0 server, such as
-  the 2.0.1 test server, and `make device` first (the phone was not reachable on 2026-12-28). Large text
-  was only rendered, for the contact page and the contact editor. VoiceOver was not tried.
 - Until #151 the app shows no anniversaries on Meerkat 2.0.
 - On 2.0 the Birthdays tab and the widget still list the "Me" contact (comment on #154).
 - Widgets (#143): no signed Release build yet. The first `make testflight` must register the App Group
