@@ -61,8 +61,9 @@ WildernessJ/moor-cat (public since 2026-12-19); MIT license (ADR-0001). Meant fo
   notes with Meerkat's per-contact endpoints, every activity and its participants, also those
   with no participants, with `GET /activities`,
   reminders with `GET /reminders`, circle members with `GET /contacts?circle=`, and journal notes
-  with `GET /notes`, and checks that every contact with a photo has a thumbnail, fetching each one
-  a server sends as a path (#118);
+  with `GET /notes`, and on Meerkat 2.0 each contact's life events with
+  `GET /contacts/:id/life-events` (#151, ADR-0025), and checks that every contact with a photo has a
+  thumbnail, fetching each one a server sends as a path (#118);
   `make live-ui-test` drives the app on the simulator and saves screenshots to
   `build/LiveUI-*.xcresult`. `WidgetUITests` adds the two widgets to the simulator's Home Screen,
   taps them and leaves them there (#143). A new simulator lists the app in the widget gallery only
@@ -89,7 +90,11 @@ WildernessJ/moor-cat (public since 2026-12-19); MIT license (ADR-0001). Meant fo
   unlinks it and deletes it, then on a test contact of its own creates two current jobs, runs the
   failed-POST check, edits the later job, ends it and deletes both, checking after each step that
   the contact's organization, department, job title and role are what the app's patch predicts,
-  all through the app's write layer, and deletes that contact with the cleanup delete (see below). Then on another
+  all through the app's write layer, and deletes that contact with the cleanup delete (see below).
+  On Meerkat 2.0, on a test contact of its own it then creates a life event with a note that is hard
+  to read from a CSV, runs the failed-POST check, takes the year off its date and deletes it. After
+  each step it checks that a GET of the contact's list is what the app's patch predicts, and before the
+  delete that a fresh snapshot holds the same event (#151). It deletes that contact with the cleanup delete. Then on another
   test contact with a birthday it switches the birthday reminder on, puts the reminder a year
   later, changes only the birthday's year, changes the birthday and clears it through the app's
   `BirthdayReminderWriter`, checks with a GET of the contact's reminders that the reminder is made
@@ -104,7 +109,7 @@ WildernessJ/moor-cat (public since 2026-12-19); MIT license (ADR-0001). Meant fo
   activity with both, deletes the test contact through the write layer, and checks that the
   contact answers 404, the relationship stays unlinked and the activity stays without it, as the
   app's delete patch predicts. On Meerkat 2.0 it then finds the contact in the trash, restores it through
-  the app's client, and checks with GETs that its fields are as before the delete, that the
+  the app's client, and checks with GETs that its fields and a test life event are as before the delete, that the
   relationship stays unlinked and that the activity has the contact again. It deletes the contact again
   through the write layer, deletes it for good, and checks that the trash does not list it and that the
   contact answers 404 (#152). Then it deletes the relationship and the activity. Last it changes
@@ -121,7 +126,7 @@ WildernessJ/moor-cat (public since 2026-12-19); MIT license (ADR-0001). Meant fo
   and delete it, add one with no people on the Activities tab and delete it (#157), and add a
   relationship whose contact it makes in the picker, then delete both (#159), and flip Hide Empty
   Fields and back, then add, rename and remove a custom field (#161). On Meerkat 2.0 it also fills the 2.0 fields on a
-  test contact, marks it as "Me", hides Employment History and puts all of it back (#85). Then it deletes
+  test contact, adds an anniversary as a life event, edits it and deletes it (#151), marks the contact as "Me", hides Employment History and puts all of it back (#85). Then it deletes
   the contact, restores it from the trash, deletes it again and deletes it for good (#152). It skips all of this
   when the account already has a "Me" contact. Writes are off by default because live-check is sometimes pointed at a server with
   real data.
