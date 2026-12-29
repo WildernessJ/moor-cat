@@ -192,6 +192,9 @@ WildernessJ/moor-cat (public since 2026-12-19); MIT license (ADR-0001). Meant fo
   `ReminderCompletionRow` does. On iOS 26 and later the dialog draws an arrow at the view that it
   is attached to; on the `List`, the arrow pointed at a different row (#158). Convention, not
   enforced.
+- Pushed views with a search field: bind `searchable(isPresented:)` and set it to false before the
+  view calls `dismiss()`, as `ParticipantPicker` does. If the search is still open, the search bar
+  and the keyboard stay on the screen below and hide its toolbar (#85). Convention, not enforced.
 - UI tests: on the Journal tab, `app.searchFields` is empty until `swipeDown()` on the list opens
   the iOS search drawer. The Contacts tab shows its search field at launch.
 - UI tests: about 5 s after a password sign-in, iOS shows "Save Password?". `app.sheets` does not
