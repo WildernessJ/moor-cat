@@ -308,6 +308,11 @@ struct MeerkatClient: Sendable {
             .completions.map(ReminderCompletion.init(wire:)).newestFirst()
     }
 
+    /// `GET /trash/contacts`, newest deletion first and not paged. Only Meerkat 2.0 has it.
+    func trash() async throws(MeerkatError) -> Trash {
+        Trash(wire: try await get("trash/contacts", query: [], as: WireTrash.self))
+    }
+
     private func allPages<Page: WirePage>(_ path: String, query: [URLQueryItem], as _: Page.Type)
         async throws(MeerkatError) -> [Page.Item] {
         var items: [Page.Item] = []
@@ -705,6 +710,21 @@ private struct WireCompletion: Decodable {
     let completed_at: WireTime
 }
 
+private struct WireTrash: Decodable {
+    let contacts: [WireTrashedContact]
+    let retention_days: Int
+}
+
+private struct WireTrashedContact: Decodable {
+    let ID: UInt
+    let firstname: String
+    let lastname: String
+    let nickname: String
+    let deleted_at: WireTime
+    /// Null when the server never empties the trash by itself.
+    let purge_at: WireTime?
+}
+
 private struct WireActivity: Decodable {
     let ID: UInt
     let title: String
@@ -881,6 +901,15 @@ private extension Note {
 private extension ReminderCompletion {
     init(wire: WireCompletion) {
         self.init(id: wire.ID, message: wire.message, completedAt: wire.completed_at.date)
+    }
+}
+
+private extension Trash {
+    init(wire: WireTrash) {
+        self.init(contacts: wire.contacts.map {
+            TrashedContact(id: ContactID(rawValue: $0.ID), firstName: $0.firstname, lastName: $0.lastname,
+                           nickname: $0.nickname, deletedAt: $0.deleted_at.date, purgeAt: $0.purge_at?.date)
+        }, retentionDays: wire.retention_days)
     }
 }
 

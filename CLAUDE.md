@@ -89,12 +89,12 @@ WildernessJ/moor-cat (public since 2026-12-19); MIT license (ADR-0001). Meant fo
   unlinks it and deletes it, then on a test contact of its own creates two current jobs, runs the
   failed-POST check, edits the later job, ends it and deletes both, checking after each step that
   the contact's organization, department, job title and role are what the app's patch predicts,
-  all through the app's write layer, and deletes that contact with a plain `DELETE`. Then on another
+  all through the app's write layer, and deletes that contact with the cleanup delete (see below). Then on another
   test contact with a birthday it switches the birthday reminder on, puts the reminder a year
   later, changes only the birthday's year, changes the birthday and clears it through the app's
   `BirthdayReminderWriter`, checks with a GET of the contact's reminders that the reminder is made
   as Meerkat's web app makes it, comes back to the next occurrence, moves to the new birthday's
-  next occurrence and then goes (#123), and deletes that contact with a plain `DELETE`. Last it creates a test
+  next occurrence and then goes (#123), and deletes that contact with the cleanup delete. Last it creates a test
   contact, runs the failed-POST check on it and edits it (last name, emptied emails, a custom
   field, circles) through the write layer, uploads a photo to it twice (a new `photo` name each
   time, a 400×400 photo and a 48×48 thumbnail served). Then it puts a test reminder on it, archives
@@ -103,18 +103,26 @@ WildernessJ/moor-cat (public since 2026-12-19); MIT license (ADR-0001). Meant fo
   Then it links a test relationship of the first unarchived contact to it and makes a test
   activity with both, deletes the test contact through the write layer, and checks that the
   contact answers 404, the relationship stays unlinked and the activity stays without it, as the
-  app's delete patch predicts. Then it deletes the relationship and the activity. Last it changes
+  app's delete patch predicts. On Meerkat 2.0 it then finds the contact in the trash, restores it through
+  the app's client, and checks with GETs that its fields are as before the delete, that the
+  relationship stays unlinked and that the activity has the contact again. It deletes the contact again
+  through the write layer, deletes it for good, and checks that the trash does not list it and that the
+  contact answers 404 (#152). Then it deletes the relationship and the activity. Last it changes
   each of the account's field settings through the app's client, checks each with a GET, and
   puts the exact old values back, also after a failed step (#161). On Meerkat 2.0 it also writes the
   2.0 fields: a contact's note, pronouns and typed gender, a relationship's dates, an activity's end
   date, the hidden Employment History and the "Me" contact (#85). On 1.8.0 it says that it skips them. After a failed step it deletes what it made, the contact with
-  a plain `DELETE /contacts/:id`; `MEERKAT_WRITES_ONLY=1` stops after that. The same
+  the cleanup delete: a plain `DELETE /contacts/:id`, and on Meerkat 2.0 also a
+  `DELETE /trash/contacts/:id` for that one id, so that no test contact stays in the trash.
+  `MEERKAT_WRITES_ONLY=1` stops after that. Never call `DELETE /trash/contacts` (Empty Trash) in
+  live-check or in the live UI test: the trash can hold real contacts (convention, not enforced). The same
   flag makes the live UI test add a reminder, complete it with a swipe and delete its record on the
   contact page (#158), add an activity on a contact
   and delete it, add one with no people on the Activities tab and delete it (#157), and add a
   relationship whose contact it makes in the picker, then delete both (#159), and flip Hide Empty
   Fields and back, then add, rename and remove a custom field (#161). On Meerkat 2.0 it also fills the 2.0 fields on a
-  test contact, marks it as "Me", hides Employment History and puts all of it back (#85); it skips this
+  test contact, marks it as "Me", hides Employment History and puts all of it back (#85). Then it deletes
+  the contact, restores it from the trash, deletes it again and deletes it for good (#152). It skips all of this
   when the account already has a "Me" contact. Writes are off by default because live-check is sometimes pointed at a server with
   real data.
 - **Widgets** (#143, ADR-0022): the extension target `MoorCatWidgets` compiles `MoorCatWidgets/`,

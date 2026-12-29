@@ -288,6 +288,51 @@ extension MeerkatClient {
         }
     }
 
+    /// `POST /trash/contacts/:id/restore`. The reply holds no contact, so only a refresh shows it.
+    ///
+    /// Not an `EditableResource`, and no fresh GET first: it sends no body, so there is no field to
+    /// clobber. A 404 has two meanings: an earlier attempt landed and its reply was lost, or the
+    /// contact was deleted for good. A GET of the contact tells them apart, so Try Again after any
+    /// failure is a plain resend.
+    func restoreContact(_ id: ContactID) async throws(SendFailure) {
+        do throws(MeerkatError) {
+            _ = try await send("trash/contacts/\(id.rawValue)/restore", method: "POST", query: [], accept: "application/json")
+            return
+        } catch .notFound {
+        } catch {
+            throw SendFailure(error)
+        }
+        do throws(MeerkatError) {
+            _ = try await fetch(ContactResource.self, id)
+        } catch .notFound {
+            throw .gone
+        } catch {
+            throw .outcomeUnknown(error)
+        }
+    }
+
+    /// `DELETE /trash/contacts/:id`, which deletes the contact for good. A 404 is success: gone is the
+    /// goal. No body, so Try Again after any failure is a plain resend, as for `emptyTrash()`.
+    func purgeContact(_ id: ContactID) async throws(SendFailure) {
+        do throws(MeerkatError) {
+            _ = try await send("trash/contacts/\(id.rawValue)", method: "DELETE", query: [], accept: "application/json")
+        } catch .notFound {
+            return
+        } catch {
+            throw SendFailure(error)
+        }
+    }
+
+    /// `DELETE /trash/contacts`, which deletes every contact in the trash for good. After an error
+    /// Meerkat can have deleted some of them.
+    func emptyTrash() async throws(SendFailure) {
+        do throws(MeerkatError) {
+            _ = try await send("trash/contacts", method: "DELETE", query: [], accept: "application/json")
+        } catch {
+            throw SendFailure(error)
+        }
+    }
+
     /// One change to the account's field settings, and the setting as the server now holds it
     /// (ADR-0021).
     ///

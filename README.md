@@ -49,6 +49,8 @@ The screenshots show made-up people from a test server.
 - **Journal.** Notes that belong to no contact, with search.
 - **Editing.** Create, edit and delete contacts, relationships, jobs, notes, reminders and
   activities, and change profile photos (with a crop step). Deleting a contact asks first.
+- **Trash.** On Meerkat 2.0, a deleted contact goes to the trash. In Settings, you can restore it,
+  delete it for good, or empty the trash. On Meerkat 1.8.0, a delete is final.
 - **Offline.** The app keeps an encrypted copy of your contacts on the phone, so you can look
   people up with no connection.
 - **Sign-in.** With your Meerkat username and password, or with an API token. With a password,
@@ -80,8 +82,8 @@ The screenshots show made-up people from a test server.
 
 - **Some web-app pages are not in the app yet:** most of Meerkat's settings (such as the
   language), duplicates and merge, and the network graph. They are planned after 1.0.
-- **Editing and completed reminders need a connection.** Offline, the app shows your saved copy.
-  It does not edit, and the saved copy does not hold completed reminders.
+- **Editing, completed reminders and the trash need a connection.** Offline, the app shows your
+  saved copy. It does not edit, and the saved copy does not hold completed reminders or the trash.
 - **No notifications.** The app does not send reminder notifications. Meerkat sends reminders
   by email.
 - **No server administration.** Imports, exports, webhooks, user accounts, and CardDAV and

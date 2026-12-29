@@ -26,6 +26,11 @@ extension View {
         modifier(ReminderHistoryAlertModifier(history: history))
     }
 
+    /// The alert after a restore or a permanent delete that didn't land.
+    func trashAlert(_ trash: ContactTrash?) -> some View {
+        modifier(TrashAlertModifier(trash: trash))
+    }
+
     /// The alert after a birthday reminder change that didn't land.
     func birthdayReminderAlert(_ writer: BirthdayReminderWriter?) -> some View {
         modifier(BirthdayReminderAlertModifier(writer: writer))
@@ -391,6 +396,73 @@ private struct ReminderHistoryAlertModifier: ViewModifier {
             AppModel.message(for: error)
         case .outcomeUnknown(let error):
             "Moor Cat can't tell whether the server deleted the completed reminder. Try Again sends it again. "
+                + AppModel.message(for: error)
+        }
+    }
+}
+
+private struct TrashAlertModifier: ViewModifier {
+    let trash: ContactTrash?
+
+    func body(content: Content) -> some View {
+        let failure: TrashFailure? = if case .failed(let failure, let action)? = trash?.phase {
+            TrashFailure(failure: failure, action: action)
+        } else {
+            nil
+        }
+        content.alert(failure?.title ?? "", isPresented: shown, presenting: failure) { failure in
+            if failure.failure.canResend, let trash {
+                Button("Try Again") { Task { await trash.perform(failure.action) } }
+                Button("Cancel", role: .cancel) {}
+            } else {
+                Button("OK", role: .cancel) {}
+            }
+        } message: { failure in
+            Text(failure.message)
+        }
+    }
+
+    private var shown: Binding<Bool> {
+        Binding(get: { if case .failed? = trash?.phase { true } else { false } },
+                set: { if !$0 { trash?.dismiss() } })
+    }
+}
+
+/// What `TrashAlertModifier` shows for one failure.
+@MainActor private struct TrashFailure {
+    let failure: SendFailure
+    /// The action that was sent.
+    let action: ContactTrash.Action
+
+    private var done: String {
+        switch action {
+        case .restore: "Restored"
+        case .purge: "Deleted"
+        case .empty: "Emptied"
+        }
+    }
+
+    private var target: String { action == .empty ? "trash" : "contact" }
+
+    var title: String {
+        switch failure {
+        case .gone: "Not Found"
+        case .rejected, .notSaved: "Not \(done)"
+        case .outcomeUnknown: "Maybe Not \(done)"
+        }
+    }
+
+    var message: String {
+        switch failure {
+        case .gone:
+            // Empty gets a 404 only when the server has no trash route.
+            action == .empty ? AppModel.message(for: .notFound) : "This contact was already deleted for good."
+        case .rejected(let reason):
+            "The server refused: \(reason)"
+        case .notSaved(let error):
+            AppModel.message(for: error)
+        case .outcomeUnknown(let error):
+            "Moor Cat can't tell whether the server \(done.lowercased()) the \(target). Try Again sends it again. "
                 + AppModel.message(for: error)
         }
     }

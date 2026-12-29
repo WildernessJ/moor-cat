@@ -95,6 +95,14 @@ struct SettingsView: View {
                 }
                 if model.canEdit { FieldSettingsSection() }
                 if model.canEdit && model.fieldSettings.release == .v2 { SelfContactSection() }
+                if model.hasTrash {
+                    Section {
+                        NavigationLink("Trash") { TrashView() }
+                            .accessibilityIdentifier("settings-trash")
+                    } footer: {
+                        Text("Contacts that you deleted. You can restore them.")
+                    }
+                }
                 Section {
                     Toggle("Reminders", isOn: $showReminders)
                         .accessibilityIdentifier("show-reminders-tab")

@@ -781,8 +781,9 @@ final class LiveUITests: XCTestCase {
 
     /// #85: the Meerkat 2.0 fields, all on a test contact of its own: note, pronouns and a typed gender,
     /// a relationship with dates, an activity over several days, the "Me" mark and a hidden Employment
-    /// History. Deletes the activity and the contact, so a passing run leaves only the contact in
-    /// Meerkat's trash.
+    /// History. Deletes the activity and the contact, restores the contact from the trash, then deletes
+    /// it again and for good, so a passing run leaves nothing (#152). It acts only on the trash row with
+    /// its own unique name, and never taps Empty: the trash can hold real contacts of the account.
     @MainActor
     func testMeerkat2Fields() throws {
         let env = ProcessInfo.processInfo.environment.filter { !$0.value.isEmpty }
@@ -921,21 +922,63 @@ final class LiveUITests: XCTestCase {
         reach(label("A note for \(last)"), "the page's end")
         XCTAssertFalse(app.buttons["job-add"].exists, "no Add Job while Employment History is hidden")
 
-        app.buttons["contact-edit"].tap()
-        XCTAssertTrue(first.waitForExistence(timeout: 10), "the editor opened the contact")
-        reach(app.buttons["contact-editor-delete"], "Delete Contact in the editor")
-        app.buttons["contact-editor-delete"].tap()
-        let confirm = detail("contact-editor-confirm-delete", app)
-        XCTAssertTrue(confirm.waitForExistence(timeout: 3), "Delete asks first; delete \(last) by hand if not")
-        confirm.tap()
-        XCTAssertTrue(page.waitForNonExistence(timeout: 15), "the deleted contact's page closes")
-        // The list's search is still open, and it hides the Settings button.
-        app.navigationBars["Contacts"].buttons["Close"].tap()
+        /// From the contact's page, reached through the list's search.
+        func deleteContact() {
+            app.buttons["contact-edit"].tap()
+            XCTAssertTrue(first.waitForExistence(timeout: 10), "the editor opened the contact")
+            reach(app.buttons["contact-editor-delete"], "Delete Contact in the editor")
+            app.buttons["contact-editor-delete"].tap()
+            let confirm = detail("contact-editor-confirm-delete", app)
+            XCTAssertTrue(confirm.waitForExistence(timeout: 3), "Delete asks first; delete \(last) by hand if not")
+            attach("m10 confirm delete")
+            confirm.tap()
+            XCTAssertTrue(page.waitForNonExistence(timeout: 15), "the deleted contact's page closes")
+            // The list's search is still open, and it hides the Settings button.
+            app.navigationBars["Contacts"].buttons["Close"].tap()
+        }
+        deleteContact()
         setEmploymentHistory(on: true, app)
         app.buttons["settings-button"].tap()
         for _ in 0..<4 where !(selfContact.exists && selfContact.isHittable) { app.swipeUp() }
         XCTAssertFalse(app.buttons["settings-self-contact-remove"].exists, "the delete took the mark off")
         app.buttons["settings-done"].tap()
+
+        let mine = NSPredicate(format: "label CONTAINS %@", last)
+        let trashed = app.descendants(matching: .any).matching(identifier: "trash-row").matching(mine).firstMatch
+        openSettingsScreen("settings-trash", titled: "Trash", app)
+        XCTAssertTrue(trashed.waitForExistence(timeout: 15), "the trash lists the deleted contact")
+        attach("m11 trash")
+        let restore = app.buttons.matching(identifier: "trash-restore").matching(mine).firstMatch
+        // The push can still be moving, and iOS can drop a tap made then.
+        for _ in 0..<3 where restore.exists && restore.isHittable {
+            restore.tap()
+            if trashed.waitForNonExistence(timeout: 10) { break }
+        }
+        XCTAssertFalse(trashed.exists, "the restore takes the row away")
+        closeSettingsScreen(app)
+        for _ in 0..<3 where !listSearch.exists { app.collectionViews.firstMatch.swipeDown() }
+        replaceText(in: listSearch, with: last)
+        let listed = rows.matching(mine).firstMatch
+        XCTAssertTrue(listed.waitForExistence(timeout: 60), "the restored contact is in the list again")
+        guard listed.exists else { return }
+        attach("m12 restored")
+        listed.tap()
+        XCTAssertTrue(page.waitForExistence(timeout: 5), "the restored contact's page")
+        deleteContact()
+
+        openSettingsScreen("settings-trash", titled: "Trash", app)
+        XCTAssertTrue(trashed.waitForExistence(timeout: 15), "the trash lists the contact again")
+        guard trashed.exists else { return }
+        trashed.swipeLeft()
+        let purge = app.buttons["trash-delete"].firstMatch
+        XCTAssertTrue(purge.waitForExistence(timeout: 3), "Delete for Good behind a trailing swipe")
+        purge.tap()
+        let confirmPurge = detail("trash-confirm-delete", app)
+        XCTAssertTrue(confirmPurge.waitForExistence(timeout: 3), "Delete for Good asks first; purge \(last) by hand if not")
+        attach("m13 confirm delete for good")
+        confirmPurge.tap()
+        XCTAssertTrue(trashed.waitForNonExistence(timeout: 15), "the row is gone; purge \(last) by hand if not")
+        closeSettingsScreen(app)
     }
 
     /// Scrolls the form up by a few rows.

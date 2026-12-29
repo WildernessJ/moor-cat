@@ -160,7 +160,8 @@ struct ContactEditorSheet: View {
     }
 
     private var deleteConfirmation: (title: String, message: String) {
-        ContactResource.deleteConfirmation(name: editor.record?.displayName ?? "this contact")
+        ContactResource.deleteConfirmation(name: editor.record?.displayName ?? "this contact",
+                                           on: model.fieldSettings.release)
     }
 
     /// Off clears the date, as Meerkat's web UI does on save.

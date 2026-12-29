@@ -18,7 +18,12 @@ import Synchronization
 ///   stores it under a new `<n>_photo.jpg` name, sets a thumbnail, and replies with the bare
 ///   contact, which has no `photo_thumbnail`. Without that part it replies with the contact
 ///   unchanged, as Meerkat does.
-/// - `DELETE /contacts/:id` removes the contact and replies `{"message": "Contact deleted"}`.
+/// - `DELETE /contacts/:id` replies `{"message": "Contact deleted"}`. On 1.8.0 it removes the contact;
+///   on 2.0 it moves the contact to the trash with its preloads.
+/// - On 2.0, `GET /trash/contacts` lists the trash, newest deletion first; `POST
+///   /trash/contacts/:id/restore` puts a contact back as it was; `DELETE /trash/contacts/:id` and
+///   `DELETE /trash/contacts` delete for good. An id that is not in the trash answers 404, as each
+///   trash route does on 1.8.0.
 /// - `POST /contacts/:id/archive` deletes the contact's reminders and sets `archived`; `/unarchive`
 ///   clears it. Both reply with the bare contact, as the update does.
 final class ContactServer: Sendable {
@@ -32,8 +37,8 @@ final class ContactServer: Sendable {
     /// are its preloads. Meerkat 2.0 has `note` and `pronouns`, trims the pronouns and the gender, and has
     /// no `anniversary`.
     init(contacts: [[String: Any]], customFieldNames: [String]? = nil, release: MeerkatRelease = .v1,
-         selfContact: Int? = nil, middleware: Middleware? = nil) {
-        let table = ContactTable(contacts: contacts, release: release,
+         selfContact: Int? = nil, retentionDays: Int = 30, middleware: Middleware? = nil) {
+        let table = ContactTable(contacts: contacts, release: release, retentionDays: retentionDays,
                                  me: Fixture.user(release, customFieldNames: customFieldNames, selfContact: selfContact))
         self.table = table
         stub = StubServer { request in
@@ -51,6 +56,11 @@ final class ContactServer: Sendable {
     /// `UpdatedAt`, as adding a note does.
     func edit(_ id: Int, touch: Bool = true, _ change: (inout JSONObject) -> Void) { table.edit(id, touch: touch, change) }
     func remove(_ id: Int) { table.remove(id) }
+    /// A delete and a permanent delete by another client.
+    func trash(_ id: Int) { table.trash(id) }
+    func purge(_ id: Int) { table.purge(id) }
+    /// Newest deletion first.
+    var trashedIDs: [Int] { table.trashedIDs }
 
     /// The bytes of each stored upload, by the name it got.
     var uploads: [String: Data] { table.uploads }
@@ -66,6 +76,14 @@ private final class ContactTable: Sendable {
         var nextID: Int
         var clock = 0
         var uploads: [String: Data] = [:]
+        var trashed: [(id: Int, contact: JSONObject, deletedAt: Date)] = []
+        var deletions = 0
+
+        mutating func moveToTrash(_ id: Int) {
+            guard let contact = contacts.removeValue(forKey: id) else { return }
+            deletions += 1
+            trashed.insert((id, contact, Date(timeIntervalSince1970: 1_796_990_400.25 + Double(deletions))), at: 0)
+        }
 
         mutating func touch(_ id: Int) {
             clock += 1
@@ -96,8 +114,9 @@ private final class ContactTable: Sendable {
     private let state: Mutex<State>
     private let me: Data
     private let release: MeerkatRelease
+    private let retentionDays: Int
 
-    init(contacts: [[String: Any]], release: MeerkatRelease, me: Data) {
+    init(contacts: [[String: Any]], release: MeerkatRelease, retentionDays: Int, me: Data) {
         let rows = contacts.map { Self.asSent(jsonObject($0), by: release) }
         let byID = Dictionary(uniqueKeysWithValues: rows.map { row -> (Int, JSONObject) in
             guard case .integer(let id)? = row["ID"] else { fatalError("a contact needs an ID") }
@@ -106,6 +125,7 @@ private final class ContactTable: Sendable {
         state = Mutex(State(contacts: byID, nextID: (byID.keys.max() ?? 0) + 1))
         self.me = me
         self.release = release
+        self.retentionDays = retentionDays
     }
 
     /// The contact with the keys the release has.
@@ -130,6 +150,10 @@ private final class ContactTable: Sendable {
     }
 
     func remove(_ id: Int) { state.withLock { _ = $0.contacts.removeValue(forKey: id) } }
+
+    func trash(_ id: Int) { state.withLock { $0.moveToTrash(id) } }
+    func purge(_ id: Int) { state.withLock { $0.trashed.removeAll { $0.id == id } } }
+    var trashedIDs: [Int] { state.withLock { $0.trashed.map(\.id) } }
 
     var uploads: [String: Data] { state.withLock { $0.uploads } }
 
@@ -184,6 +208,7 @@ private final class ContactTable: Sendable {
             default:
                 break
             }
+            if release == .v2, let reply = trashReply(route, &state) { return reply }
             if let match = route.wholeMatch(of: /POST contacts\/(\d+)\/profile_picture/), let id = Int(match.1) {
                 guard var contact = state.contacts[id] else {
                     return .init(status: 404, body: Fixture.error("NOT_FOUND", "Contact not found"))
@@ -218,7 +243,10 @@ private final class ContactTable: Sendable {
                   var contact = state.contacts[id]
             else { return .init(status: 404, body: Fixture.error("NOT_FOUND", "Contact not found")) }
             if method == "DELETE" {
-                state.contacts[id] = nil
+                switch release {
+                case .v1: state.contacts[id] = nil
+                case .v2: state.moveToTrash(id)
+                }
                 return .init(status: 200, body: encode(["message": .string("Contact deleted")]))
             }
             if method == "GET" {
@@ -237,6 +265,42 @@ private final class ContactTable: Sendable {
             reply["relationships"] = .null
             return .init(status: 200, body: encode(reply))
         }
+    }
+
+    /// Nil when the route is not a trash route.
+    private func trashReply(_ route: String, _ state: inout State) -> StubServer.Reply? {
+        let time = Date.ISO8601FormatStyle(includingFractionalSeconds: true)
+        switch route {
+        case "GET trash/contacts":
+            let contacts = state.trashed.map { row -> JSONValue in
+                let purgeAt = row.deletedAt.addingTimeInterval(Double(retentionDays) * 86_400)
+                return .object(row.contact.filter { ["ID", "firstname", "lastname", "nickname"].contains($0.key) }
+                    .merging(["deleted_at": .string(row.deletedAt.formatted(time)),
+                              "purge_at": retentionDays > 0 ? .string(purgeAt.formatted(time)) : .null]) { $1 })
+            }
+            return .init(status: 200, body: encode(["contacts": .array(contacts),
+                                                    "retention_days": .integer(Int64(retentionDays))]))
+        case "DELETE trash/contacts":
+            let purged = state.trashed.count
+            state.trashed = []
+            return .init(status: 200, body: encode(["purged": .integer(Int64(purged))]))
+        default:
+            break
+        }
+        let id: Int?, restores: Bool
+        if let match = route.wholeMatch(of: /POST trash\/contacts\/(\d+)\/restore/) {
+            (id, restores) = (Int(match.1), true)
+        } else if let match = route.wholeMatch(of: /DELETE trash\/contacts\/(\d+)/) {
+            (id, restores) = (Int(match.1), false)
+        } else {
+            return nil
+        }
+        guard let index = state.trashed.firstIndex(where: { $0.id == id }) else {
+            return .init(status: 404, body: Fixture.error("NOT_FOUND", "Contact not found"))
+        }
+        let row = state.trashed.remove(at: index)
+        if restores { state.contacts[row.id] = row.contact }
+        return .init(status: 200, body: encode(["message": .string(restores ? "Contact restored" : "Contact deleted for good")]))
     }
 
     /// The bytes of the multipart part named `photo`, when they start like a JPEG.
