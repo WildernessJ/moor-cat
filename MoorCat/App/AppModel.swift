@@ -256,6 +256,30 @@ final class AppModel {
         return ReminderHistory(contact: id, client: account.client)
     }
 
+    /// Only Meerkat 2.0 has a trash (ADR-0023).
+    var hasTrash: Bool { canEdit && fieldSettings.release == .v2 }
+
+    /// Nil exactly when `hasTrash` is false.
+    func contactTrash() -> ContactTrash? {
+        guard hasTrash, let account else { return nil }
+        let credentials = account.client.credentials
+        return ContactTrash(client: account.client) { [weak self] in
+            Task { await self?.refreshAfterRestore(for: credentials) }
+        }
+    }
+
+    /// Only a refresh brings back a restored contact, its rows and its activity links. A refresh in
+    /// flight may have read the server before the restore, so this waits for it and starts another.
+    private func refreshAfterRestore(for credentials: Credentials) async {
+        if let running = inFlight {
+            await running.value
+            // This can resume before the caller that started it, and `refresh()` would join the ended task.
+            if inFlight == running { inFlight = nil }
+        }
+        guard account?.client.credentials == credentials else { return }
+        await refresh()
+    }
+
     /// The local thumbnail stands until the next refresh brings Meerkat's own. The uploaded photo
     /// goes into the photo store under its new name first, so the page shows it without a download.
     private func landPhoto(_ ref: PhotoRef, _ upload: PhotoUpload, of id: ContactID, for credentials: Credentials) async {

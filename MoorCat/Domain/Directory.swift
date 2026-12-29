@@ -97,9 +97,11 @@ struct Person: Identifiable, Hashable, Sendable {
 
     /// First "Nickname" Last, as Meerkat's contact list shows it (`contactDisplayName` with
     /// `nickname: true`, `frontend/src/utils/contactName.ts`, 1.8.0). Empty parts are dropped.
-    var displayName: String {
+    var displayName: String { Self.displayName(first: firstName, nickname: nickname, last: lastName) }
+
+    static func displayName(first: String, nickname: String, last: String) -> String {
         let nick = nickname.trimmingCharacters(in: .whitespaces)
-        let name = Self.joined([firstName, nick.isEmpty ? "" : "\"\(nick)\"", lastName])
+        let name = joined([first, nick.isEmpty ? "" : "\"\(nick)\"", last])
         return name.isEmpty ? "Unnamed" : name
     }
 
