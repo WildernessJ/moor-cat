@@ -200,7 +200,7 @@ struct ContactView: View {
                 Text(person.displayName)
                     .font(.title2.bold())
                 if let birthday {
-                    Label(birthday.formatted(), systemImage: "gift")
+                    Label(birthday.formatted(ageOn: person.ageReference), systemImage: "gift")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                 }
@@ -785,7 +785,7 @@ private struct TieRow: View {
                     .foregroundStyle(Color.secondary)
             }
             if let birthday {
-                Label(birthday.formatted(), systemImage: "gift")
+                Label(birthday.formatted(ageOn: tie.other.ageReference), systemImage: "gift")
                     .font(.footnote)
                     .foregroundStyle(Color.secondary)
             }

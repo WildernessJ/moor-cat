@@ -1,10 +1,14 @@
 import Foundation
 
 extension PartialDate {
-    /// The date with the age it gives today, for birthdays.
-    func formatted(now: Date = .now) -> String {
-        guard let age = age(on: now, calendar: Self.gregorian) else { return formattedDate() }
-        return "\(formattedDate()) (age \(age))"
+    /// A birthday with the age that it gives on `reference`.
+    func formatted(ageOn reference: AgeReference, now: Date = .now) -> String {
+        let age: String? = switch reference {
+        case .today: age(on: CalendarDay(now, in: .current)).map { "age \($0)" }
+        case .death(let day): age(on: day).map { "died at age \($0)" }
+        case .unknown: nil
+        }
+        return age.map { "\(formattedDate()) (\($0))" } ?? formattedDate()
     }
 
     /// The date alone, for dates where an age would mislead (a death, an anniversary).
