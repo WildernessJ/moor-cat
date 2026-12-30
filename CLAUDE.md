@@ -226,6 +226,9 @@ WildernessJ/moor-cat (public since 2026-12-19); MIT license (ADR-0001). Meant fo
 - Pushed views with a search field: bind `searchable(isPresented:)` and set it to false before the
   view calls `dismiss()`, as `ParticipantPicker` does. If the search is still open, the search bar
   and the keyboard stay on the screen below and hide its toolbar (#85). Convention, not enforced.
+- Editors: when a menu closes while a text field has the keyboard, a long `Form` scrolls back to that
+  field. Put `.scrollDismissesKeyboard(.immediately)` on the `Form` of an editor that has both, as
+  `JobEditorSheet` does (#176). Convention, not enforced.
 - UI tests: on the Journal tab, `app.searchFields` is empty until `swipeDown()` on the list opens
   the iOS search drawer. The Contacts tab shows its search field at launch.
 - UI tests: about 5 s after a password sign-in, iOS shows "Save Password?". `app.sheets` does not
