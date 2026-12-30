@@ -73,7 +73,9 @@ WildernessJ/moor-cat (public since 2026-12-19); MIT license (ADR-0001). Meant fo
   with no participants, with `GET /activities`,
   reminders with `GET /reminders`, circle members with `GET /contacts?circle=`, and journal notes
   with `GET /notes`, and on Meerkat 2.0 each contact's life events with
-  `GET /contacts/:id/life-events` (#151, ADR-0025) and gifts with `GET /contacts/:id/gifts` (#153), and fetches
+  `GET /contacts/:id/life-events` (#151, ADR-0025) and gifts with `GET /contacts/:id/gifts` (#153), and the
+  upcoming birthdays with the part that `GET /contacts/birthdays` lists (this month and next, cut after two
+  weeks and five entries, #192), and fetches
   each photo of a note or an activity (#173), and checks that every contact with a photo has a
   thumbnail, fetching each one a server sends as a path (#118);
   `make live-ui-test` drives the app on the simulator and saves screenshots to
@@ -144,7 +146,8 @@ WildernessJ/moor-cat (public since 2026-12-19); MIT license (ADR-0001). Meant fo
   each of the account's field settings through the app's client, checks each with a GET, and
   puts the exact old values back, also after a failed step (#161). On Meerkat 2.0 it also writes the
   2.0 fields: a contact's note, pronouns and typed gender, a relationship's dates, an activity's end
-  date, the hidden Employment History and Gifts, and the "Me" contact (#85). On 1.8.0 it says that it skips them. After a failed step it deletes what it made, the contact with
+  date, the hidden Employment History and Gifts, the "Me" contact (#85), and each mode of the birthday filter. After
+  each change of the mark or the filter it compares the upcoming birthdays with the server's (#192). On 1.8.0 it says that it skips them. After a failed step it deletes what it made, the contact with
   the cleanup delete: a plain `DELETE /contacts/:id`, and on Meerkat 2.0 also a
   `DELETE /trash/contacts/:id` for that one id, so that no test contact stays in the trash.
   `MEERKAT_WRITES_ONLY=1` stops after that. Never call `DELETE /trash/contacts` (Empty Trash) in
@@ -156,7 +159,8 @@ WildernessJ/moor-cat (public since 2026-12-19); MIT license (ADR-0001). Meant fo
   Fields and back, then add, rename and remove a custom field (#161). On Meerkat 2.0 it also fills the 2.0 fields on a
   test contact, adds a profile photo and removes it (#114), adds a reminder, marks the contact as deceased and deletes the reminder in the question that follows (#188), adds a gift, edits it, marks it as given and deletes it (#153), adds an anniversary as a life event, edits it and deletes it (#151), adds a note with a photo from the simulator's library, replaces and removes the photo and deletes the note (#173), marks the contact as "Me", hides Employment History and puts all of it back (#85). Then it deletes
   the contact, restores it from the trash, deletes it again and deletes it for good (#152). It skips all of this
-  when the account already has a "Me" contact. Writes are off by default because live-check is sometimes pointed at a server with
+  when the account already has a "Me" contact. In `testBirthdayFilter` it sets the birthday filter to one circle, sees the
+  Birthdays tab say so and puts All Contacts back, then puts the account's old filter back through the API (#192). Writes are off by default because live-check is sometimes pointed at a server with
   real data.
   A full live-check on the 1.8.0 dev server takes about 45 minutes: four paced requests for each of about
   1,000 contacts. For a change that affects only Meerkat 2.0, run it there with `MEERKAT_ALLOW_WRITES=1` and

@@ -63,7 +63,7 @@ define run-live-ui
 	  -resultBundlePath build/$(2)-$$(date +%Y%m%d-%H%M%S).xcresult $(UI_TEST_TIMEOUT) test CODE_SIGN_IDENTITY=-
 endef
 
-live-ui-test: ## Drive the app against a real server (MEERKAT_URL, MEERKAT_TOKEN; MEERKAT_USERNAME and MEERKAT_PASSWORD add a password sign-in and, on Meerkat 2.0, a browser sign-in, and with MEERKAT_ALLOW_WRITES=1 a password change and back; MEERKAT_ALLOW_WRITES=1 adds and completes a test reminder and adds and deletes two test activities, one with no people, and a relationship with a new contact, on Meerkat 2.0 a contact with the 2.0 fields, a gift, a life event and a note with a photo, and changes the field settings and puts them back)
+live-ui-test: ## Drive the app against a real server (MEERKAT_URL, MEERKAT_TOKEN; MEERKAT_USERNAME and MEERKAT_PASSWORD add a password sign-in and, on Meerkat 2.0, a browser sign-in, and with MEERKAT_ALLOW_WRITES=1 a password change and back; MEERKAT_ALLOW_WRITES=1 adds and completes a test reminder and adds and deletes two test activities, one with no people, and a relationship with a new contact, on Meerkat 2.0 a contact with the 2.0 fields, a gift, a life event and a note with a photo, and changes the field settings, on Meerkat 2.0 the birthday filter too, and puts them back)
 	$(call run-live-ui,MoorCatLiveUI,LiveUI)
 
 widget-ui-test: ## Drive the Home Screen widgets against a real server (MEERKAT_URL, MEERKAT_TOKEN). Run it when widget code changes
