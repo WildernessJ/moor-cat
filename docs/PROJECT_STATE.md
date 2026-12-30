@@ -89,8 +89,6 @@ Jason, 2026-12-28: build 1.2 (Meerkat 2.0). If 1.0.0 still waits for App Review 
 - Browser sign-in (#145), not checked by Jason on the phone: sign in with the browser on 2.0.1, approve on
   another device while the app is in the background, large text and VoiceOver reading the code. It needs a
   new build. No real single sign-on account and no complete sign-in over `http://` was tried.
-- Meerkat's web app can show the dashboard and not the approval page after its login form (3 of 5 tries,
-  2.0.1). The sheet tells the user to open the page again. Not reported upstream.
 - If the connection drops on the poll that delivers the token (#145), the token stays on the server and the
   app says that the request expired (not filed).
 - Trash (#152), not checked by Jason on the phone: the delete wording, Restore, Delete for Good and Empty
