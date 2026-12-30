@@ -123,6 +123,8 @@ Jason, 2026-12-28: build 1.2 (Meerkat 2.0). If 1.0.0 still waits for App Review 
   He checked the rest of #158, saw the Activities tab (#157), and checked
   #159 and #160, large text included, 2026-12-24, and #161 and #162, large text and VoiceOver included,
   2026-12-27.
+- The README says "You need Xcode 26", but CI and the Mac use Xcode 27.3. Nobody checked that the project
+  still builds with 26 (not filed).
 - The README and App Store screenshots show four tabs; the app now has five. Retake them for 1.2,
   with Hide Empty Fields on for the dev account (CLAUDE.md, App Store screenshots).
 - The weekly rebuild of the `main` test server: both paths were run by hand; no scheduled run
