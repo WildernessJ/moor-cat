@@ -22,6 +22,10 @@ struct Note: Identifiable, Hashable, Sendable, TimelineEntry {
     let id: UInt
     let date: Date
     let content: String
+    /// Always nil before Meerkat 2.0.
+    var image: PhotoRef?
+
+    var photoKey: PhotoKey? { image.map { .item(.note(id), $0) } }
 }
 
 /// A contact's notes, newest first.
@@ -76,4 +80,8 @@ struct Activity: Identifiable, Hashable, Sendable, TimelineEntry {
     let location: String
     let description: String
     var participants: Set<ContactID>
+    /// Always nil before Meerkat 2.0.
+    var image: PhotoRef?
+
+    var photoKey: PhotoKey? { image.map { .item(.activity(id), $0) } }
 }

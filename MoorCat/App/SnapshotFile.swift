@@ -53,7 +53,7 @@ struct SnapshotFile: Sendable {
     // The header is the authenticated data, so an edited header fails like any other damage.
     // Bump the version when a Stored type changes shape (convention, not enforced: a new optional
     // field would read old files without complaint).
-    private static let formatVersion: UInt16 = 17
+    private static let formatVersion: UInt16 = 18
     private static let header = Data("MCSNAP".utf8) + withUnsafeBytes(of: formatVersion.bigEndian) { Data($0) }
 
     static func seal(_ snapshot: Snapshot, key: SnapshotKey) throws -> Data {
@@ -107,7 +107,7 @@ private struct StoredSnapshot: Codable {
 
     func snapshot() throws -> Snapshot {
         let directory = Directory(people: try people.map { try $0.person() }, rows: try rows.map { try $0.row() },
-                                  activities: activities.map { $0.activity() }, gifts: try gifts.map { try $0.gift() })
+                                  activities: try activities.map { try $0.activity() }, gifts: try gifts.map { try $0.gift() })
         let enabled = try enabledFields.map { key in
             guard let field = ContactField(rawValue: key) else { throw SnapshotFormatError() }
             return field
@@ -117,7 +117,7 @@ private struct StoredSnapshot: Codable {
             return tab
         }
         guard let release = MeerkatRelease(rawValue: release) else { throw SnapshotFormatError() }
-        return Snapshot(directory: directory, journal: Journal(journal.map { $0.note() }),
+        return Snapshot(directory: directory, journal: Journal(try journal.map { try $0.note() }),
                         fieldSettings: FieldSettings(release: release, enabled: Set(enabled),
                                                      customFieldNames: customFieldNames, hidesEmpty: hidesEmptyFields,
                                                      hiddenTabs: Set(hiddenTabs),
@@ -152,14 +152,10 @@ private struct StoredPerson: Codable {
     }
 
     func person() throws -> Person {
-        let photo = try photo.map { stored in
-            guard let ref = PhotoRef(meerkat: stored) else { throw SnapshotFormatError() }
-            return ref
-        }
         let contact = ContactID(rawValue: id)
         return Person(id: contact, firstName: firstName, lastName: lastName, nickname: nickname,
                       birthday: try parse(birthday), isArchived: isArchived, thumbnail: try thumbnail.thumbnail(of: contact),
-                      photo: photo, details: try details.details(), circles: circles)
+                      photo: try parsePhotoRef(photo), details: try details.details(), circles: circles)
     }
 }
 
@@ -265,7 +261,7 @@ private struct StoredDetails: Codable {
             deceasedDate: try parse(deceasedDate), howWeMet: howWeMet, foodPreference: foodPreference,
             contactInformation: contactInformation, note: note, customFields: customFields,
             employment: EmploymentHistory(try employment.map { try $0.job() }),
-            notes: ContactNotes(notes.map { $0.note() }),
+            notes: ContactNotes(try notes.map { try $0.note() }),
             reminders: ContactReminders(reminders.map { $0.reminder() }),
             lifeEvents: ContactLifeEvents(try lifeEvents.map { try $0.event() })
         )
@@ -318,15 +314,17 @@ private struct StoredNote: Codable {
     let id: UInt
     let date: Date
     let content: String
+    let image: String?
 
     init(_ note: Note) {
         id = note.id
         date = note.date
         content = note.content
+        image = note.image?.serverName
     }
 
-    func note() -> Note {
-        Note(id: id, date: date, content: content)
+    func note() throws -> Note {
+        Note(id: id, date: date, content: content, image: try parsePhotoRef(image))
     }
 }
 
@@ -377,6 +375,7 @@ private struct StoredActivity: Codable {
     let date: Date
     let endDate: Date?
     let participants: [UInt]
+    let image: String?
 
     init(_ activity: Activity) {
         id = activity.id
@@ -386,11 +385,12 @@ private struct StoredActivity: Codable {
         date = activity.date
         endDate = activity.endDate
         participants = activity.participants.map(\.rawValue).sorted()
+        image = activity.image?.serverName
     }
 
-    func activity() -> Activity {
+    func activity() throws -> Activity {
         Activity(id: id, title: title, date: date, endDate: endDate, location: location, description: description,
-                 participants: Set(participants.map { ContactID(rawValue: $0) }))
+                 participants: Set(participants.map { ContactID(rawValue: $0) }), image: try parsePhotoRef(image))
     }
 }
 
@@ -452,6 +452,12 @@ private func parse(_ stored: String?) throws -> PartialDate? {
     guard let stored else { return nil }
     guard let date = PartialDate(meerkat: stored) else { throw SnapshotFormatError() }
     return date
+}
+
+private func parsePhotoRef(_ stored: String?) throws -> PhotoRef? {
+    guard let stored else { return nil }
+    guard let ref = PhotoRef(meerkat: stored) else { throw SnapshotFormatError() }
+    return ref
 }
 
 private func parsePeriodDate(_ stored: String?) throws -> PeriodDate? {

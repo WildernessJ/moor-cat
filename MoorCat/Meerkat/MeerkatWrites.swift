@@ -245,7 +245,7 @@ extension MeerkatClient {
                                            body: WriteBody(jpeg: upload.photo, field: "photo"))
             // The bare contact. Its `photo` is a new name on every upload.
             guard let reply = try? JSONDecoder().decode(JSONObject.self, from: data),
-                  case .string(let name)? = reply["photo"], let ref = PhotoRef(meerkat: name)
+                  let ref = PhotoRef(meerkat: reply["photo"])
             else { throw .unexpectedResponse(context: "\(path).photo") }
             return ref
         } catch {

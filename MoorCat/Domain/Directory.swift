@@ -1,7 +1,8 @@
 import Foundation
 
-/// The server's name for a contact's current full photo, such as `<uuid>_photo.jpg`. Meerkat
-/// makes a new one on every upload, so equal refs mean the same picture. Never used as a path.
+/// The server's name for the current picture of a contact, a note or an activity, such as
+/// `<uuid>_photo.jpg`. Meerkat makes a new one on every upload, so equal refs mean the same
+/// picture. Never used as a path.
 struct PhotoRef: Hashable, Sendable {
     let serverName: String
 
@@ -13,10 +14,29 @@ struct PhotoRef: Hashable, Sendable {
     }
 }
 
+/// A record that can carry one image on Meerkat 2.0.
+enum ImagedItem: Hashable, Sendable {
+    case note(UInt), activity(UInt)
+
+    var imagePath: String {
+        switch self {
+        case .note(let id): "notes/\(id)/image"
+        case .activity(let id): "activities/\(id)/image"
+        }
+    }
+}
+
+/// One picture on the server. A new picture for the same contact or item is a new key.
+enum PhotoKey: Hashable, Sendable {
+    case contact(ContactID, PhotoRef)
+    case item(ImagedItem, PhotoRef)
+}
+
 /// Bytes that start like a JPEG and fit the size cap, so a proxy's error page or a runaway body
-/// is never saved or shown as a photo. Meerkat sends at most 400×400 pixels.
+/// is never saved or shown as a photo. Meerkat stores a contact's photo at up to 400×400 pixels and
+/// an item's image at up to 1600×1600, which can take a few megabytes.
 struct PhotoJPEG: Hashable, Sendable {
-    static let maxBytes = 2 * 1024 * 1024
+    static let maxBytes = 8 * 1024 * 1024
 
     let data: Data
 
@@ -113,6 +133,8 @@ struct Person: Identifiable, Hashable, Sendable {
     }
 
     var firstLastName: String { Self.joined([firstName, lastName]) }
+
+    var photoKey: PhotoKey? { photo.map { .contact(id, $0) } }
 
     static func joined(_ parts: [String]) -> String {
         parts.map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }.joined(separator: " ")
@@ -532,6 +554,14 @@ struct Snapshot: Sendable {
     func replacing(directory: Directory? = nil, journal: Journal? = nil, fieldSettings: FieldSettings? = nil) -> Snapshot {
         Snapshot(directory: directory ?? self.directory, journal: journal ?? self.journal,
                  fieldSettings: fieldSettings ?? self.fieldSettings, fetchedAt: fetchedAt)
+    }
+
+    /// Every picture that the snapshot's records name.
+    var photoKeys: Set<PhotoKey> {
+        let people = directory.people
+        let notes = people.flatMap(\.details.notes.notes) + journal.notes
+        return Set(people.compactMap(\.photoKey) + notes.compactMap(\.photoKey)
+            + directory.activities.compactMap(\.photoKey))
     }
 
     /// The snapshot after Meerkat deletes the contact.

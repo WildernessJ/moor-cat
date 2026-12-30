@@ -1991,7 +1991,7 @@ struct LiveCheck {
                 + "\(record["photo"] ?? .null), the upload replied \(ref.serverName)")
         }
         try? await Task.sleep(for: pause)
-        let photo = try await client.profilePicture(of: id)
+        let photo = try await client.photo(.contact(id, ref))
         try? await Task.sleep(for: pause)
         let (thumbnail, _) = try await client.send("contacts/\(id.rawValue)/profile_picture",
                                                    query: [URLQueryItem(name: "thumbnail", value: "true")],

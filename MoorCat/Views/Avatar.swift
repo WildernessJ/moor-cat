@@ -37,7 +37,7 @@ struct Avatar: View {
         .accessibilityHidden(full == nil)
         .task(id: resolution == .full ? person.photo : nil) {
             full = nil
-            guard resolution == .full, let photo = await model.fullPhoto(for: person) else { return }
+            guard resolution == .full, let key = person.photoKey, let photo = await model.photo(for: key) else { return }
             full = UIImage(data: photo.data)
         }
     }

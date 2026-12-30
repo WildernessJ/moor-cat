@@ -47,3 +47,11 @@ enum JSONValue: Hashable, Sendable, Codable {
 }
 
 typealias JSONObject = [String: JSONValue]
+
+extension PhotoRef {
+    /// Nil for a missing key too: Meerkat 1.8.0 sends no `image`.
+    init?(meerkat value: JSONValue?) {
+        guard case .string(let name)? = value else { return nil }
+        self.init(meerkat: name)
+    }
+}

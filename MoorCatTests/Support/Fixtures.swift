@@ -1,6 +1,14 @@
 import Foundation
 @testable import MoorCat
 
+extension AppModel {
+    /// What a contact page shows; nil when the person has no photo.
+    func fullPhoto(for person: Person) async -> PhotoJPEG? {
+        guard let key = person.photoKey else { return nil }
+        return await photo(for: key)
+    }
+}
+
 extension FieldSettings {
     init(enabled: Set<ContactField>, customFieldNames: [String], hidesEmpty: Bool = false, on release: MeerkatRelease = .v1,
          hiding hiddenTabs: Set<ContactTab> = [], me selfContact: ContactID? = nil) {

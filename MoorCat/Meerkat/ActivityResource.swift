@@ -67,7 +67,7 @@ enum ActivityResource: EditableResource {
     }
 
     /// The participants are the `contacts` IDs; Go's `omitempty` drops an empty list. Meerkat 1.8.0
-    /// has no `end_date`.
+    /// has no `end_date` and no `image`.
     static func parse(_ record: JSONObject) -> Activity? {
         guard case .integer(let id)? = record["ID"], id > 0,
               case .string(let title)? = record["title"],
@@ -96,7 +96,7 @@ enum ActivityResource: EditableResource {
             return nil
         }
         return Activity(id: UInt(id), title: title, date: date, endDate: endDate, location: location,
-                        description: description, participants: participants)
+                        description: description, participants: participants, image: PhotoRef(meerkat: record["image"]))
     }
 
     static func draft(of value: Activity) -> ActivityDraft {

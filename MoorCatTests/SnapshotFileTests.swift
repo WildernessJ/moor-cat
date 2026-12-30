@@ -166,7 +166,31 @@ import Testing
         #expect(bob.person.photo == nil)
     }
 
-    @Test(arguments: [UInt8(1), 2, 3, 4, 5, 6, 7])
+    @Test func imagesOfNotesAndActivitiesRoundTripAndAreNamed() throws {
+        func ref(_ name: String) -> PhotoRef { PhotoRef(meerkat: name)! }
+        let day = Date(timeIntervalSince1970: 1_796_157_600)
+        var alice = Sample.person(1, "Alice", photo: "a_photo.jpg")
+        alice.details.notes = ContactNotes([
+            Note(id: 7, date: day, content: "Boat", image: ref("n7_image.jpg")), Note(id: 8, date: day, content: "Tea"),
+        ])
+        let walk = Activity(id: 7, title: "Walk", date: day, endDate: nil, location: "", description: "",
+                            participants: [], image: ref("a7_image.jpg"))
+        let original = Sample.snapshot(Directory(people: [alice], rows: [], activities: [walk]),
+                                       journal: Journal([Note(id: 9, date: day, content: "Rain", image: ref("n9_image.jpg"))]))
+        let key = SnapshotKey(Sample.credentials)
+
+        let restored = try SnapshotFile.open(try SnapshotFile.seal(original, key: key), key: key)
+
+        #expect(restored.directory.people == [alice])
+        #expect(restored.directory.activities == [walk])
+        #expect(restored.journal == original.journal)
+        #expect(restored.photoKeys == [
+            .contact(alice.id, ref("a_photo.jpg")), .item(.note(7), ref("n7_image.jpg")),
+            .item(.note(9), ref("n9_image.jpg")), .item(.activity(7), ref("a7_image.jpg")),
+        ])
+    }
+
+    @Test(arguments: [UInt8(1), 2, 3, 4, 5, 6, 7, 17])
     func olderVersionFileLoadsAsNoCacheAndIsRemoved(_ version: UInt8) async throws {
         let key = Sample.credentials.derivedKey(info: "moorcat.snapshot.v1")
         let current = try SnapshotFile.seal(Sample.snapshot(), key: SnapshotKey(Sample.credentials))

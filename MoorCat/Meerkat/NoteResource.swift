@@ -7,7 +7,7 @@ enum NoteHome: Hashable, Sendable {
 }
 
 struct HomedNote: Hashable, Sendable {
-    let note: Note
+    var note: Note
     let home: NoteHome
 }
 
@@ -59,7 +59,8 @@ enum NoteResource: EditableResource {
         } else {
             .journal
         }
-        return HomedNote(note: Note(id: UInt(id), date: date, content: content), home: home)
+        return HomedNote(note: Note(id: UInt(id), date: date, content: content, image: PhotoRef(meerkat: record["image"])),
+                         home: home)
     }
 
     static func draft(of value: HomedNote) -> NoteDraft {
