@@ -63,7 +63,9 @@ struct UpcomingBirthday: Identifiable, Hashable, Sendable {
 extension Snapshot {
     /// Contacts, and relatives known only from a contact's relationship row, each within a year
     /// of `today`. Archived and deceased contacts are left out, and so are their rows' relatives,
-    /// as Meerkat does. A row linked to a contact in the snapshot is that contact's entry. Every
+    /// as Meerkat does. The contact that is the user and the contacts outside the account's birthday
+    /// filter are left out too, but their rows' relatives stay, as on Meerkat 2.0. A row linked to a
+    /// contact in the snapshot is that contact's entry, or none when that contact is left out. Every
     /// included birthday appears exactly once, soonest first.
     func upcomingBirthdays(from today: CalendarDay) -> [UpcomingBirthday] {
         let people = directory.people
@@ -72,7 +74,9 @@ extension Snapshot {
         func celebrated(_ person: Person) -> Bool { !person.isArchived && !person.details.isDeceased }
 
         var celebrants: [(Celebrant, PartialDate)] = people.compactMap { person in
-            guard celebrated(person), let birthday = person.birthday else { return nil }
+            guard celebrated(person), person.id != fieldSettings.selfContact,
+                  fieldSettings.birthdayFilter.passes(circles: person.circles), let birthday = person.birthday
+            else { return nil }
             return (.contact(person), birthday)
         }
 

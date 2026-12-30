@@ -78,6 +78,7 @@ private final class LifeEventTable: Sendable {
         let method = request.httpMethod ?? "GET"
         let route = "\(method) " + StubServer.path(request).replacingOccurrences(of: "/api/v1/", with: "")
         if route == "GET users/me" { return .init(status: 200, body: Fixture.user(.v2)) }
+        if route == "GET users/birthday-circle-filter" { return .init(status: 200, body: Fixture.birthdayFilter()) }
         if route == "GET activities" { return .init(status: 200, body: Fixture.activities([])) }
         if route == "GET notes" { return .init(status: 200, body: Fixture.journal([])) }
         if route == "GET contacts" {

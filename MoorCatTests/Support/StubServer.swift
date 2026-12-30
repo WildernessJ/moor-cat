@@ -29,7 +29,8 @@ final class StubServer: Sendable {
 
     /// A server whose `GET /users/me` answers `me`, `GET /activities` answers `activities`,
     /// `GET /notes` answers `journal` and `GET /export` answers `export`, all empty unless told
-    /// otherwise; `contacts` answers every other request, `contacts/:id/notes` too.
+    /// otherwise; `contacts` answers every other request, `contacts/:id/notes` too. The account has no
+    /// birthday filter.
     convenience init(me: Data = Fixture.me,
                      activities: @escaping Handler = { _ in Reply(status: 200, body: Fixture.activities([])) },
                      journal: @escaping Handler = { _ in Reply(status: 200, body: Fixture.journal([])) },
@@ -38,6 +39,7 @@ final class StubServer: Sendable {
         self.init { request in
             let path = request.url?.path() ?? ""
             if path.hasSuffix("/users/me") { return Reply(status: 200, body: me) }
+            if path.hasSuffix("/users/birthday-circle-filter") { return Reply(status: 200, body: Fixture.birthdayFilter()) }
             if path.hasSuffix("/api/v1/activities") { return try activities(request) }
             if path.hasSuffix("/api/v1/notes") { return try journal(request) }
             if path.hasSuffix("/api/v1/export") { return try export(request) }

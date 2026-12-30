@@ -21,16 +21,16 @@ import Testing
 
     @Test func neverChosenSettingsHideRoleAndWorkInformation() {
         let details = ContactDetails(jobTitle: "Engineer", role: "Lead", workInformation: "Night shifts")
-        let settings = FieldSettings(StoredFieldSettings(enabled: nil, customFieldNames: nil, hidesEmpty: true))
+        let settings = FieldSettings(StoredFieldSettings(enabled: nil, customFieldNames: nil, hidesEmpty: true), birthdayFilter: .all)
         #expect(rows(detailSections(for: person(details), settings: settings, maps: .apple)) == [Pair("Job Title", "Engineer")])
 
-        let chosen = FieldSettings(StoredFieldSettings(enabled: ["role", "work_information"], customFieldNames: nil, hidesEmpty: true))
+        let chosen = FieldSettings(StoredFieldSettings(enabled: ["role", "work_information"], customFieldNames: nil, hidesEmpty: true), birthdayFilter: .all)
         #expect(rows(detailSections(for: person(details), settings: chosen, maps: .apple))
             == [Pair("Role", "Lead"), Pair("Work Information", "Night shifts")])
     }
 
     @Test func unknownFieldKeysAreDropped() {
-        let settings = FieldSettings(StoredFieldSettings(enabled: ["phones", "shoe_size", ""], customFieldNames: nil, hidesEmpty: true))
+        let settings = FieldSettings(StoredFieldSettings(enabled: ["phones", "shoe_size", ""], customFieldNames: nil, hidesEmpty: true), birthdayFilter: .all)
         #expect(settings.enabled == [.phones])
     }
 

@@ -416,20 +416,28 @@ extension MeerkatClient {
     /// to the copy on the screen, so there is no draft to compare. A change that the server already
     /// holds sends no write, so Try Again after any failure, `.outcomeUnknown` too, is a plain resend.
     func changeFieldSettings(_ change: FieldSettingsChange) async throws(SendFailure) -> FieldSettingValue {
-        let stored: StoredFieldSettings
+        let value: FieldSettingValue, isHeld: Bool
         do throws(MeerkatError) {
-            stored = try await storedFieldSettings()
+            if case .birthdayFilter(let filter) = change {
+                value = .birthdayFilter(filter)
+                isHeld = try await birthdayFilter() == filter
+            } else {
+                let stored = try await storedFieldSettings()
+                value = change.applied(to: stored)
+                isHeld = stored.holds(value)
+            }
         } catch {
             throw .notSaved(error)
         }
-        let value = change.applied(to: stored)
-        if stored.holds(value) { return value }
-        let (method, path, body, replyKey, held) = value.wire
+        if isHeld { return value }
+        let (method, path, body, held) = value.wire
         do throws(MeerkatError) {
             let (data, _) = try await send(path, method: method, query: [], accept: "application/json",
                                            body: body.map(WriteBody.init))
-            guard let reply = try? JSONDecoder().decode(JSONObject.self, from: data), reply[replyKey] == held
-            else { throw .unexpectedResponse(context: "\(path).\(replyKey)") }
+            let reply = (try? JSONDecoder().decode(JSONObject.self, from: data)) ?? [:]
+            if let wrong = held.keys.sorted().first(where: { reply[$0] != held[$0] }) {
+                throw .unexpectedResponse(context: "\(path).\(wrong)")
+            }
             return value
         } catch {
             throw SendFailure(error)
@@ -643,10 +651,10 @@ extension MeerkatClient {
 }
 
 private extension FieldSettingValue {
-    /// The request, and what its reply must hold under `replyKey`.
-    var wire: (method: String, path: String, body: JSONObject?, replyKey: String, held: JSONValue) {
+    /// The request, and what its reply must hold.
+    var wire: (method: String, path: String, body: JSONObject?, held: JSONObject) {
         func patch(_ path: String, _ key: String, _ json: JSONValue, replyKey: String)
-            -> (String, String, JSONObject?, String, JSONValue) { ("PATCH", path, [key: json], replyKey, json) }
+            -> (String, String, JSONObject?, JSONObject) { ("PATCH", path, [key: json], [replyKey: json]) }
         func list(_ items: [String]) -> JSONValue { .array(items.map(JSONValue.string)) }
         switch self {
         case .enabled(let keys):
@@ -660,9 +668,13 @@ private extension FieldSettingValue {
             return patch("users/hidden-contact-tabs", "tabs", list(keys), replyKey: "hidden_contact_tabs")
         case .selfContact(let contact?):
             let id = JSONValue.integer(Int64(contact.rawValue))
-            return ("PUT", "users/self-contact", ["contact_id": id], "self_contact_id", id)
+            return ("PUT", "users/self-contact", ["contact_id": id], ["self_contact_id": id])
         case .selfContact(nil):
-            return ("DELETE", "users/self-contact", nil, "self_contact_id", .null)
+            return ("DELETE", "users/self-contact", nil, ["self_contact_id": .null])
+        case .birthdayFilter(let filter):
+            // The reply is the stored filter. The names are already as Meerkat stores them.
+            let json: JSONObject = ["mode": .string(filter.meerkatMode), "circles": list(filter.circles)]
+            return ("PATCH", "users/birthday-circle-filter", json, json)
         }
     }
 }
