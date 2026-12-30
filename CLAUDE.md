@@ -65,7 +65,8 @@ WildernessJ/moor-cat (public since 2026-12-19); MIT license (ADR-0001). Meant fo
   with no participants, with `GET /activities`,
   reminders with `GET /reminders`, circle members with `GET /contacts?circle=`, and journal notes
   with `GET /notes`, and on Meerkat 2.0 each contact's life events with
-  `GET /contacts/:id/life-events` (#151, ADR-0025) and gifts with `GET /contacts/:id/gifts` (#153), and checks that every contact with a photo has a
+  `GET /contacts/:id/life-events` (#151, ADR-0025) and gifts with `GET /contacts/:id/gifts` (#153), and fetches
+  each photo of a note or an activity (#173), and checks that every contact with a photo has a
   thumbnail, fetching each one a server sends as a path (#118);
   `make live-ui-test` drives the app on the simulator and saves screenshots to
   `build/LiveUI-*.xcresult`. `make widget-ui-test` runs `WidgetUITests`, which adds the two widgets to
@@ -97,6 +98,8 @@ WildernessJ/moor-cat (public since 2026-12-19); MIT license (ADR-0001). Meant fo
   failed-POST check, edits the later job, ends it and deletes both, checking after each step that
   the contact's organization, department, job title and role are what the app's patch predicts,
   all through the app's write layer, and deletes that contact with the cleanup delete (see below).
+  On Meerkat 2.0 it also adds a photo to each test note and to the first test activity, replaces it, checks that
+  a text edit keeps it, and removes it twice (#173, ADR-0026).
   On Meerkat 2.0, on a test contact of its own it then creates a life event with a note that is hard
   to read from a CSV, runs the failed-POST check, takes the year off its date and deletes it. After
   each step it checks that a GET of the contact's list is what the app's patch predicts, and before the
@@ -137,7 +140,7 @@ WildernessJ/moor-cat (public since 2026-12-19); MIT license (ADR-0001). Meant fo
   and delete it, add one with no people on the Activities tab and delete it (#157), and add a
   relationship whose contact it makes in the picker, then delete both (#159), and flip Hide Empty
   Fields and back, then add, rename and remove a custom field (#161). On Meerkat 2.0 it also fills the 2.0 fields on a
-  test contact, adds a gift, edits it, marks it as given and deletes it (#153), adds an anniversary as a life event, edits it and deletes it (#151), marks the contact as "Me", hides Employment History and puts all of it back (#85). Then it deletes
+  test contact, adds a gift, edits it, marks it as given and deletes it (#153), adds an anniversary as a life event, edits it and deletes it (#151), adds a note with a photo from the simulator's library, replaces and removes the photo and deletes the note (#173), marks the contact as "Me", hides Employment History and puts all of it back (#85). Then it deletes
   the contact, restores it from the trash, deletes it again and deletes it for good (#152). It skips all of this
   when the account already has a "Me" contact. Writes are off by default because live-check is sometimes pointed at a server with
   real data.
