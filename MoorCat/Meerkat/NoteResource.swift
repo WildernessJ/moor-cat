@@ -7,7 +7,7 @@ enum NoteHome: Hashable, Sendable {
 }
 
 struct HomedNote: Hashable, Sendable {
-    let note: Note
+    var note: Note
     let home: NoteHome
 }
 
@@ -48,6 +48,7 @@ enum NoteResource: EditableResource {
 
     static let replyKey = "note"
     static let expansionKeys: Set<String> = ["contact"]
+    static let imageSlot: ImageSlot<HomedNote>? = ImageSlot(item: { .note($0.note.id) }, ref: \.note.image)
 
     static func parse(_ record: JSONObject) -> HomedNote? {
         guard case .integer(let id)? = record["ID"], id > 0,
@@ -59,7 +60,8 @@ enum NoteResource: EditableResource {
         } else {
             .journal
         }
-        return HomedNote(note: Note(id: UInt(id), date: date, content: content), home: home)
+        return HomedNote(note: Note(id: UInt(id), date: date, content: content, image: PhotoRef(meerkat: record["image"])),
+                         home: home)
     }
 
     static func draft(of value: HomedNote) -> NoteDraft {

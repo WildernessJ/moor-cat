@@ -68,6 +68,7 @@ struct ActivityEditorSheet: View {
             Section("People") {
                 ParticipantRows(chosen: $editor.draft.participants, id: "activity-editor-people")
             }
+            EditorPhotoSection(editor: editor)
             if !editor.isNew {
                 Section {
                     Button("Delete Activity", role: .destructive) { confirmingDelete = true }

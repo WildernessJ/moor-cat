@@ -6,7 +6,7 @@ import Synchronization
 /// contacts that carry their notes, so a refresh works too. As 1.8.0's handlers do, a PUT sets
 /// `content`, `date` and `contact_id` from the body (no `contact_id` detaches the note), a POST adds
 /// a note, a DELETE removes it, and every write moves `UpdatedAt`. `middleware` sees each request
-/// first and can answer it itself, fail it, or pass it on to `meerkat`.
+/// first and can answer it itself, fail it, or pass it on to `meerkat`. Meerkat 2.0 also has images.
 final class NoteServer: Sendable {
     typealias Middleware = @Sendable (URLRequest, _ meerkat: (URLRequest) throws -> StubServer.Reply) throws
         -> StubServer.Reply
@@ -14,8 +14,8 @@ final class NoteServer: Sendable {
     let stub: StubServer
     private let table: NoteTable
 
-    init(notes: [[String: Any]], contacts: [Int] = [], middleware: Middleware? = nil) {
-        let table = NoteTable(notes: notes, contacts: contacts)
+    init(notes: [[String: Any]], contacts: [Int] = [], release: MeerkatRelease = .v1, middleware: Middleware? = nil) {
+        let table = NoteTable(notes: notes, contacts: contacts, release: release)
         self.table = table
         stub = StubServer { request in
             if let middleware { return try middleware(request, table.respond) }
@@ -27,6 +27,8 @@ final class NoteServer: Sendable {
     func client() -> MeerkatClient { stub.client() }
     var credentials: Credentials { stub.credentials }
     func note(_ id: UInt) -> JSONObject? { table.note(id) }
+    /// The bytes of each stored image, by its name.
+    var images: [String: Data] { table.images }
     /// Changes a stored note the way another client's write would; `touch: false` leaves
     /// `UpdatedAt`, as a change to the expanded contact does.
     func edit(_ id: UInt, touch: Bool = true, _ change: (inout JSONObject) -> Void) { table.edit(id, touch: touch, change) }
@@ -42,18 +44,22 @@ private final class NoteTable: Sendable {
         var notes: [UInt: JSONObject]
         var nextID: UInt = 100
         var clock = 0
+        var images = ItemImages()
     }
 
     private let state: Mutex<State>
     private let contacts: [Int]
+    private let release: MeerkatRelease
 
-    init(notes: [[String: Any]], contacts: [Int]) {
-        let rows = notes.map(jsonObject)
+    init(notes: [[String: Any]], contacts: [Int], release: MeerkatRelease) {
+        self.release = release
+        let rows = notes.map { release == .v2 ? jsonObject($0).merging(["image": .string("")]) { old, _ in old } : jsonObject($0) }
         state = Mutex(State(notes: Dictionary(uniqueKeysWithValues: rows.map { (Self.id(of: $0), $0) })))
         self.contacts = contacts
     }
 
     func note(_ id: UInt) -> JSONObject? { state.withLock { $0.notes[id] } }
+    var images: [String: Data] { state.withLock { $0.images.files } }
 
     func edit(_ id: UInt, touch: Bool, _ change: (inout JSONObject) -> Void) {
         state.withLock { state in
@@ -70,7 +76,8 @@ private final class NoteTable: Sendable {
     func respond(_ request: URLRequest) throws -> StubServer.Reply {
         let method = request.httpMethod ?? "GET"
         let route = "\(method) " + StubServer.path(request).replacingOccurrences(of: "/api/v1/", with: "")
-        if route == "GET users/me" { return .init(status: 200, body: Fixture.me) }
+        if route == "GET users/me" { return .init(status: 200, body: Fixture.user(release)) }
+        if route == "GET export", release == .v2 { return .csv(Fixture.export()) }
         if route == "GET activities" { return .init(status: 200, body: Fixture.activities([])) }
         let all = Array(state.withLock { $0.notes.values })
         if route == "GET contacts" {
@@ -93,6 +100,19 @@ private final class NoteTable: Sendable {
         }
         if route == "POST notes" { return create(request, owner: nil) }
         if let match = route.wholeMatch(of: /POST contacts\/(\d+)\/notes/) { return create(request, owner: UInt(match.1)) }
+        if release == .v2, let match = route.wholeMatch(of: /(GET|POST|DELETE) notes\/(\d+)\/image/) {
+            let id = UInt(match.2) ?? 0
+            return state.withLock { state in
+                guard var note = state.notes[id] else { return .init(status: 404, body: Fixture.error("NOT_FOUND")) }
+                let (reply, changed) = state.images.respond(to: request, for: &note)
+                if changed {
+                    state.clock += 1
+                    note["UpdatedAt"] = .string("2026-12-09T11:00:\(String(format: "%02d", state.clock))Z")
+                }
+                state.notes[id] = note
+                return reply
+            }
+        }
         guard let match = route.wholeMatch(of: /(GET|PUT|DELETE) notes\/(\d+)/) else {
             return .init(status: 404, body: Fixture.error("NOT_FOUND"))
         }
@@ -125,6 +145,7 @@ private final class NoteTable: Sendable {
             var note = jsonObject(Fixture.note(Int(state.nextID), owner: owner.map { Int($0) }, date: "", content: ""))
             note["content"] = body["content"] ?? .string("")
             note["date"] = body["date"] ?? .string("0001-01-01T00:00:00Z")
+            if release == .v2 { note["image"] = .string("") }
             state.notes[state.nextID] = note
             return note
         }

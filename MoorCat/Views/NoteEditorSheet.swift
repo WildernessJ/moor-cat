@@ -37,6 +37,7 @@ struct NoteEditorSheet: View {
             .editorAlert(editor, noun: "note", dismiss: dismiss)
             .confirmationDialog("Delete this note?", isPresented: $confirmingDelete, titleVisibility: .visible) {
                 Button("Delete Note", role: .destructive) { Task { await editor.delete() } }
+                    .accessibilityIdentifier("note-editor-confirm-delete")
             }
         }
         .interactiveDismissDisabled(editor.hasChanges || editor.phase == .saving || editor.phase == .deleting)
@@ -63,6 +64,7 @@ struct NoteEditorSheet: View {
             Section {
                 DatePicker("Date", selection: $editor.draft.pickedDate, displayedComponents: .date)
             }
+            EditorPhotoSection(editor: editor)
             if !editor.isNew {
                 Section {
                     Button("Delete Note", role: .destructive) { confirmingDelete = true }

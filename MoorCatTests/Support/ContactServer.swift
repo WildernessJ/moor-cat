@@ -214,7 +214,7 @@ private final class ContactTable: Sendable {
                 guard var contact = state.contacts[id] else {
                     return .init(status: 404, body: Fixture.error("NOT_FOUND", "Contact not found"))
                 }
-                if let jpeg = Self.photoPart(of: request) {
+                if let jpeg = StubServer.jpegPart("photo", of: request) {
                     let name = "\(state.uploads.count + 1)_photo.jpg"
                     state.uploads[name] = jpeg
                     contact["photo"] = .string(name)
@@ -302,22 +302,6 @@ private final class ContactTable: Sendable {
         let row = state.trashed.remove(at: index)
         if restores { state.contacts[row.id] = row.contact }
         return .init(status: 200, body: encode(["message": .string(restores ? "Contact restored" : "Contact deleted for good")]))
-    }
-
-    /// The bytes of the multipart part named `photo`, when they start like a JPEG.
-    static func photoPart(of request: URLRequest) -> Data? {
-        guard let type = request.value(forHTTPHeaderField: "Content-Type"),
-              let boundary = type.firstMatch(of: /^multipart\/form-data; boundary=(.+)$/)?.1,
-              let body = request.httpBody
-        else { return nil }
-        let delimiter = Data("\r\n--\(boundary)".utf8)
-        for part in (Data("\r\n".utf8) + body).split(separator: delimiter) {
-            guard let end = part.firstRange(of: Data("\r\n\r\n".utf8)) else { continue }
-            let headers = String(decoding: part[part.startIndex..<end.lowerBound], as: UTF8.self)
-            let content = Data(part[end.upperBound...])
-            if headers.contains("name=\"photo\""), content.starts(with: [0xFF, 0xD8, 0xFF]) { return content }
-        }
-        return nil
     }
 
     private static func refusal(_ body: JSONObject) -> StubServer.Reply? {

@@ -8,7 +8,7 @@ import UniformTypeIdentifiers
 
 /// A picture of `width`×`height` pixels made of equal vertical stripes, left to right, encoded as
 /// `type`; `orientation` is the EXIF orientation to store with it.
-private func picture(_ width: Int, _ height: Int, stripes: [RGB], type: UTType = .png, orientation: Int? = nil) -> Data {
+func picture(_ width: Int, _ height: Int, stripes: [RGB], type: UTType = .png, orientation: Int? = nil) -> Data {
     let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
                             space: CGColorSpace(name: CGColorSpace.sRGB)!,
                             bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
@@ -25,7 +25,7 @@ private func picture(_ width: Int, _ height: Int, stripes: [RGB], type: UTType =
     return data as Data
 }
 
-private struct RGB: Equatable {
+struct RGB: Equatable {
     let r, g, b: Double
     static let red = RGB(r: 1, g: 0, b: 0)
     static let green = RGB(r: 0, g: 1, b: 0)
@@ -36,7 +36,7 @@ private struct RGB: Equatable {
 }
 
 /// What a decoder makes of `data`: its type, size, and the colour at a point (from the top left).
-private struct Decoded {
+struct Decoded {
     let type: String
     let width: Int
     let height: Int
@@ -132,6 +132,33 @@ private func prepared(_ data: Data, _ adjust: (inout PhotoCrop) -> Void = { _ in
         #expect((picked.width, picked.height) == (3000, 2000))
         #expect(picked.preview.width == 2048)
         #expect(abs(picked.preview.height - 1365) <= 1)
+    }
+}
+
+@Suite struct ItemImagePreparationTests {
+    private func prepared(_ data: Data) throws -> Decoded { try Decoded(try #require(PhotoJPEG(itemImage: data)).data) }
+
+    @Test(arguments: [(3200, 1200, 1600, 600), (1000, 4000, 400, 1600), (300, 200, 300, 200), (1600, 1600, 1600, 1600)])
+    func theWholePictureKeepsItsShapeAndIsNeverScaledUp(width: Int, height: Int, toWidth: Int, toHeight: Int) throws {
+        let image = try prepared(picture(width, height, stripes: [.red, .green, .blue]))
+
+        #expect(image.type == UTType.jpeg.identifier)
+        #expect((image.width, image.height) == (toWidth, toHeight))
+        #expect(image.color(x: 5, y: toHeight / 2).near(.red), "the left edge is still there")
+        #expect(image.color(x: toWidth - 5, y: toHeight / 2).near(.blue), "and the right one")
+    }
+
+    /// Orientation 6: a landscape that shows upright as a portrait, with the left stripe on top.
+    @Test func aRotatedCameraPictureIsMadeUpright() throws {
+        let image = try prepared(picture(2000, 1000, stripes: [.red, .blue], type: .jpeg, orientation: 6))
+
+        #expect((image.width, image.height) == (800, 1600))
+        #expect(image.color(x: 400, y: 20).near(.red))
+        #expect(image.color(x: 400, y: 1580).near(.blue))
+    }
+
+    @Test func bytesThatAreNoPictureAreRefused() {
+        #expect(PhotoJPEG(itemImage: Data("not a picture".utf8)) == nil)
     }
 }
 

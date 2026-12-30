@@ -71,12 +71,14 @@ private struct JournalRow: View {
     let note: Note
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(note.date.formattedMeerkatDay)
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-            Text(note.content.trimmingCharacters(in: .whitespacesAndNewlines))
-                .lineLimit(4)
+        ThumbnailRow(key: note.photoKey) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(note.date.formattedMeerkatDay)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                Text(note.content.trimmingCharacters(in: .whitespacesAndNewlines))
+                    .lineLimit(4)
+            }
         }
         .contextMenu {
             Button("Copy", systemImage: "doc.on.doc") { UIPasteboard.general.string = note.content }
@@ -94,11 +96,14 @@ struct JournalNoteView: View {
         Group {
             if let note = model.snapshot?.journal.note(id) {
                 ScrollView {
-                    Text(note.content)
-                        .textSelection(.enabled)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding()
-                        .accessibilityIdentifier("journal-note")
+                    VStack(alignment: .leading, spacing: 16) {
+                        Text(note.content)
+                            .textSelection(.enabled)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .accessibilityIdentifier("journal-note")
+                        NotePhoto(note: note, maxHeight: nil)
+                    }
+                    .padding()
                 }
                 .navigationTitle(note.date.formattedMeerkatDay)
                 .navigationBarTitleDisplayMode(.inline)

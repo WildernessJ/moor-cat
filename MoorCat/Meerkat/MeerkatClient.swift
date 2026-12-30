@@ -369,10 +369,15 @@ struct MeerkatClient: Sendable {
         "custom_fields", "circles",
     ].joined(separator: ",")
 
-    /// `GET /contacts/:id/profile_picture`: 404 is `.notFound`.
-    func profilePicture(of id: ContactID) async throws(MeerkatError) -> PhotoJPEG {
-        let (data, _) = try await send("contacts/\(id.rawValue)/profile_picture", query: [], accept: "image/jpeg")
-        guard let jpeg = PhotoJPEG(data) else { throw .unexpectedResponse(context: "profile_picture") }
+    /// The server's current picture of the key's contact or item, whatever the key's ref: Meerkat
+    /// serves no picture by name. 404 is `.notFound`.
+    func photo(_ key: PhotoKey) async throws(MeerkatError) -> PhotoJPEG {
+        let path = switch key {
+        case .contact(let id, _): "contacts/\(id.rawValue)/profile_picture"
+        case .item(let item, _): item.imagePath
+        }
+        let (data, _) = try await send(path, query: [], accept: "image/jpeg")
+        guard let jpeg = PhotoJPEG(data) else { throw .unexpectedResponse(context: path) }
         return jpeg
     }
 
@@ -717,6 +722,8 @@ private struct WireNote: Decodable {
     let ID: UInt
     let content: String
     let date: WireTime
+    /// Absent before Meerkat 2.0, and "" for none.
+    let image: String?
 }
 
 /// `recurrence` is any string here: Meerkat validates it, and `Recurrence` keeps one it doesn't know.
@@ -764,6 +771,8 @@ private struct WireActivity: Decodable {
     let end_date: WireTime?
     /// The participants; `omitempty` drops an empty list.
     let contacts: [WireParticipant]?
+    /// Absent before Meerkat 2.0, and "" for none.
+    let image: String?
 }
 
 private struct WireParticipant: Decodable {
@@ -925,7 +934,9 @@ private extension Thumbnail {
 }
 
 private extension Note {
-    init(wire: WireNote) { self.init(id: wire.ID, date: wire.date.date, content: wire.content) }
+    init(wire: WireNote) {
+        self.init(id: wire.ID, date: wire.date.date, content: wire.content, image: wire.image.flatMap(PhotoRef.init(meerkat:)))
+    }
 }
 
 private extension ReminderCompletion {
@@ -947,7 +958,8 @@ private extension Activity {
     init(wire: WireActivity) {
         self.init(id: wire.ID, title: wire.title, date: wire.date.date, endDate: wire.end_date?.date,
                   location: wire.location, description: wire.description,
-                  participants: Set((wire.contacts ?? []).map { ContactID(rawValue: $0.ID) }))
+                  participants: Set((wire.contacts ?? []).map { ContactID(rawValue: $0.ID) }),
+                  image: wire.image.flatMap(PhotoRef.init(meerkat:)))
     }
 }
 

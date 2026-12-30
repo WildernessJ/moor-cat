@@ -75,28 +75,30 @@ private struct ActivityListRow: View {
         let activity = entry.activity
         let location = activity.location.trimmingCharacters(in: .whitespacesAndNewlines)
         let description = activity.description.trimmingCharacters(in: .whitespacesAndNewlines)
-        VStack(alignment: .leading, spacing: 4) {
-            Text(activity.title)
-                .font(.headline)
-                .lineLimit(2)
-            Text(activity.formattedDays)
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-            if !location.isEmpty {
-                Label(location, systemImage: "mappin.and.ellipse")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-            }
-            if !description.isEmpty {
-                Text(description)
+        ThumbnailRow(key: activity.photoKey) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(activity.title)
+                    .font(.headline)
                     .lineLimit(2)
-            }
-            if !entry.people.isEmpty {
-                Text(entry.people.map(\.displayName).joined(separator: ", "))
+                Text(activity.formattedDays)
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
-                    .lineLimit(1)
+                if !location.isEmpty {
+                    Label(location, systemImage: "mappin.and.ellipse")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+                if !description.isEmpty {
+                    Text(description)
+                        .lineLimit(2)
+                }
+                if !entry.people.isEmpty {
+                    Text(entry.people.map(\.displayName).joined(separator: ", "))
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
             }
         }
         // Without it, the separator starts at the location label's text.
@@ -114,7 +116,7 @@ struct ActivityView: View {
     var body: some View {
         Group {
             if let entry = model.directory.activityEntry(id) {
-                List { ActivitySection(item: entry, header: nil, open: nil) }
+                List { ActivitySection(item: entry, header: nil, photoHeight: nil, open: nil) }
                     .toolbar {
                         if model.canEdit {
                             Button("Edit") { activityEditor = model.editor(.existing(id)) }

@@ -12,6 +12,20 @@ enum EditorPhase: Equatable, Sendable {
 
 enum EditorAction: Equatable, Sendable {
     case open, save, delete
+    /// The last part of a save: the record itself is saved.
+    case sendImage, removeImage
+}
+
+/// A change to the record's image that waits in the form for Save.
+enum ImageChange: Equatable, Sendable {
+    case set(PhotoJPEG)
+    case remove
+}
+
+/// The image the form shows.
+enum EditorImage: Hashable, Sendable {
+    case picked(PhotoJPEG)
+    case saved(PhotoKey)
 }
 
 /// One alert per outcome the user must act on. The draft stays on screen whatever it says.
@@ -21,7 +35,9 @@ enum EditorAlert: Equatable, Sendable {
     /// The record, or for a new one its contact, is gone from the server.
     case gone
     /// Meerkat refused the change, with its message.
-    case rejected(String)
+    case rejected(String, EditorAction)
+    /// The picked file is no picture that Moor Cat can read. The form is as before the pick.
+    case unreadableImage
     /// Nothing happened on the server; Try Again repeats the action.
     case failed(MeerkatError, EditorAction)
     /// The write may have landed; Try Again checks before it writes again.
@@ -42,6 +58,9 @@ final class RecordEditor<R: EditableResource>: Identifiable {
     var draft: R.Draft
     private(set) var phase: EditorPhase
     var alert: EditorAlert?
+    private(set) var imageChange: ImageChange?
+    /// While a picked image is read and prepared. Save waits for it.
+    private(set) var isPreparingImage = false
     /// The saved record's key once a save lands, so a new record's screen can open it.
     private(set) var savedKey: R.Key?
 
@@ -54,10 +73,11 @@ final class RecordEditor<R: EditableResource>: Identifiable {
     /// may have made before it posts, even when the form changed since (#103).
     private var unsettled: R.Draft?
     private let client: MeerkatClient
+    private let photos: PhotoStore
     private let knownKeys: Set<R.Key>
     private let land: @MainActor (RecordChange<R.Value>) async -> Void
 
-    init(target: EditTarget<R>, client: MeerkatClient, knownKeys: Set<R.Key>, today: Date = .now,
+    init(target: EditTarget<R>, client: MeerkatClient, photos: PhotoStore, knownKeys: Set<R.Key>, today: Date = .now,
          land: @escaping @MainActor (RecordChange<R.Value>) async -> Void) {
         let first: R.Draft
         switch target {
@@ -74,6 +94,7 @@ final class RecordEditor<R: EditableResource>: Identifiable {
         draft = first
         opened = first
         self.client = client
+        self.photos = photos
         self.knownKeys = knownKeys
         self.land = land
     }
@@ -88,9 +109,9 @@ final class RecordEditor<R: EditableResource>: Identifiable {
     }
 
     var isEditable: Bool { phase == .editing }
-    var hasChanges: Bool { draft != opened }
+    var hasChanges: Bool { draft != opened || imageChange != nil }
     var problems: [String] { R.problems(draft) }
-    var canSave: Bool { isEditable && hasChanges && problems.isEmpty }
+    var canSave: Bool { isEditable && hasChanges && !isPreparingImage && problems.isEmpty }
 
     var canDelete: Bool {
         if isEditable, case .opened = subject { true } else { false }
@@ -99,6 +120,46 @@ final class RecordEditor<R: EditableResource>: Identifiable {
     /// The server's copy the form started from, which Delete removes; nil until opened and for a new record.
     var record: R.Value? {
         if case .opened(let copy) = subject { copy.value } else { nil }
+    }
+
+    var shownImage: EditorImage? {
+        switch imageChange {
+        case .set(let jpeg): .picked(jpeg)
+        case .remove: nil
+        case nil: savedImage.map(EditorImage.saved)
+        }
+    }
+
+    private var savedImage: PhotoKey? {
+        guard let record, let slot = R.imageSlot else { return nil }
+        return record[keyPath: slot.ref].map { .item(slot.item(record), $0) }
+    }
+
+    /// `load` returning nil or throwing counts as unreadable. Nothing is sent before Save.
+    func pickImage(_ load: @Sendable () async throws -> Data?) async {
+        guard isEditable, !isPreparingImage else { return }
+        isPreparingImage = true
+        defer { isPreparingImage = false }
+        guard let data = try? await load(), let jpeg = await Self.prepare(data) else {
+            alert = .unreadableImage
+            return
+        }
+        imageChange = .set(jpeg)
+    }
+
+    /// Drops a picked image first, which shows the saved one again. Only a saved image that shows is
+    /// marked for removal, as in Meerkat's web app.
+    func removeImage() {
+        switch shownImage {
+        case .picked: imageChange = nil
+        case .saved: imageChange = .remove
+        case nil: break
+        }
+    }
+
+    /// Off the main actor: decoding a camera photo takes a moment.
+    @concurrent private nonisolated static func prepare(_ data: Data) async -> PhotoJPEG? {
+        PhotoJPEG(itemImage: data)
     }
 
     func open() async {
@@ -117,8 +178,8 @@ final class RecordEditor<R: EditableResource>: Identifiable {
         guard canSave else { return }
         let sent = draft
         phase = .saving
+        let copy: ServerCopy<R>
         do throws(WriteFailure<R>) {
-            let copy: ServerCopy<R>
             switch subject {
             case .new(let parent):
                 copy = try await create(sent, in: parent)
@@ -128,13 +189,43 @@ final class RecordEditor<R: EditableResource>: Identifiable {
                 phase = .opening
                 return
             }
-            await land(.saved(copy.value))
-            savedKey = copy.key
-            phase = .finished
         } catch {
             phase = .editing
             await show(error, after: .save)
+            return
         }
+        await land(.saved(copy.value))
+        if let imageChange {
+            do throws(SendFailure) {
+                await land(.saved(try await send(imageChange, for: copy.value)))
+            } catch {
+                // The form goes on from the saved record, so Try Again sends only the image and
+                // never posts a new record twice.
+                adopt(copy, keeping: imageChange)
+                await show(WriteFailure(error), after: imageChange == .remove ? .removeImage : .sendImage)
+                return
+            }
+        }
+        savedKey = copy.key
+        phase = .finished
+    }
+
+    /// The value with its new image, which the photo store then holds, so no page has to fetch it back.
+    /// The change replaces the image whole, so a stale copy needs no conflict check.
+    private func send(_ change: ImageChange, for value: R.Value) async throws(SendFailure) -> R.Value {
+        guard let slot = R.imageSlot else { return value }
+        let item = slot.item(value)
+        var value = value
+        switch change {
+        case .set(let jpeg):
+            let ref = try await client.uploadImage(jpeg, of: item)
+            photos.save(jpeg, as: .item(item, ref))
+            value[keyPath: slot.ref] = ref
+        case .remove:
+            try await client.removeImage(of: item)
+            value[keyPath: slot.ref] = nil
+        }
+        return value
     }
 
     func delete() async {
@@ -161,7 +252,7 @@ final class RecordEditor<R: EditableResource>: Identifiable {
     func retry(_ action: EditorAction) async {
         switch action {
         case .open: await open()
-        case .save: await save()
+        case .save, .sendImage, .removeImage: await save()
         case .delete: await delete()
         }
     }
@@ -187,10 +278,11 @@ final class RecordEditor<R: EditableResource>: Identifiable {
         }
     }
 
-    private func adopt(_ copy: ServerCopy<R>) {
+    private func adopt(_ copy: ServerCopy<R>, keeping change: ImageChange? = nil) {
         subject = .opened(copy)
         opened = R.draft(of: copy.value)
         draft = opened
+        imageChange = change
         phase = .editing
     }
 
@@ -203,7 +295,7 @@ final class RecordEditor<R: EditableResource>: Identifiable {
             alert = .gone
             if case .opened(let base) = subject { await land(.deleted(base.value)) }
         case .rejected(let message):
-            alert = .rejected(message)
+            alert = .rejected(message, action)
         case .notSaved(let error):
             alert = .failed(error, action)
         case .outcomeUnknown(let error):

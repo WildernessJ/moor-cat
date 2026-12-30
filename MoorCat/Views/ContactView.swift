@@ -359,6 +359,7 @@ private struct NotesSection: View {
             Section("Notes") {
                 ForEach(rows) { item in
                     DetailRowView(row: item.row, onTap: open.map { open in { open(.existing(item.id)) } })
+                    NotePhoto(note: item.note)
                 }
                 if let open {
                     Button("Add Note", systemImage: "plus") { open(.new(in: .contact(contact))) }
@@ -625,6 +626,7 @@ private struct TimelineSections: View {
             case .note(let item):
                 Section {
                     DetailRowView(row: item.row, onTap: openNote.map { open in { open(.existing(item.id)) } })
+                    NotePhoto(note: item.note)
                 } header: {
                     if let header { Text(header) }
                 }
@@ -651,6 +653,7 @@ private struct TimelineSections: View {
 struct ActivitySection: View {
     let item: ActivityEntry
     let header: String?
+    var photoHeight: CGFloat? = rowPhotoHeight
     let open: ((EditTarget<ActivityResource>) -> Void)?
 
     var body: some View {
@@ -664,6 +667,7 @@ struct ActivitySection: View {
                 }
             }
             .accessibilityIdentifier("activity-row")
+            ActivityPhoto(activity: item.activity, maxHeight: photoHeight)
             ForEach(item.people) { person in
                 NavigationLink(value: person.id) {
                     Label(person.displayName, systemImage: "person")

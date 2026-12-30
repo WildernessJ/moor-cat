@@ -109,33 +109,53 @@ struct PhotoUpload: Hashable, Sendable {
         let x = min(max(Int((square.minX * toDecoded).rounded()), 0), upright.width - side)
         let y = min(max(Int((square.minY * toDecoded).rounded()), 0), upright.height - side)
         guard let cropped = upright.cropping(to: CGRect(x: x, y: y, width: side, height: side)),
-              let photo = Self.jpeg(cropped, side: min(side, Self.maxSide)).flatMap(PhotoJPEG.init),
-              let thumbnail = Self.jpeg(cropped, side: Self.thumbnailSide)
+              let photo = jpeg(cropped, width: min(side, Self.maxSide), height: min(side, Self.maxSide)).flatMap({ PhotoJPEG($0) }),
+              let thumbnail = jpeg(cropped, width: Self.thumbnailSide, height: Self.thumbnailSide)
         else { return nil }
         self.photo = photo
         thumbnailJPEG = thumbnail
     }
+}
 
-    /// `image` drawn into a `side` square in sRGB over white, as JPEG at quality 0.9.
-    private static func jpeg(_ image: CGImage, side: Int) -> Data? {
-        guard let space = CGColorSpace(name: CGColorSpace.sRGB),
-              let context = CGContext(data: nil, width: side, height: side, bitsPerComponent: 8, bytesPerRow: 0,
-                                      space: space, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)
+extension PhotoJPEG {
+    /// Meerkat 2.0 scales a longer image of a note or an activity down to this.
+    static let maxItemImageSide = 1600
+
+    /// A picked picture made the way Meerkat 2.0 stores an item's image: whole, upright, at most
+    /// `maxItemImageSide` on its longer side (never scaled up). As for `PhotoUpload`, Meerkat's
+    /// decoder ignores the EXIF orientation. Nil when ImageIO can't read `picture`.
+    init?(itemImage picture: Data) {
+        guard let source = CGImageSourceCreateWithData(picture as CFData, nil),
+              let upright = upright(source, longSide: Self.maxItemImageSide),
+              let data = jpeg(upright, width: upright.width, height: upright.height)
         else { return nil }
-        let frame = CGRect(x: 0, y: 0, width: side, height: side)
-        context.setFillColor(gray: 1, alpha: 1)
-        context.fill(frame)
-        context.interpolationQuality = .high
-        context.draw(image, in: frame)
-        let data = NSMutableData()
-        guard let scaled = context.makeImage(),
-              let destination = CGImageDestinationCreateWithData(data, UTType.jpeg.identifier as CFString, 1, nil)
-        else { return nil }
-        CGImageDestinationAddImage(destination, scaled,
-                                   [kCGImageDestinationLossyCompressionQuality: 0.9] as CFDictionary)
-        guard CGImageDestinationFinalize(destination) else { return nil }
-        return data as Data
+        self.init(data)
     }
+
+    /// The picture for the screen, its longer side at most `longSide` pixels (never scaled up).
+    func decoded(longSide: Int) -> CGImage? {
+        CGImageSourceCreateWithData(data as CFData, nil).flatMap { upright($0, longSide: longSide) }
+    }
+}
+
+/// `image` drawn at `width`×`height` in sRGB over white, as JPEG at quality 0.9.
+private func jpeg(_ image: CGImage, width: Int, height: Int) -> Data? {
+    guard let space = CGColorSpace(name: CGColorSpace.sRGB),
+          let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+                                  space: space, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)
+    else { return nil }
+    let frame = CGRect(x: 0, y: 0, width: width, height: height)
+    context.setFillColor(gray: 1, alpha: 1)
+    context.fill(frame)
+    context.interpolationQuality = .high
+    context.draw(image, in: frame)
+    let data = NSMutableData()
+    guard let scaled = context.makeImage(),
+          let destination = CGImageDestinationCreateWithData(data, UTType.jpeg.identifier as CFString, 1, nil)
+    else { return nil }
+    CGImageDestinationAddImage(destination, scaled, [kCGImageDestinationLossyCompressionQuality: 0.9] as CFDictionary)
+    guard CGImageDestinationFinalize(destination) else { return nil }
+    return data as Data
 }
 
 /// The picture turned upright, its long side at most `longSide` pixels (never scaled up).

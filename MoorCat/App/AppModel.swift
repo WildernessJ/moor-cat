@@ -177,7 +177,8 @@ final class AppModel {
         guard let account, let snapshot else { return nil }
         let knownKeys: Set<R.Key> = if case .new(let parent) = target { R.knownKeys(in: parent, of: snapshot) } else { [] }
         let credentials = account.client.credentials
-        return RecordEditor(target: target, client: account.client, knownKeys: knownKeys) { [weak self] change in
+        return RecordEditor(target: target, client: account.client, photos: account.photos,
+                            knownKeys: knownKeys) { [weak self] change in
             await self?.land(change, R.self, for: credentials)
         }
     }
@@ -283,7 +284,7 @@ final class AppModel {
     /// goes into the photo store under its new name first, so the page shows it without a download.
     private func landPhoto(_ ref: PhotoRef, _ upload: PhotoUpload, of id: ContactID, for credentials: Credentials) async {
         guard let account, account.client.credentials == credentials else { return }
-        account.photos.save(upload.photo, as: ref, of: id)
+        account.photos.save(upload.photo, as: .contact(id, ref))
         await land(for: credentials) { snapshot in
             snapshot.directory.updatingPhoto(of: id, to: ref, thumbnail: upload.thumbnailJPEG)
                 .map { snapshot.replacing(directory: $0) }
@@ -304,14 +305,16 @@ final class AppModel {
             return
         }
         self.snapshot = patched
-        // A deleted contact's photo leaves the phone now, not at the next refresh.
-        account.photos.forget(snapshot.directory.people.filter { patched.directory.person($0.id) == nil })
+        // A replaced or removed picture, and those of a deleted record, leave the phone now, not at
+        // the next refresh.
+        account.photos.forget(snapshot.photoKeys.subtracting(patched.photoKeys))
         await persist(patched, for: account)
     }
 
-    /// The current account's full photo of the person; nil when signed out or when there is none.
-    func fullPhoto(for person: Person) async -> PhotoJPEG? {
-        await account?.photos.photo(for: person)
+    /// The current account's full photo; nil when signed out, or when neither the phone nor the
+    /// server gives it.
+    func photo(for key: PhotoKey) async -> PhotoJPEG? {
+        await account?.photos.photo(for: key)
     }
 
     /// Reads the saved copy before the network, in the same task, so the copy can never replace
@@ -335,7 +338,7 @@ final class AppModel {
             refreshError = nil
             rateLimitedAt = nil
             await persist(current, for: account)
-            await account.photos.retain(current.directory)
+            await account.photos.retain(current.photoKeys)
             fillThumbnails(for: account)
         } catch .tokenRejected {
             guard !Task.isCancelled else { return }

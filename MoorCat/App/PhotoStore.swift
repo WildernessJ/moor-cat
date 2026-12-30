@@ -2,12 +2,13 @@ import CryptoKit
 import Foundation
 import Synchronization
 
-/// One account's full photos, fetched when a contact page asks and kept for offline use, sealed
-/// like the snapshot (ADR-0003). `AppModel` builds one per account and closes it at sign-out.
+/// One account's full photos of contacts, notes and activities, fetched when a view asks and kept
+/// for offline use, sealed like the snapshot (ADR-0003). `AppModel` builds one per account and
+/// closes it at sign-out.
 ///
-/// A file's name is an HMAC of the contact id and the photo's server name, so it reveals neither,
-/// and a new picture gets a new name. Which files should exist follows from the directory alone
-/// (`retain(_:)`), so there is no index to keep in step with the folder.
+/// A file's name is an HMAC of the photo's key, so it reveals neither the record nor the photo's
+/// server name, and a new picture gets a new name. Which files should exist follows from the
+/// snapshot alone (`retain(_:)`), so there is no index to keep in step with the folder.
 final class PhotoStore: Sendable {
     private let folder: URL
     private let client: MeerkatClient
@@ -38,17 +39,16 @@ final class PhotoStore: Sendable {
         try? FileManager.default.removeItem(at: folder(in: snapshotFolder))
     }
 
-    /// The saved photo, else the server's (then saved). Nil when the person has no photo, the
-    /// server has none or can't be reached, or the store is closed: callers keep the thumbnail.
-    /// A failure is not remembered, so the next call asks again.
-    func photo(for person: Person) async -> PhotoJPEG? {
-        guard let ref = person.photo, !state.withLock({ $0.isClosed }) else { return nil }
-        let name = fileName(person.id, ref)
+    /// The saved photo, else the server's (then saved). Nil when the server has none or can't be
+    /// reached, or the store is closed. A failure is not remembered, so the next call asks again.
+    func photo(for key: PhotoKey) async -> PhotoJPEG? {
+        guard !state.withLock({ $0.isClosed }) else { return nil }
+        let name = fileName(key)
         if let saved = read(name) { return saved }
         let download: Task<PhotoJPEG?, Never>? = state.withLock { state in
             guard !state.isClosed else { return nil }
             if let running = state.inFlight[name] { return running }
-            let task = Task { await self.download(person.id, as: name) }
+            let task = Task { await self.download(key, as: name) }
             state.inFlight[name] = task
             return task
         }
@@ -60,11 +60,11 @@ final class PhotoStore: Sendable {
         return photo
     }
 
-    /// Removes every file the directory doesn't name: a changed or removed picture, a deleted
-    /// contact, another account's leftover. Call only with a complete directory. A download for a
-    /// ref this makes stale can still land; the next call removes it.
-    func retain(_ directory: Directory) async {
-        let wanted = Set(directory.people.compactMap { person in person.photo.map { fileName(person.id, $0) } })
+    /// Removes every file that `keys` doesn't name: a changed or removed picture, a deleted
+    /// record, another account's leftover. Call only with the keys of a complete snapshot. A
+    /// download for a ref this makes stale can still land; the next call removes it.
+    func retain(_ keys: Set<PhotoKey>) async {
+        let wanted = Set(keys.map(fileName))
         // Under the lock, so a closed store never deletes the next account's files.
         state.withLock { state in
             guard !state.isClosed else { return }
@@ -75,11 +75,11 @@ final class PhotoStore: Sendable {
         }
     }
 
-    /// Removes these people's saved photos, as the next `retain` would once they leave the
-    /// directory. Unlike `retain`, it touches no other file, so it is safe while other writes land.
-    func forget(_ people: [Person]) {
-        let names = people.compactMap { person in person.photo.map { fileName(person.id, $0) } }
-        guard !names.isEmpty else { return }
+    /// Removes these saved photos, as the next `retain` would once they leave the snapshot. Unlike
+    /// `retain`, it touches no other file, so it is safe while other writes land.
+    func forget(_ keys: Set<PhotoKey>) {
+        guard !keys.isEmpty else { return }
+        let names = keys.map(fileName)
         state.withLock { state in
             guard !state.isClosed else { return }
             for name in names { try? FileManager.default.removeItem(at: folder.appending(path: name)) }
@@ -96,14 +96,14 @@ final class PhotoStore: Sendable {
         }
     }
 
-    /// Keeps `photo` as the person's picture `ref`, as a download would: the page then shows an
-    /// uploaded photo without fetching it back.
-    func save(_ photo: PhotoJPEG, as ref: PhotoRef, of id: ContactID) {
-        _ = save(photo, as: fileName(id, ref))
+    /// Keeps `photo` as the picture `key`, as a download would: the page then shows an uploaded
+    /// photo without fetching it back. Does nothing once the store is closed.
+    func save(_ photo: PhotoJPEG, as key: PhotoKey) {
+        _ = save(photo, as: fileName(key))
     }
 
-    private func download(_ id: ContactID, as name: String) async -> PhotoJPEG? {
-        guard let photo = try? await client.profilePicture(of: id), !Task.isCancelled else { return nil }
+    private func download(_ key: PhotoKey, as name: String) async -> PhotoJPEG? {
+        guard let photo = try? await client.photo(key), !Task.isCancelled else { return nil }
         return save(photo, as: name) ? photo : nil
     }
 
@@ -138,13 +138,20 @@ final class PhotoStore: Sendable {
         return photo
     }
 
-    private func fileName(_ id: ContactID, _ ref: PhotoRef) -> String {
-        let code = HMAC<SHA256>.authenticationCode(for: Data("\(id.rawValue):\(ref.serverName)".utf8), using: nameKey)
+    /// A contact's text starts with its number, as in the files of earlier versions, and an item's
+    /// with a word, so no two keys share a text.
+    private func fileName(_ key: PhotoKey) -> String {
+        let text = switch key {
+        case .contact(let id, let ref): "\(id.rawValue):\(ref.serverName)"
+        case .item(.note(let id), let ref): "note:\(id):\(ref.serverName)"
+        case .item(.activity(let id), let ref): "activity:\(id):\(ref.serverName)"
+        }
+        let code = HMAC<SHA256>.authenticationCode(for: Data(text.utf8), using: nameKey)
         return code.prefix(16).map { String(format: "%02x", $0) }.joined() + ".sealed"
     }
 
     // File: header, then the AES-GCM combined box of the JPEG. The header and the file name are the
-    // authenticated data, so a file copied onto another contact's name fails like any damage.
+    // authenticated data, so a file copied onto another picture's name fails like any damage.
     private static let header = Data("MCPHOTO".utf8) + withUnsafeBytes(of: UInt16(1).bigEndian) { Data($0) }
 
     private func seal(_ photo: PhotoJPEG, name: String) throws -> Data {

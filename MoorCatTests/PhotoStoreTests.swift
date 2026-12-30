@@ -1,10 +1,11 @@
+import CryptoKit
 import Foundation
 import Synchronization
 import Testing
 @testable import MoorCat
 
 @Suite struct PhotoStoreTests {
-    private let alice = Sample.person(1, "Alice", photo: "a1_photo.jpg")
+    private let alice = key(1, "a1_photo.jpg")
 
     @Test func secondRequestIsServedFromDisk() async {
         let server = StubServer { _ in .jpeg(Fixture.jpeg(1)) }
@@ -47,11 +48,47 @@ import Testing
         #expect(server.requests.count == 1)
     }
 
-    @Test func noPhotoRefSendsNoRequest() async {
-        let server = StubServer { _ in .jpeg(Fixture.jpeg(1)) }
-        let store = makeStore(server.credentials, folder: Sample.temporaryFolder())
+    @Test func anItemsImageComesFromItsOwnEndpointAndThenFromDisk() async {
+        let server = StubServer { request in
+            .jpeg(Fixture.jpeg(StubServer.path(request).contains("/notes/") ? 1 : 2))
+        }
+        let folder = Sample.temporaryFolder()
+        let store = makeStore(server.credentials, folder: folder)
+        let ref = PhotoRef(meerkat: "x_image.jpg")!
+        let (note, activity) = (PhotoKey.item(.note(7), ref), PhotoKey.item(.activity(7), ref))
 
-        #expect(await store.photo(for: Sample.person(2, "Bob")) == nil)
+        for _ in 0..<2 {
+            #expect(await store.photo(for: note)?.data == Fixture.jpeg(1))
+            #expect(await store.photo(for: activity)?.data == Fixture.jpeg(2))
+        }
+
+        #expect(server.requests.map(StubServer.path) == ["/api/v1/notes/7/image", "/api/v1/activities/7/image"])
+        store.forget([note])
+        #expect(savedFiles(folder).count == 1)
+        #expect(await store.photo(for: activity)?.data == Fixture.jpeg(2))
+        #expect(server.requests.count == 2, "the activity's image came from disk")
+    }
+
+    /// The photos that an earlier version saved keep their names, and records with equal ids and
+    /// picture names keep their own files.
+    @Test func aContactsFileNameIsTheOneOfEarlierVersionsAndItemsHaveTheirOwn() async {
+        let server = StubServer { _ in .jpeg(Fixture.jpeg(1)) }
+        let folder = Sample.temporaryFolder()
+        let store = makeStore(server.credentials, folder: folder)
+        let nameKey = server.credentials.derivedKey(info: "moorcat.photos.name.v1")
+        let code = HMAC<SHA256>.authenticationCode(for: Data("7:x.jpg".utf8), using: nameKey)
+        let contactFile = code.prefix(16).map { String(format: "%02x", $0) }.joined() + ".sealed"
+        let ref = PhotoRef(meerkat: "x.jpg")!
+
+        store.save(PhotoJPEG(Fixture.jpeg(1))!, as: key(7, "x.jpg"))
+        #expect(savedFiles(folder) == [contactFile])
+        store.save(PhotoJPEG(Fixture.jpeg(2))!, as: .item(.note(7), ref))
+        store.save(PhotoJPEG(Fixture.jpeg(3))!, as: .item(.activity(7), ref))
+
+        #expect(savedFiles(folder).count == 3)
+        #expect(await store.photo(for: key(7, "x.jpg"))?.data == Fixture.jpeg(1))
+        #expect(await store.photo(for: .item(.note(7), ref))?.data == Fixture.jpeg(2))
+        #expect(await store.photo(for: .item(.activity(7), ref))?.data == Fixture.jpeg(3))
         #expect(server.requests.isEmpty)
     }
 
@@ -73,19 +110,19 @@ import Testing
         let store = makeStore(server.credentials, folder: Sample.temporaryFolder())
 
         #expect(await store.photo(for: alice)?.data == Fixture.jpeg(1))
-        #expect(await store.photo(for: Sample.person(1, "Alice", photo: "a2_photo.jpg"))?.data == Fixture.jpeg(2))
+        #expect(await store.photo(for: key(1, "a2_photo.jpg"))?.data == Fixture.jpeg(2))
         #expect(server.requests.count == 2)
     }
 
-    @Test func forgetRemovesOnlyThosePeoplesPhotos() async {
+    @Test func forgetRemovesOnlyThosePhotos() async {
         let server = StubServer { request in .jpeg(Fixture.jpeg(contactID(request))) }
         let folder = Sample.temporaryFolder()
         let store = makeStore(server.credentials, folder: folder)
-        let bob = Sample.person(2, "Bob", photo: "b1_photo.jpg")
-        for person in [alice, bob] { _ = await store.photo(for: person) }
+        let bob = key(2, "b1_photo.jpg")
+        for photo in [alice, bob] { _ = await store.photo(for: photo) }
         #expect(savedFiles(folder).count == 2)
 
-        store.forget([alice, Sample.person(3, "Carol")])
+        store.forget([alice, key(3, "c1_photo.jpg")])
 
         #expect(savedFiles(folder).count == 1)
         #expect(await store.photo(for: bob)?.data == Fixture.jpeg(2))
@@ -96,13 +133,13 @@ import Testing
         let server = StubServer { request in .jpeg(Fixture.jpeg(contactID(request))) }
         let folder = Sample.temporaryFolder()
         let store = makeStore(server.credentials, folder: folder)
-        let bob = Sample.person(2, "Bob", photo: "b1_photo.jpg")
-        let carol = Sample.person(3, "Carol", photo: "c1_photo.jpg")
-        for person in [alice, bob, carol] { _ = await store.photo(for: person) }
+        let bob = key(2, "b1_photo.jpg")
+        let carol = key(3, "c1_photo.jpg")
+        for photo in [alice, bob, carol] { _ = await store.photo(for: photo) }
         try Data("left behind".utf8).write(to: PhotoStore.folder(in: folder).appending(path: "notes.txt"))
         #expect(savedFiles(folder).count == 4)
 
-        let refreshed = Directory(people: [Sample.person(1, "Alice", photo: "a2_photo.jpg"), carol], rows: [])
+        let refreshed: Set = [key(1, "a2_photo.jpg"), carol]
         await store.retain(refreshed)
         let kept = savedFiles(folder)
         await store.retain(refreshed)
@@ -131,7 +168,7 @@ import Testing
         _ = await otherStore.photo(for: alice)
         #expect(second.requests.count == requestsBefore + 1, "the other account downloaded its own copy")
 
-        await otherStore.retain(Directory(people: [alice], rows: []))
+        await otherStore.retain([alice])
         #expect(savedFiles(folder).count == 1)
         #expect(Set(savedFiles(folder)).isDisjoint(with: firstFiles), "the first account's file was removed")
     }
@@ -156,7 +193,7 @@ import Testing
         let server = StubServer { request in .jpeg(Fixture.jpeg(contactID(request))) }
         let folder = Sample.temporaryFolder()
         let store = makeStore(server.credentials, folder: folder)
-        let bob = Sample.person(2, "Bob", photo: "b1_photo.jpg")
+        let bob = key(2, "b1_photo.jpg")
         _ = await store.photo(for: alice)
         let aliceFile = try #require(savedFiles(folder).first)
         _ = await store.photo(for: bob)
@@ -174,7 +211,7 @@ import Testing
         let folder = Sample.temporaryFolder()
         let store = makeStore(server.credentials, folder: folder)
         // Ten digits: a short id can turn up in a random hex name by chance.
-        _ = await store.photo(for: Sample.person(4_242_424_242, "Alice", photo: "secretname_photo.jpg"))
+        _ = await store.photo(for: key(4_242_424_242, "secretname_photo.jpg"))
 
         let name = try #require(savedFiles(folder).first)
         #expect(name.wholeMatch(of: /[0-9a-f]{32}\.sealed/) != nil, "\(name)")
@@ -224,7 +261,7 @@ import Testing
         old.close()
         _ = await makeStore(server.credentials, folder: folder).photo(for: alice)
 
-        await old.retain(.empty)
+        await old.retain([])
 
         #expect(savedFiles(folder).count == 1)
     }
@@ -242,6 +279,10 @@ enum PhotoFailure: CaseIterable, Sendable {
         case .notJPEG: .jpeg(Data("<html>Sign in</html>".utf8))
         }
     }
+}
+
+private func key(_ id: UInt, _ name: String) -> PhotoKey {
+    .contact(ContactID(rawValue: id), PhotoRef(meerkat: name)!)
 }
 
 func makeStore(_ credentials: Credentials, folder: URL) -> PhotoStore {

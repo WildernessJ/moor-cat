@@ -352,6 +352,37 @@ import Testing
         ])
     }
 
+    /// Meerkat 1.8.0 sends no `image`, and 2.0 sends "" for none.
+    @Test func imageNamesComeWithNotesAndActivities() async throws {
+        func with(_ image: String?, _ record: [String: Any]) -> [String: Any] {
+            image.map { record.merging(["image": $0]) { $1 } } ?? record
+        }
+        let day = "2026-11-15T00:00:00Z"
+        let names = ["x_image.jpg", "", nil]
+        func notes(from id: Int, owner: Int?) -> [[String: Any]] {
+            names.enumerated().map { with($1, Fixture.note(id - $0, owner: owner, date: day, content: "Hi")) }
+        }
+        let contacts = Fixture.page([Fixture.contact(1, "Alice", details: ["notes": notes(from: 9, owner: 1)])], total: 1)
+        let journal = Fixture.journal(notes(from: 19, owner: nil))
+        let activities = Fixture.activities(names.enumerated().map {
+            with($1, Fixture.activity(29 - $0, title: "Walk", date: day))
+        })
+        let server = StubServer(activities: { _ in .init(status: 200, body: activities) },
+                                journal: { _ in .init(status: 200, body: journal) },
+                                contacts: { _ in .init(status: 200, body: contacts) })
+
+        let snapshot = try await server.client().snapshot()
+
+        let expected = [PhotoRef(meerkat: "x_image.jpg"), nil, nil]
+        #expect(snapshot.directory.people.first?.details.notes.notes.map(\.image) == expected)
+        #expect(snapshot.journal.notes.map(\.image) == expected)
+        #expect(snapshot.directory.activities.map(\.image) == expected)
+        // The write layer reads the same records alone.
+        #expect(notes(from: 9, owner: 1).map { NoteResource.parse(jsonObject($0))?.note.image } == expected)
+        #expect(names.map { ActivityResource.parse(jsonObject(with($0, Fixture.activity(1, title: "", date: day))))?.image }
+            == expected)
+    }
+
     @Test func pagesThroughEveryActivity() async throws {
         let all = (1...250).map { Fixture.activity($0, title: "a\($0)", date: "2026-11-15T00:00:00Z", with: [1]) }
         let pages = (1...3).map { page in
@@ -387,9 +418,11 @@ import Testing
         }
     }
 
+    private let alicesPhoto = PhotoKey.contact(ContactID(rawValue: 7), PhotoRef(meerkat: "a_photo.jpg")!)
+
     @Test func profilePictureReturnsJPEGBytes() async throws {
         let server = StubServer { _ in .jpeg(Fixture.jpeg(7)) }
-        let photo = try await server.client().profilePicture(of: ContactID(rawValue: 7))
+        let photo = try await server.client().photo(alicesPhoto)
 
         #expect(photo.data == Fixture.jpeg(7))
         let request = try #require(server.requests.first)
@@ -400,7 +433,7 @@ import Testing
     @Test func profilePictureMissingIsNotFound() async {
         let server = StubServer { _ in .init(status: 404, body: Fixture.error("NOT_FOUND", "Photo not found")) }
         await #expect(throws: MeerkatError.notFound) {
-            try await server.client().profilePicture(of: ContactID(rawValue: 7))
+            try await server.client().photo(alicesPhoto)
         }
     }
 
@@ -411,8 +444,8 @@ import Testing
     ])
     func profilePictureRejectsNonJPEGBody(_ body: Data) async {
         let server = StubServer { _ in .jpeg(body) }
-        await #expect(throws: MeerkatError.unexpectedResponse(context: "profile_picture")) {
-            try await server.client().profilePicture(of: ContactID(rawValue: 7))
+        await #expect(throws: MeerkatError.unexpectedResponse(context: "contacts/7/profile_picture")) {
+            try await server.client().photo(alicesPhoto)
         }
     }
 

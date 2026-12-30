@@ -9,7 +9,8 @@ import Synchronization
 /// for an unknown participant before it stores anything and replies wrapped; a PUT sets the four
 /// fields from the body, replaces the participants only when `contact_ids` is there, moves
 /// `UpdatedAt`, and replies with the bare record. Meerkat 2.0 also has `end_date`: a POST or PUT
-/// without one clears it, one on the day of `date` is stored as null, and one on an earlier day is a 400.
+/// without one clears it, one on the day of `date` is stored as null, and one on an earlier day is a 400. It also
+/// has images.
 final class ActivityServer: Sendable {
     typealias Middleware = @Sendable (URLRequest, _ meerkat: (URLRequest) throws -> StubServer.Reply) throws
         -> StubServer.Reply
@@ -58,6 +59,7 @@ private final class ActivityTable: Sendable {
         var contacts: [Int: String]
         var nextID: UInt = 100
         var clock = 0
+        var images = ItemImages()
 
         mutating func touch(_ row: inout Row) {
             clock += 1
@@ -84,7 +86,7 @@ private final class ActivityTable: Sendable {
         var rows: [UInt: Row] = [:]
         for activity in activities {
             var record = jsonObject(activity)
-            if release == .v2, record["end_date"] == nil { record["end_date"] = .null }
+            if release == .v2 { record.merge(["end_date": .null, "image": .string("")]) { old, _ in old } }
             var participants: Set<Int> = []
             if case .array(let ids)? = record.removeValue(forKey: "participants") {
                 for case .integer(let id) in ids { participants.insert(Int(id)) }
@@ -154,9 +156,17 @@ private final class ActivityTable: Sendable {
                 var row = Row(record: jsonObject(Fixture.activity(Int(state.nextID), title: "", date: "")),
                               participants: Set(ids))
                 setFields(&row.record, from: body)
+                if release == .v2 { row.record["image"] = .string("") }
                 state.rows[state.nextID] = row
                 return .init(status: 200, body: encode(["message": .string("Activity created successfully"),
                                                         "activity": .object(state.render(row))]))
+            }
+            if release == .v2, let match = route.wholeMatch(of: /(GET|POST|DELETE) activities\/(\d+)\/image/),
+               let id = UInt(match.2), var row = state.rows[id] {
+                let (reply, changed) = state.images.respond(to: request, for: &row.record)
+                if changed { state.touch(&row) }
+                state.rows[id] = row
+                return reply
             }
             guard let match = route.wholeMatch(of: /(GET|PUT|DELETE) activities\/(\d+)/),
                   var row = state.rows[UInt(match.2) ?? 0]
