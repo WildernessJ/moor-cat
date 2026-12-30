@@ -138,6 +138,10 @@ WildernessJ/moor-cat (public since 2026-12-19); MIT license (ADR-0001). Meant fo
   the contact, restores it from the trash, deletes it again and deletes it for good (#152). It skips all of this
   when the account already has a "Me" contact. Writes are off by default because live-check is sometimes pointed at a server with
   real data.
+  A full live-check on the 1.8.0 dev server takes about 45 minutes: four paced requests for each of about
+  1,000 contacts. For a change that affects only Meerkat 2.0, run it there with `MEERKAT_ALLOW_WRITES=1` and
+  `MEERKAT_WRITES_ONLY=1`, which also does a full refresh. A server that holds no records of a kind proves
+  nothing about that kind: add some made-up ones to a test server before the comparison (#151).
 - **Widgets** (#143, ADR-0022): the extension target `MoorCatWidgets` compiles `MoorCatWidgets/`,
   `MoorCat/Widgets/` and three files of `MoorCat/Domain/`. Never add `MeerkatClient.swift` or
   `CredentialStore.swift` to it (convention, not enforced). The app and the extension share the App
