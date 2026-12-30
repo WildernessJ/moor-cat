@@ -121,11 +121,16 @@ struct ParticipantRows: View {
         }
         .accessibilityIdentifier(id)
         if offersCircles, !model.directory.circles.isEmpty {
-            Menu("Add Circle") {
+            Menu {
                 ForEach(model.directory.circles, id: \.self) { circle in
                     Button(circle) { chosen.add(circle: circle, in: model.directory) }
                         .accessibilityIdentifier("\(id)-circle")
                 }
+            } label: {
+                // A menu in a row opens only from its label, so the label fills the row.
+                Text("Add Circle")
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
             }
             .accessibilityIdentifier("\(id)-add-circle")
         }
