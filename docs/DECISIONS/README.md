@@ -28,3 +28,4 @@
 | [ADR-0024](ADR-0024-github-release-1-1.md) | 1.1.0 is a GitHub release only, and 1.2 replaces 1.0.0 in App Review | Accepted | 2026-12-28 |
 | [ADR-0025](ADR-0025-life-events-from-export.md) | On Meerkat 2.0, the refresh reads life events from the CSV export | Accepted | 2026-12-29 |
 | [ADR-0026](ADR-0026-item-photos.md) | Photos of notes and activities use the sealed photo store, and Save sends them last | Accepted | 2026-12-29 |
+| [ADR-0027](ADR-0027-ci-local.md) | When GitHub gives CI no runner, the same steps on the Mac let a session merge | Accepted | 2026-12-30 |

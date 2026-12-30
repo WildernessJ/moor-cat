@@ -1,4 +1,4 @@
-# Builds and tests every pull request and every push to main (#119).
+# Builds and tests every pull request, and every push to main that changes more than docs (#119).
 # No secrets: the tests use StubServer, and test-build compiles live-check without credentials.
 # Never run live-check or live-ui-test here.
 name: Test
@@ -7,6 +7,9 @@ on:
   pull_request:
   push:
     branches: [main]
+    # Nothing here is read by the build or the tests, and a Mac runner is scarce (ADR-0027). Never
+    # add this to pull_request: the required check "test" would then never report.
+    paths-ignore: ['docs/**', '*.md']
 
 permissions:
   contents: read
