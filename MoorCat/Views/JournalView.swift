@@ -2,7 +2,7 @@ import SwiftUI
 
 /// An id, not the note: the page reads the current snapshot, so a refresh can't leave it showing
 /// an edited or deleted note.
-struct JournalNoteLink: Hashable {
+struct NoteLink: Hashable {
     let id: UInt
 }
 
@@ -14,7 +14,7 @@ struct JournalView: View {
     var body: some View {
         content
             .navigationTitle("Journal")
-            .navigationDestination(for: JournalNoteLink.self) { JournalNoteView(id: $0.id) }
+            .navigationDestination(for: NoteLink.self) { NoteView(id: $0.id) }
             .toolbar {
                 if model.canEdit {
                     Button("New Journal Note", systemImage: "square.and.pencil", action: newNote)
@@ -34,8 +34,8 @@ struct JournalView: View {
             List {
                 StaleSnapshotBanner()
                 ForEach(notes) { note in
-                    NavigationLink(value: JournalNoteLink(id: note.id)) {
-                        JournalRow(note: note)
+                    NavigationLink(value: NoteLink(id: note.id)) {
+                        NoteListRow(note: note, owner: nil)
                     }
                     .accessibilityIdentifier("journal-row")
                 }
@@ -67,8 +67,10 @@ struct JournalView: View {
     }
 }
 
-private struct JournalRow: View {
+struct NoteListRow: View {
     let note: Note
+    /// The contact that the note is on.
+    let owner: Person?
 
     var body: some View {
         ThumbnailRow(key: note.photoKey) {
@@ -78,6 +80,12 @@ private struct JournalRow: View {
                     .foregroundStyle(.secondary)
                 Text(note.content.trimmingCharacters(in: .whitespacesAndNewlines))
                     .lineLimit(4)
+                if let owner {
+                    Text(owner.displayName)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
             }
         }
         .contextMenu {
@@ -86,7 +94,8 @@ private struct JournalRow: View {
     }
 }
 
-struct JournalNoteView: View {
+/// One whole note, on a contact or in the journal.
+struct NoteView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @State private var noteEditor: RecordEditor<NoteResource>?
@@ -94,34 +103,41 @@ struct JournalNoteView: View {
 
     var body: some View {
         Group {
-            if let note = model.snapshot?.journal.note(id) {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 16) {
-                        Text(note.content)
+            if let item = model.snapshot?.note(id) {
+                List {
+                    Section {
+                        Text(item.note.content)
                             .textSelection(.enabled)
-                            .frame(maxWidth: .infinity, alignment: .leading)
                             .accessibilityIdentifier("journal-note")
-                        NotePhoto(note: note, maxHeight: nil)
+                        NotePhoto(note: item.note, maxHeight: nil)
                     }
-                    .padding()
+                    if let owner = item.owner.flatMap(model.directory.person) {
+                        Section("Contact") {
+                            NavigationLink(value: owner.id) {
+                                Label(owner.displayName, systemImage: "person")
+                            }
+                            .accessibilityIdentifier("note-contact")
+                        }
+                    }
                 }
-                .navigationTitle(note.date.formattedMeerkatDay)
-                .navigationBarTitleDisplayMode(.inline)
+                .navigationTitle(item.note.date.formattedMeerkatDay)
                 .toolbar {
                     if model.canEdit {
                         Button("Edit") { noteEditor = model.editor(.existing(id)) }
+                            .accessibilityIdentifier("note-edit")
                     }
                 }
             } else {
                 ContentUnavailableView(
                     "Note Unavailable",
-                    systemImage: "book",
+                    systemImage: "note.text",
                     description: Text("It may have been deleted since the last refresh.")
                 )
             }
         }
+        .navigationBarTitleDisplayMode(.inline)
         // Back to the list once the sheet has closed on a deleted note.
-        .sheet(item: $noteEditor, onDismiss: { if model.snapshot?.journal.note(id) == nil { dismiss() } }) {
+        .sheet(item: $noteEditor, onDismiss: { if model.snapshot?.note(id) == nil { dismiss() } }) {
             NoteEditorSheet(editor: $0)
         }
     }

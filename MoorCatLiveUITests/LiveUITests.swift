@@ -616,6 +616,86 @@ final class LiveUITests: XCTestCase {
         attach("n5 deleted")
     }
 
+    /// #194: a new note on a contact is found from the Contacts tab, opens its contact, and is deleted from
+    /// its page, so a passing run leaves nothing behind.
+    @MainActor
+    func testSearchEverything() throws {
+        let env = ProcessInfo.processInfo.environment.filter { !$0.value.isEmpty }
+        let url = try XCTUnwrap(env["MEERKAT_URL"], "Run with make live-ui-test and MEERKAT_URL set.")
+        let token = try XCTUnwrap(env["MEERKAT_TOKEN"], "Run with make live-ui-test and MEERKAT_TOKEN set.")
+        guard env["MEERKAT_ALLOW_WRITES"] == "1" else {
+            throw XCTSkip("Set MEERKAT_ALLOW_WRITES=1 to add, find and delete a test note on this server.")
+        }
+
+        let app = XCUIApplication()
+        app.launch()
+        let serverField = app.textFields["server-field"]
+        if !serverField.waitForExistence(timeout: 5) {
+            signOut(app)
+            XCTAssertTrue(serverField.waitForExistence(timeout: 5), "sign-in form after sign-out")
+        }
+        replaceText(in: serverField, with: url)
+        app.buttons["sign-in-method-button"].tap()
+        paste(token, into: app.secureTextFields["token-field"], app)
+        tapSignIn(server: url, app)
+        let rows = app.descendants(matching: .any).matching(identifier: "contact-row")
+        XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 60), "contact list loaded")
+        guard rows.firstMatch.exists else { return }
+
+        rows.firstMatch.tap()
+        let add = app.buttons["Add Note"]
+        for _ in 0..<25 where !(add.exists && add.isHittable) { app.collectionViews.firstMatch.swipeUp() }
+        XCTAssertTrue(add.isHittable, "Add Note on the contact page")
+        let contact = app.navigationBars.firstMatch.identifier
+        add.tap()
+        let word = "UITest\(Int(Date.now.timeIntervalSince1970))"
+        let text = detail("note-editor-text", app)
+        XCTAssertTrue(text.waitForExistence(timeout: 3), "the note editor opened")
+        replaceText(in: text, with: "Moor Cat \(word)")
+        app.buttons["Save"].tap()
+        XCTAssertTrue(text.waitForNonExistence(timeout: 15), "saving closes the note editor")
+
+        backToList(app)
+        let search = app.searchFields.firstMatch
+        for _ in 0..<3 where !search.exists { app.collectionViews.firstMatch.swipeDown() }
+        replaceText(in: search, with: word)
+        let mine = app.descendants(matching: .any).matching(identifier: "search-note-row")
+            .matching(NSPredicate(format: "label CONTAINS %@", word)).firstMatch
+        XCTAssertTrue(mine.waitForExistence(timeout: 5), "the search finds the note; delete \"\(word)\" on \(contact) by hand")
+        guard mine.exists else { return }
+        XCTAssertTrue(mine.label.contains(contact), "the row names \(contact): \(mine.label)")
+        XCTAssertFalse(rows.firstMatch.exists, "no contact has the word")
+        attach("s1 note found")
+        // The empty part of the row, away from its text.
+        mine.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+
+        let content = detail("journal-note", app)
+        XCTAssertTrue(content.waitForExistence(timeout: 3), "the note opened on its own page")
+        XCTAssertTrue(content.label.contains(word), "it is the test note: \(content.label)")
+        attach("s2 note page")
+        detail("note-contact", app).coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.5)).tap()
+        let page = app.navigationBars[contact]
+        XCTAssertTrue(page.waitForExistence(timeout: 5), "the note opens its contact; delete \"\(word)\" by hand if not")
+        guard page.exists else { return }
+        attach("s3 contact of the note")
+        page.buttons.element(boundBy: 0).tap()
+
+        let edit = app.buttons["note-edit"]
+        XCTAssertTrue(edit.waitForExistence(timeout: 5), "back on the note")
+        edit.tap()
+        let delete = app.buttons["Delete Note"]
+        XCTAssertTrue(delete.waitForExistence(timeout: 10), "the editor opened the note")
+        for _ in 0..<5 where !delete.isHittable { app.swipeUp() }
+        delete.tap()
+        let confirm = detail("note-editor-confirm-delete", app)
+        XCTAssertTrue(confirm.waitForExistence(timeout: 3), "Delete asks first; delete \"\(word)\" by hand if not")
+        confirm.tap()
+        XCTAssertTrue(app.staticTexts["No Results for “\(word)”"].waitForExistence(timeout: 15),
+                      "back on the results, with the note gone; delete \"\(word)\" by hand if not")
+        XCTAssertFalse(mine.exists, "no row for the deleted note")
+        attach("s4 note gone")
+    }
+
     /// #159: a relationship whose other contact is made from the picker. Deletes the contact, then the
     /// relationship it leaves unlinked, so a passing run leaves nothing behind.
     @MainActor
