@@ -188,7 +188,12 @@ WildernessJ/moor-cat (public since 2026-12-19); MIT license (ADR-0001). Meant fo
   not enforced: a clone without `make hooks`, or `git worktree add --no-checkout`, gets no link.
 - **Merge:** run `gh pr merge` as its own command. The repo allows `Bash(gh pr merge:*)`, but a
   command that adds other steps (`--delete-branch`, `git worktree remove`, `git pull`) goes to the
-  auto-mode classifier, which can refuse it. Clean up in separate commands after the merge.
+  auto-mode classifier, which can refuse it.
+- **Clean up after the merge (Jason, 2026-12-30):** before the session ends, remove the worktree and
+  delete the local branch, in separate commands. GitHub deletes the remote branch. First check that the
+  worktree has no uncommitted work and that the branch tip is the pull request's `headRefOid`. Then use
+  `git branch -D`: after a squash merge, `-d` refuses. Keep a branch with unmerged work, and name it in
+  the report. Convention, not enforced.
 
 ## Codebase rules
 - Never hand-edit or hand-merge `project.pbxproj`.
