@@ -63,6 +63,7 @@ struct NoteEditorSheet: View {
             Section {
                 DatePicker("Date", selection: $editor.draft.pickedDate, displayedComponents: .date)
             }
+            EditorPhotoSection(editor: editor)
             if !editor.isNew {
                 Section {
                     Button("Delete Note", role: .destructive) { confirmingDelete = true }

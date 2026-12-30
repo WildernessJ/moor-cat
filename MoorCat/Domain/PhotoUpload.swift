@@ -131,6 +131,11 @@ extension PhotoJPEG {
         else { return nil }
         self.init(data)
     }
+
+    /// The picture for the screen, its longer side at most `longSide` pixels (never scaled up).
+    func decoded(longSide: Int) -> CGImage? {
+        CGImageSourceCreateWithData(data as CFData, nil).flatMap { upright($0, longSide: longSide) }
+    }
 }
 
 /// `image` drawn at `width`×`height` in sRGB over white, as JPEG at quality 0.9.
