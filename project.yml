@@ -144,7 +144,21 @@ schemes:
     test:
       targets:
         - name: MoorCatLiveUITests
-          skippedTests: [ScreenshotTests]
+          skippedTests: [ScreenshotTests, WidgetUITests]
+      # Not the default video: a hung test wrote 21 GB of it.
+      preferredScreenCaptureFormat: screenshots
+
+  # The Home Screen widgets (#143). Run it with `make widget-ui-test`.
+  MoorCatWidgetUI:
+    build:
+      targets:
+        MoorCat: all
+        MoorCatLiveUITests: [test]
+    test:
+      targets:
+        - name: MoorCatLiveUITests
+          selectedTests: [WidgetUITests]
+      preferredScreenCaptureFormat: screenshots
 
   # App Store screenshots (#117). Run it with `make screenshots`, which sets up the simulator.
   MoorCatScreenshots:
@@ -156,3 +170,4 @@ schemes:
       targets:
         - name: MoorCatLiveUITests
           selectedTests: [ScreenshotTests]
+      preferredScreenCaptureFormat: screenshots

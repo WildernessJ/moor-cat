@@ -65,8 +65,11 @@ WildernessJ/moor-cat (public since 2026-12-19); MIT license (ADR-0001). Meant fo
   `GET /contacts/:id/life-events` (#151, ADR-0025), and checks that every contact with a photo has a
   thumbnail, fetching each one a server sends as a path (#118);
   `make live-ui-test` drives the app on the simulator and saves screenshots to
-  `build/LiveUI-*.xcresult`. `WidgetUITests` adds the two widgets to the simulator's Home Screen,
-  taps them and leaves them there (#143). A new simulator lists the app in the widget gallery only
+  `build/LiveUI-*.xcresult`. `make widget-ui-test` runs `WidgetUITests`, which adds the two widgets to
+  the simulator's Home Screen, taps them and leaves them there (#143). Run it when widget code changes;
+  `make live-ui-test` skips it. Each UI test stops after 15 minutes and records screenshots, not video:
+  a hung test once ran for four hours and wrote 21 GB. Give each loop in a UI test a limit
+  (convention, not enforced), and go back with `backToRoot`, which has one. A new simulator lists the app in the widget gallery only
   after a few minutes. With `MEERKAT_USERNAME` and `MEERKAT_PASSWORD` also set, live-check
   creates a token by password sign-in, uses it, revokes it and expects 401, and the live UI test
   signs in with the password and signs out. Never run either with a wrong password: Meerkat locks

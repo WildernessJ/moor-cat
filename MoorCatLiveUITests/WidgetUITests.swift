@@ -16,8 +16,8 @@ final class WidgetUITests: XCTestCase {
     func testWidgetsShowTheAppsDataAndOpenIt() throws {
         continueAfterFailure = false
         let env = ProcessInfo.processInfo.environment.filter { !$0.value.isEmpty }
-        let url = try XCTUnwrap(env["MEERKAT_URL"], "Run with make live-ui-test and MEERKAT_URL set.")
-        let token = try XCTUnwrap(env["MEERKAT_TOKEN"], "Run with make live-ui-test and MEERKAT_TOKEN set.")
+        let url = try XCTUnwrap(env["MEERKAT_URL"], "Run with make widget-ui-test and MEERKAT_URL set.")
+        let token = try XCTUnwrap(env["MEERKAT_TOKEN"], "Run with make widget-ui-test and MEERKAT_TOKEN set.")
         app.launch()
         signIn(server: url, token: token)
 
@@ -97,8 +97,8 @@ final class WidgetUITests: XCTestCase {
     func testWidgetsShowNothingAfterSignOut() throws {
         continueAfterFailure = false
         let env = ProcessInfo.processInfo.environment.filter { !$0.value.isEmpty }
-        let url = try XCTUnwrap(env["MEERKAT_URL"], "Run with make live-ui-test and MEERKAT_URL set.")
-        let token = try XCTUnwrap(env["MEERKAT_TOKEN"], "Run with make live-ui-test and MEERKAT_TOKEN set.")
+        let url = try XCTUnwrap(env["MEERKAT_URL"], "Run with make widget-ui-test and MEERKAT_URL set.")
+        let token = try XCTUnwrap(env["MEERKAT_TOKEN"], "Run with make widget-ui-test and MEERKAT_TOKEN set.")
         app.launch()
         signIn(server: url, token: token)
         addWidgets()
@@ -201,10 +201,8 @@ final class WidgetUITests: XCTestCase {
     }
 
     @MainActor private func signOut() {
-        if tabButton("Contacts").exists { tabButton("Contacts").tap() }
-        while !app.navigationBars["Contacts"].exists && app.navigationBars.buttons.firstMatch.exists {
-            app.navigationBars.buttons.element(boundBy: 0).tap()
-        }
+        selectTab("Contacts", app)
+        backToRoot("Contacts", app)
         openSettings()
         element("sign-out-button").tap()
         XCTAssertTrue(app.textFields["server-field"].waitForExistence(timeout: 5), "sign-in form after sign-out")

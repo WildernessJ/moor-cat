@@ -3,7 +3,7 @@ PROJECT := MoorCat.xcodeproj
 SCHEME  := MoorCat
 SIM     ?= iPhone 17
 .DEFAULT_GOAL := help
-.PHONY: help hooks build device testflight test-build test live-check live-check-build live-ui-test screenshots seed-dev
+.PHONY: help hooks build device testflight test-build test live-check live-check-build live-ui-test widget-ui-test screenshots seed-dev
 
 help: ## List available targets
 	@grep -E '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*## "}{printf "  %-16s %s\n",$$1,$$2}'
@@ -43,15 +43,26 @@ live-check: ## Compare derived relationships, job order, notes, activities, remi
 seed-dev: ## Fill an empty account with made-up test data (MEERKAT_URL, MEERKAT_TOKEN, SEED_CONTACTS)
 	scripts/seed-dev.sh
 
-live-ui-test: ## Drive the app against a real server (MEERKAT_URL, MEERKAT_TOKEN; MEERKAT_USERNAME and MEERKAT_PASSWORD add a password sign-in, and with MEERKAT_ALLOW_WRITES=1 a password change and back; MEERKAT_ALLOW_WRITES=1 adds and completes a test reminder and adds and deletes two test activities, one with no people, and a relationship with a new contact, on Meerkat 2.0 a contact with the 2.0 fields and a life event, and changes the field settings and puts them back)
+# Stops a hung UI test after 15 minutes. The longest one takes about 10.
+UI_TEST_TIMEOUT := -test-timeouts-enabled YES -default-test-execution-time-allowance 900 -maximum-test-execution-time-allowance 900
+
+# $(1): the scheme. $(2): the start of the result bundle's name.
+define run-live-ui
 	@test -n "$$MEERKAT_URL" && test -n "$$MEERKAT_TOKEN" || \
-	  { echo "live-ui-test: set MEERKAT_URL and MEERKAT_TOKEN in the environment" >&2; exit 2; }
+	  { echo "$@: set MEERKAT_URL and MEERKAT_TOKEN in the environment" >&2; exit 2; }
 	scripts/check-typetext.sh
 	TEST_RUNNER_MEERKAT_URL="$$MEERKAT_URL" TEST_RUNNER_MEERKAT_TOKEN="$$MEERKAT_TOKEN" \
 	  TEST_RUNNER_MEERKAT_USERNAME="$$MEERKAT_USERNAME" TEST_RUNNER_MEERKAT_PASSWORD="$$MEERKAT_PASSWORD" \
 	  TEST_RUNNER_MEERKAT_ALLOW_WRITES="$$MEERKAT_ALLOW_WRITES" \
-	  xcodebuild -project $(PROJECT) -scheme MoorCatLiveUI -destination 'platform=iOS Simulator,name=$(SIM)' \
-	  -resultBundlePath build/LiveUI-$$(date +%Y%m%d-%H%M%S).xcresult test CODE_SIGN_IDENTITY=-
+	  xcodebuild -project $(PROJECT) -scheme $(1) -destination 'platform=iOS Simulator,name=$(SIM)' \
+	  -resultBundlePath build/$(2)-$$(date +%Y%m%d-%H%M%S).xcresult $(UI_TEST_TIMEOUT) test CODE_SIGN_IDENTITY=-
+endef
+
+live-ui-test: ## Drive the app against a real server (MEERKAT_URL, MEERKAT_TOKEN; MEERKAT_USERNAME and MEERKAT_PASSWORD add a password sign-in, and with MEERKAT_ALLOW_WRITES=1 a password change and back; MEERKAT_ALLOW_WRITES=1 adds and completes a test reminder and adds and deletes two test activities, one with no people, and a relationship with a new contact, on Meerkat 2.0 a contact with the 2.0 fields and a life event, and changes the field settings and puts them back)
+	$(call run-live-ui,MoorCatLiveUI,LiveUI)
+
+widget-ui-test: ## Drive the Home Screen widgets against a real server (MEERKAT_URL, MEERKAT_TOKEN). Run it when widget code changes
+	$(call run-live-ui,MoorCatWidgetUI,WidgetUI)
 
 screenshots: ## Take the App Store screenshots into build/AppStoreShots (MEERKAT_URL, MEERKAT_TOKEN of the seeded dev server)
 	scripts/check-typetext.sh

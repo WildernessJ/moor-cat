@@ -31,6 +31,32 @@ extension XCTestCase {
         app.descendants(matching: .any).matching(identifier: identifier).firstMatch
     }
 
+    /// Taps the tab only when it isn't selected. A tap made while the app still comes back from the Home
+    /// Screen can land somewhere else.
+    @MainActor
+    func selectTab(_ title: String, _ app: XCUIApplication) {
+        let tab = app.tabBars.buttons[title]
+        guard tab.exists else { return }
+        let selected = NSPredicate(format: "isSelected == true")
+        for _ in 0..<3 where !tab.isSelected {
+            tab.tap()
+            _ = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: selected, object: tab)], timeout: 3)
+        }
+        XCTAssertTrue(tab.isSelected, "the \(title) tab is selected")
+    }
+
+    /// Goes back to the tab's first page. It stops at any page with the Settings button: that is a first
+    /// page, and its first bar button can open Settings.
+    @MainActor
+    func backToRoot(_ title: String, _ app: XCUIApplication) {
+        let root = app.navigationBars[title]
+        let gear = app.navigationBars.buttons["settings-button"]
+        for _ in 0..<5 where !root.exists && !gear.exists && app.navigationBars.buttons.firstMatch.exists {
+            app.navigationBars.buttons.element(boundBy: 0).tap()
+        }
+        XCTAssertTrue(root.waitForExistence(timeout: 5), "back on the first page of \(title)")
+    }
+
     @MainActor
     func setTimeline(_ on: Bool, _ app: XCUIApplication) {
         app.buttons["settings-button"].tap()

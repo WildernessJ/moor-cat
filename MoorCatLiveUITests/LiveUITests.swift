@@ -1284,22 +1284,11 @@ final class LiveUITests: XCTestCase {
     }
 
     @MainActor
-    private func backToRoot(_ title: String, _ app: XCUIApplication) {
-        while !app.navigationBars[title].exists && app.navigationBars.buttons.firstMatch.exists {
-            app.navigationBars.buttons.element(boundBy: 0).tap()
-        }
-    }
-
-    @MainActor
     private func signOut(_ app: XCUIApplication) {
         // A relaunch can restore another tab, which has no Settings button.
-        let contactsTab = app.tabBars.buttons["Contacts"]
-        if contactsTab.exists { contactsTab.tap() }
-        let settings = app.buttons["settings-button"]
-        while !settings.exists && app.navigationBars.buttons.firstMatch.exists {
-            app.navigationBars.buttons.element(boundBy: 0).tap()
-        }
-        settings.tap()
+        selectTab("Contacts", app)
+        backToRoot("Contacts", app)
+        app.buttons["settings-button"].tap()
         let signOut = app.buttons["sign-out-button"]
         XCTAssertTrue(signOut.waitForExistence(timeout: 3), "Sign Out in Settings")
         signOut.tap()

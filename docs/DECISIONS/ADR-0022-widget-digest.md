@@ -96,7 +96,7 @@ the phone is locked, by the user's settings.
 - `WidgetPublisherTests` checks that a sign-out leaves no key and no file, also when a refresh or an
   edit finishes later.
 - `WidgetKeychainTests` checks that the credential item is not in the App Group.
-- `WidgetUITests` (in `make live-ui-test`) adds the widgets to a simulator's Home Screen and taps them.
+- `WidgetUITests` (`make widget-ui-test`) adds the widgets to a simulator's Home Screen and taps them.
 - That the extension compiles no network or credential code is a convention, not enforced:
   `project.yml` lists its files.
 
