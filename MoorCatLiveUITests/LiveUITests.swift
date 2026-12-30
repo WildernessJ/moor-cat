@@ -686,6 +686,113 @@ final class LiveUITests: XCTestCase {
         attach("r6 deleted")
     }
 
+    /// #176: a menu that closes while a text field has the keyboard must not scroll the editor back to
+    /// that field. It opens new records and cancels them, so it writes nothing.
+    @MainActor
+    func testEditorMenusKeepTheirPlace() throws {
+        let env = ProcessInfo.processInfo.environment.filter { !$0.value.isEmpty }
+        let url = try XCTUnwrap(env["MEERKAT_URL"], "Run with make live-ui-test and MEERKAT_URL set.")
+        let token = try XCTUnwrap(env["MEERKAT_TOKEN"], "Run with make live-ui-test and MEERKAT_TOKEN set.")
+
+        let app = XCUIApplication()
+        app.launch()
+        let serverField = app.textFields["server-field"]
+        if !serverField.waitForExistence(timeout: 5) {
+            signOut(app)
+            XCTAssertTrue(serverField.waitForExistence(timeout: 5), "sign-in form after sign-out")
+        }
+        replaceText(in: serverField, with: url)
+        app.buttons["sign-in-method-button"].tap()
+        paste(token, into: app.secureTextFields["token-field"], app)
+        tapSignIn(server: url, app)
+        let rows = app.descendants(matching: .any).matching(identifier: "contact-row")
+        XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 60), "contact list loaded")
+        guard rows.firstMatch.exists else { return }
+
+        /// Drags the form by a part of the screen's height, clear of the keyboard. Down shows later rows.
+        func drag(down: Bool) {
+            let low = app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.45))
+            let high = app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.25))
+            (down ? low : high).press(forDuration: 0.05, thenDragTo: down ? high : low, withVelocity: .slow,
+                                      thenHoldForDuration: 0.2)
+        }
+        func inReach(_ element: XCUIElement) -> Bool {
+            guard element.exists && element.isHittable else { return false }
+            let keyboard = app.keyboards.firstMatch
+            return !keyboard.exists || element.frame.maxY < keyboard.frame.minY - 60
+        }
+        func reach(_ element: XCUIElement, down: Bool, _ what: String) {
+            for _ in 0..<25 where !inReach(element) { drag(down: down) }
+            XCTAssertTrue(inReach(element), what)
+        }
+        func open(_ add: XCUIElement, _ editor: String) {
+            backToRoot("Contacts", app)
+            rows.firstMatch.tap()
+            for _ in 0..<25 where !(add.exists && add.isHittable) { app.collectionViews.firstMatch.swipeUp(velocity: .slow) }
+            XCTAssertTrue(add.isHittable, "\(editor): the Add button on the contact page")
+            add.tap()
+            XCTAssertTrue(app.buttons["Cancel"].waitForExistence(timeout: 5), "\(editor): the editor opened")
+        }
+        func check(_ editor: String, focus field: XCUIElement, down: Bool, menu: XCUIElement, choose: String) {
+            reach(field, down: !down, "\(editor): the text field")
+            field.tap()
+            XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 3), "\(editor): the keyboard is up")
+            reach(menu, down: down, "\(editor): the menu")
+            drag(down: down)
+            if !inReach(menu) { drag(down: !down) }
+            let before = menu.frame.minY
+            attach("\(editor) before")
+            menu.tap()
+            let choice = app.buttons[choose].firstMatch
+            XCTAssertTrue(choice.waitForHittable(timeout: 3), "\(editor): \(choose) in the menu")
+            guard choice.exists else { return }
+            choice.tap()
+            // The jump is animated.
+            _ = XCTWaiter.wait(for: [expectation(description: "the form settles")], timeout: 1.5)
+            attach("\(editor) after")
+            XCTAssertTrue(menu.exists, "\(editor): the menu is still on the screen")
+            if menu.exists {
+                XCTAssertEqual(menu.frame.minY, before, accuracy: 30, "\(editor): the form stays where it was")
+            }
+        }
+        func cancel() {
+            app.buttons["Cancel"].tap()
+            XCTAssertTrue(app.buttons["Cancel"].waitForNonExistence(timeout: 5), "Cancel closes the editor")
+        }
+        let year = Calendar(identifier: .gregorian).component(.year, from: .now)
+
+        open(app.buttons["relationship-add"], "Relationship")
+        let start = app.buttons["relationship-start-add"]
+        for _ in 0..<8 where !start.exists { drag(down: true) }
+        // Meerkat 1.8.0 has no dates on a relationship and no gifts.
+        let isVersion2 = start.exists
+        if isVersion2 {
+            reach(start, down: true, "Relationship: Add Start Date")
+            start.tap()
+            let yearMenu = app.buttons.matching(identifier: "relationship-start").firstMatch
+            check("Relationship", focus: detail("relationship-editor-label", app), down: true,
+                  menu: yearMenu, choose: String(year - 1))
+        }
+        cancel()
+
+        open(app.buttons["job-add"], "Job")
+        reach(app.buttons["job-start-add"], down: true, "Job: Add Start Date")
+        app.buttons["job-start-add"].tap()
+        check("Job, field above", focus: detail("job-editor-organization", app), down: true,
+              menu: app.buttons.matching(identifier: "job-start").firstMatch, choose: String(year - 1))
+        check("Job, field below", focus: detail("job-editor-notes", app), down: false,
+              menu: app.buttons.matching(identifier: "job-start").firstMatch, choose: String(year - 2))
+        cancel()
+
+        guard isVersion2 else { return }
+        open(app.buttons["gift-add"], "Gift")
+        reach(app.buttons["gift-date-add"], down: true, "Gift: Add Date")
+        app.buttons["gift-date-add"].tap()
+        check("Gift", focus: detail("gift-editor-title", app), down: true,
+              menu: app.buttons.matching(identifier: "gift-date").firstMatch, choose: String(year - 1))
+        cancel()
+    }
+
     /// #161: Hide Empty Fields changes a contact page, and a custom field is added, renamed and
     /// removed. Each setting goes back, so a passing run leaves the account as it was.
     @MainActor

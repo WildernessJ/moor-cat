@@ -93,6 +93,8 @@ struct GiftEditorSheet: View {
                 }
             }
         }
+        // With the keyboard still up, a menu closes and the form jumps back to the focused field (#176).
+        .scrollDismissesKeyboard(.immediately)
         .disabled(!editor.isEditable)
     }
 
