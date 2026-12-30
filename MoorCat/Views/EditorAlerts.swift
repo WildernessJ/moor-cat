@@ -16,6 +16,12 @@ extension View {
         modifier(ArchiveAlertModifier(archiver: archiver, closed: closed))
     }
 
+    /// The alert after a delete of a deceased contact's reminders that didn't land. `closed` runs when
+    /// it goes away.
+    func reminderDeletionAlert(_ deleter: ReminderDeleter?, closed: @escaping () -> Void) -> some View {
+        modifier(ReminderDeletionAlertModifier(deleter: deleter, closed: closed))
+    }
+
     /// The alert after a field settings change that didn't land.
     func fieldSettingsAlert(_ editor: FieldSettingsEditor?) -> some View {
         modifier(FieldSettingsAlertModifier(editor: editor))
@@ -304,6 +310,63 @@ private struct ArchiveAlertModifier: ViewModifier {
     }
 }
 
+private struct ReminderDeletionAlertModifier: ViewModifier {
+    let deleter: ReminderDeleter?
+    let closed: () -> Void
+
+    func body(content: Content) -> some View {
+        let failure: ReminderDeletionFailure? = if case .failed(let failure, let left)? = deleter?.phase {
+            ReminderDeletionFailure(failure: failure, left: left)
+        } else {
+            nil
+        }
+        content.alert(failure?.title ?? "", isPresented: shown, presenting: failure) { failure in
+            if failure.failure.canResend, let deleter {
+                Button("Try Again") { Task { await deleter.delete(failure.left) } }
+                Button("Cancel", role: .cancel) {}
+            } else {
+                Button("OK", role: .cancel) {}
+            }
+        } message: { failure in
+            Text(failure.message)
+        }
+    }
+
+    private var shown: Binding<Bool> {
+        Binding(get: { if case .failed? = deleter?.phase { true } else { false } },
+                set: { if !$0 { deleter?.dismiss(); closed() } })
+    }
+}
+
+/// What `ReminderDeletionAlertModifier` shows for one failure.
+@MainActor private struct ReminderDeletionFailure {
+    let failure: SendFailure
+    let left: Set<UInt>
+
+    var title: String {
+        let reminders = left.count == 1 ? "1 Reminder" : "\(left.count) Reminders"
+        return switch failure {
+        case .gone: "Not Found"
+        case .rejected, .notSaved: "\(reminders) Not Deleted"
+        case .outcomeUnknown: "\(reminders) Maybe Not Deleted"
+        }
+    }
+
+    var message: String {
+        switch failure {
+        case .gone:
+            "This contact was deleted on the server."
+        case .rejected(let reason):
+            "The server refused: \(reason)"
+        case .notSaved(let error):
+            AppModel.message(for: error)
+        case .outcomeUnknown(let error):
+            "Moor Cat can't tell whether the server deleted a reminder. Try Again checks first. "
+                + AppModel.message(for: error)
+        }
+    }
+}
+
 private struct FieldSettingsAlertModifier: ViewModifier {
     let editor: FieldSettingsEditor?
 
@@ -495,9 +558,7 @@ private struct BirthdayReminderAlertModifier: ViewModifier {
         content.alert(alert?.title ?? "", isPresented: shown, presenting: alert) { alert in
             switch alert {
             case .failed, .outcomeUnknown:
-                Button("Try Again") {
-                    if let writer { Task { await writer.retry(alert.action) } }
-                }
+                Button("Try Again") { writer?.retry(alert.action) }
                 Button("Cancel", role: .cancel) {}
             case .changed, .rejected:
                 Button("OK", role: .cancel) {}

@@ -21,6 +21,12 @@ struct ContactView: View {
     @State private var confirmingPhotoRemoval = false
     @State private var photoUpload: PhotoUploader?
     @State private var birthdayReminder: BirthdayReminderWriter?
+    @State private var savedEditor: RecordEditor<ContactResource>?
+    /// The saved editor of a contact now deceased, from when its sheet has closed until the page offers
+    /// to delete the reminders.
+    @State private var closedEditor: RecordEditor<ContactResource>?
+    @State private var reminderOffer: ReminderDeletionOffer?
+    @State private var reminderDeleter: ReminderDeleter?
     @State private var archiver: ContactArchiver?
     @State private var confirmingArchive = false
     @State private var reminderHistory: ReminderHistory?
@@ -36,9 +42,22 @@ struct ContactView: View {
     var body: some View {
         content
             // Outside `content`, so the sheet stays up while a delete lands, then the page closes.
-            .sheet(item: $contactEditor, onDismiss: { if model.directory.person(id) == nil { dismiss() } }) {
-                editor in ContactEditorSheet(editor: editor) { _, _ in followBirthday(after: editor) }
+            .sheet(item: $contactEditor, onDismiss: contactEditorClosed) { editor in
+                ContactEditorSheet(editor: editor) { _, _ in
+                    followBirthday(after: editor)
+                    savedEditor = editor
+                }
             }
+            .onChange(of: canOfferReminders) { _, can in if can { offerReminders() } }
+            // An alert, not a confirmation dialog: iOS 26 and later point a dialog at the view it is
+            // attached to, and no view on the page is what this question is about.
+            .alert(reminderOffer?.title ?? "", isPresented: offersReminders, presenting: reminderOffer) { offer in
+                Button("Delete", role: .destructive) { deleteReminders(offer) }
+                    .accessibilityIdentifier("contact-reminders-delete")
+                Button("Keep", role: .cancel) {}
+                    .accessibilityIdentifier("contact-reminders-keep")
+            }
+            .reminderDeletionAlert(reminderDeleter) { if model.directory.person(id) == nil { dismiss() } }
             // Outside `content` too: after a 404 the contact leaves the snapshot, and the page closes
             // when the alert does.
             .archiveAlert(archiver) { if model.directory.person(id) == nil { dismiss() } }
@@ -132,11 +151,14 @@ struct ContactView: View {
                     Section { archiveButton(page.person) }
                 }
             }
+            // On the list and not around the alerts: a disabled alert button does nothing.
+            .disabled(opensNoEditor)
             .navigationTitle(page.person.displayName)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 if model.canEdit {
                     Button("Edit") { contactEditor = model.editor(.existing(id)) }
+                        .disabled(opensNoEditor)
                         .accessibilityIdentifier("contact-edit")
                 }
             }
@@ -200,7 +222,7 @@ struct ContactView: View {
                 Text(person.displayName)
                     .font(.title2.bold())
                 if let birthday {
-                    Label(birthday.formatted(), systemImage: "gift")
+                    Label(birthday.formatted(ageOn: person.ageReference), systemImage: "gift")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                 }
@@ -293,6 +315,38 @@ struct ContactView: View {
     private func followBirthday(after editor: RecordEditor<ContactResource>) {
         guard let change = editor.birthdayChange, let writer = birthdayReminderWriter() else { return }
         Task { await writer.follow(change) }
+    }
+
+    /// While the offer waits or the reminders go. The offer, or the alert of a failed delete, would close
+    /// an editor opened meanwhile, and its draft would be lost (seen on iOS 27.2).
+    private var opensNoEditor: Bool { closedEditor != nil || reminderDeleter?.isBusy == true }
+
+    private func contactEditorClosed() {
+        if model.directory.person(id) == nil { return dismiss() }
+        if savedEditor?.reminderDeletionOffer(in: model.directory) != nil { closedEditor = savedEditor }
+        savedEditor = nil
+    }
+
+    /// The offer waits for the birthday follow-up of the same save and for its alert: both write the
+    /// contact's reminders, and SwiftUI drops a second alert while one is up.
+    private var canOfferReminders: Bool {
+        closedEditor != nil && birthdayReminder?.isBusy != true && birthdayReminder?.alert == nil
+    }
+
+    private func offerReminders() {
+        reminderOffer = closedEditor?.reminderDeletionOffer(in: model.directory)
+        closedEditor = nil
+    }
+
+    private var offersReminders: Binding<Bool> {
+        Binding(get: { reminderOffer != nil }, set: { if !$0 { reminderOffer = nil } })
+    }
+
+    /// In its own task, so it lands even if the page goes away.
+    private func deleteReminders(_ offer: ReminderDeletionOffer) {
+        guard let deleter = model.reminderDeleter(for: id) else { return }
+        reminderDeleter = deleter
+        Task { await deleter.delete(offer.ids) }
     }
 
     /// The busy writer, so a new action waits for it, or a new one for the account signed in now.
@@ -785,7 +839,7 @@ private struct TieRow: View {
                     .foregroundStyle(Color.secondary)
             }
             if let birthday {
-                Label(birthday.formatted(), systemImage: "gift")
+                Label(birthday.formatted(ageOn: tie.other.ageReference), systemImage: "gift")
                     .font(.footnote)
                     .foregroundStyle(Color.secondary)
             }

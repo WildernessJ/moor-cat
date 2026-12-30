@@ -136,6 +136,12 @@ struct Person: Identifiable, Hashable, Sendable {
 
     var photoKey: PhotoKey? { photo.map { .contact(id, $0) } }
 
+    var ageReference: AgeReference {
+        guard details.isDeceased else { return .today }
+        guard let date = details.deceasedDate, let year = date.year else { return .unknown }
+        return .death(CalendarDay(year, date.month, date.day))
+    }
+
     static func joined(_ parts: [String]) -> String {
         parts.map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }.joined(separator: " ")
     }
@@ -172,6 +178,14 @@ enum RelatedPerson: Hashable, Sendable {
         switch self {
         case .contact(let person): person.birthday
         case .unlinked(_, let birthday, _): birthday
+        }
+    }
+
+    /// Meerkat keeps no death on a relationship row, so an unlinked relative counts as living.
+    var ageReference: AgeReference {
+        switch self {
+        case .contact(let person): person.ageReference
+        case .unlinked: .today
         }
     }
 

@@ -26,19 +26,67 @@ import Testing
     }
 
     @Test func ageCountsCompletedYears() throws {
-        let calendar = Calendar(identifier: .gregorian)
-        func day(_ y: Int, _ m: Int, _ d: Int) -> Date {
-            calendar.date(from: DateComponents(year: y, month: m, day: d))!
-        }
         let birthday = try #require(PartialDate(meerkat: "1990-04-17"))
-        #expect(birthday.age(on: day(2026, 4, 16), calendar: calendar) == 35)
-        #expect(birthday.age(on: day(2026, 4, 17), calendar: calendar) == 36)
+        #expect(birthday.age(on: CalendarDay(2026, 4, 16)) == 35)
+        #expect(birthday.age(on: CalendarDay(2026, 4, 17)) == 36)
 
         let leapling = try #require(PartialDate(meerkat: "2000-02-29"))
-        #expect(leapling.age(on: day(2026, 2, 28), calendar: calendar) == 25)
-        #expect(leapling.age(on: day(2026, 3, 1), calendar: calendar) == 26)
+        #expect(leapling.age(on: CalendarDay(2026, 2, 28)) == 25)
+        #expect(leapling.age(on: CalendarDay(2026, 3, 1)) == 26)
 
-        #expect(PartialDate(meerkat: "--04-17")?.age(on: day(2026, 5, 1), calendar: calendar) == nil)
+        #expect(PartialDate(meerkat: "--04-17")?.age(on: CalendarDay(2026, 5, 1)) == nil)
+        #expect(birthday.age(on: CalendarDay(1990, 4, 17)) == 0)
+        #expect(birthday.age(on: CalendarDay(1990, 4, 16)) == nil, "never negative")
+    }
+}
+
+/// The birthday line of the contact page and of a relationship row.
+@Suite struct BirthdayAgeTests {
+    private static let born = PartialDate(meerkat: "1950-06-15")!
+    /// Noon, so the day is the same in every zone that the tests run in.
+    private static let now = Calendar(identifier: .gregorian)
+        .date(from: DateComponents(year: 2026, month: 12, day: 30, hour: 12))!
+
+    private func contact(deceased: Bool, on date: String = "") -> Person {
+        var ada = person(1, "Ada")
+        ada.details = ContactDetails(isDeceased: deceased, deceasedDate: PartialDate(meerkat: date))
+        return ada
+    }
+
+    private func line(_ reference: AgeReference, born: PartialDate = born) -> String {
+        born.formatted(ageOn: reference, now: Self.now)
+    }
+
+    @Test(arguments: [("2020-06-14", 69), ("2020-06-15", 70), ("2020-06-16", 70), ("1950-06-15", 0)])
+    func aDeceasedContactShowsTheAgeAtDeath(_ death: String, _ age: Int) {
+        #expect(line(contact(deceased: true, on: death).ageReference)
+            == "\(Self.born.formattedDate()) (died at age \(age))")
+    }
+
+    @Test(arguments: ["", "--06-14", "1950-06-14"])
+    func aDeathWithNoDateNoYearOrBeforeTheBirthShowsNoAge(_ death: String) {
+        #expect(line(contact(deceased: true, on: death).ageReference) == Self.born.formattedDate())
+    }
+
+    @Test func aBirthdayWithNoYearShowsNoAge() {
+        let born = PartialDate(meerkat: "--06-15")!
+        #expect(line(contact(deceased: true, on: "2020-06-14").ageReference, born: born) == born.formattedDate())
+        #expect(line(contact(deceased: false).ageReference, born: born) == born.formattedDate())
+    }
+
+    @Test func aLivingContactShowsTodaysAge() {
+        #expect(line(contact(deceased: false).ageReference) == "\(Self.born.formattedDate()) (age 76)")
+        #expect(line(contact(deceased: false, on: "2020-06-14").ageReference)
+            == "\(Self.born.formattedDate()) (age 76)", "a leftover date of death counts only with the flag")
+        let unborn = PartialDate(meerkat: "2027-01-01")!
+        #expect(line(.today, born: unborn) == unborn.formattedDate())
+    }
+
+    @Test func aRelativeCountsAsDeceasedOnlyWhenLinkedToADeceasedContact() {
+        let linked = RelatedPerson.contact(contact(deceased: true, on: "2020-06-14"))
+        #expect(line(linked.ageReference) == "\(Self.born.formattedDate()) (died at age 69)")
+        let unlinked = RelatedPerson.unlinked(name: "Bob", birthday: Self.born)
+        #expect(line(unlinked.ageReference) == "\(Self.born.formattedDate()) (age 76)")
     }
 }
 

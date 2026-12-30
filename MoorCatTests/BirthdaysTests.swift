@@ -163,13 +163,8 @@ import Testing
         let entry = try #require(entries(snap, CalendarDay(2027, 2, 20)).first)
         #expect(entry.date == CalendarDay(2027, 3, 1))
         #expect(entry.turning == 27)
-        var utc = Calendar(identifier: .gregorian)
-        utc.timeZone = .gmt
-        func instant(_ day: CalendarDay) -> Date {
-            utc.date(from: DateComponents(year: day.year, month: day.month, day: day.day))!
-        }
-        #expect(entry.birthday.age(on: instant(entry.date), calendar: utc) == entry.turning)
-        #expect(entry.birthday.age(on: instant(CalendarDay(2027, 2, 28)), calendar: utc) == 26)
+        #expect(entry.birthday.age(on: entry.date) == entry.turning)
+        #expect(entry.birthday.age(on: CalendarDay(2027, 2, 28)) == 26)
     }
 
     @Test func sameDayOrdersByNameThenContactsThenId() {

@@ -46,18 +46,26 @@ struct PartialDate: Hashable, Sendable {
         return String(format: "%04d-", year) + monthDay
     }
 
-    func age(on date: Date, calendar: Calendar) -> Int? {
+    /// Completed years on `date`; nil when the year is unknown or `date` is before this date.
+    func age(on date: CalendarDay) -> Int? {
         guard let year else { return nil }
-        let today = calendar.dateComponents([.year, .month, .day], from: date)
-        guard let y = today.year, let m = today.month, let d = today.day else { return nil }
-        let reached = (m, d) >= (month, day)
-        return y - year - (reached ? 0 : 1)
+        let reached = (date.month, date.day) >= (month, day)
+        let age = date.year - year - (reached ? 0 : 1)
+        return age >= 0 ? age : nil
     }
+}
+
+/// The day to which a person's age counts.
+enum AgeReference: Hashable, Sendable {
+    case today
+    case death(CalendarDay)
+    /// Deceased, with no date of death or one with no year.
+    case unknown
 }
 
 extension PartialDate {
     /// The first day on or after `today` this date is celebrated. A Feb 29 birthday falls on
-    /// Mar 1 in a common year, the day `age(on:calendar:)` counts the year as reached.
+    /// Mar 1 in a common year, the day `age(on:)` counts the year as reached.
     func nextOccurrence(onOrAfter today: CalendarDay) -> CalendarDay {
         func on(_ year: Int) -> CalendarDay {
             day <= daysIn(month: month, year: year) ? CalendarDay(year, month, day) : CalendarDay(year, month + 1, 1)

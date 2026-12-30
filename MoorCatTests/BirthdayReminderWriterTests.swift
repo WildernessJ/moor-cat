@@ -120,7 +120,7 @@ private func writes(_ requests: [URLRequest]) -> [String] {
         #expect(writer.alert == .failed(.unreachable(.notConnectedToInternet), .remove(birthday: july4)))
         #expect(server.reminder(7) != nil)
 
-        await writer.retry(try #require(writer.alert).action)
+        await writer.retry(try #require(writer.alert).action).value
 
         #expect(writer.alert == nil)
         #expect(server.reminder(7) == nil)
@@ -144,7 +144,9 @@ private func writes(_ requests: [URLRequest]) -> [String] {
         let shown = try #require(writer.alert)
         writer.alert = nil
 
-        await writer.retry(shown.action)
+        let again = writer.retry(shown.action)
+        #expect(writer.isBusy, "the page's next question waits for it")
+        await again.value
 
         #expect(server.reminder(7) == nil)
         #expect(reminders(of: alice, in: model).isEmpty)
@@ -374,7 +376,7 @@ private let grace = ContactID(rawValue: 4)
         #expect(server.contact(4) != nil && model.directory.person(grace) != nil)
         #expect(server.writes == ["POST /api/v1/contacts", "POST /api/v1/contacts/4/reminders"])
 
-        await writer.retry(try #require(writer.alert).action)
+        await writer.retry(try #require(writer.alert).action).value
 
         #expect(writer.alert == nil)
         #expect(reminders(of: grace, in: model).count == 1)
