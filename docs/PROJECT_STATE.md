@@ -1,6 +1,6 @@
 # Project State — Moor Cat
 
-_Last updated: 2026-12-29_
+_Last updated: 2026-12-30_
 
 ## Live now
 - 1.0.0 is Waiting for Review (submitted 2026-12-20, checked 2026-12-27): build
@@ -16,7 +16,8 @@ _Last updated: 2026-12-29_
   (0 mismatches) and the four live UI tests; on 1.8.0, the family UI test.
 - The repo is public (2026-12-19). CI (`.github/workflows/test.yml`, `xcode-27` runner, Xcode
   27.3, XcodeGen 2.49.1) runs project drift, `make test-build` and `make test` on each pull request
-  and push to `main`. Ruleset "Main": pull request, squash only, `test` required; the repository
+  and each push to `main` that changes more than docs. GitHub often gives it no runner; then
+  `make ci-local PR=<number>` runs the same steps on the Mac (PR #185, ADR-0027). Ruleset "Main": pull request, squash only, `test` required; the repository
   admin bypasses it, so checkpoint commits go straight to `main` (convention, not enforced).
 - Issues (ADR-0018): route labels `pstack` and `session`, milestones `1.0`, `1.1`, `1.2` and `Later`.
 - In 1.0, each checked by Jason on the phone: browse, edit and the offline snapshot (format 13);
@@ -40,29 +41,30 @@ _Last updated: 2026-12-29_
   screen in Settings that restores a contact, deletes it for good or empties the trash; life events
   (#151, PR #179, ADR-0025) and gifts (#153, PR #181), each shown, added, edited and deleted on the contact
   page, offline reading included; photos of notes and activities (#173, PR #182, ADR-0026), shown on the
-  contact page, the Journal tab and the Activities tab, and added, replaced and removed in the editors.
+  contact page, the Journal tab and the Activities tab, and added, replaced and removed in the editors;
+  Remove Photo for a profile photo (#114, PR #184); and the relationship, job and gift editors stay in
+  place when a menu closes (#176, PR #183).
   Snapshot format 18.
 - Supported Meerkat: 1.8.0 and later (ADR-0012). The latest release is 2.0.1. API references:
   `docs/meerkat-api-1.8.0.md` and `docs/meerkat-api-2.0.1.md`.
 - Meerkat 2.0.1 test server: a throwaway container with 68 made-up contacts, 7 gifts, 6 life events and 3
   photos on notes and activities (`CLAUDE.local.md`). 2026-12-29, with #173: live-check with writes and a
   read-only one, 0 mismatches; the live UI suite with writes passed, but for the birthday step of #175 and
-  the password test (no password set).
+  the password test (no password set). 2026-12-30, with #114: live-check, write checks only, and
+  `testMeerkat2Fields` passed; `testEditorMenusKeepTheirPlace` (#176) passed there and on the dev server.
 - Upstream `main` test server (ADR-0019; access in `CLAUDE.local.md`): runs `main` at `8f12585`,
   rebuilt by hand 2026-12-23. The app works with it since #150; build 1.0.0 cannot refresh against
   it. Read-only live-check 2026-12-23: 1,009 contacts, 0 mismatches.
 - Jason's own server: upgraded from 1.8.0 to 2.0.1 on 2026-12-28. Read-only live-check after it: 118
   contacts, 0 mismatches. The rollback steps are in `CLAUDE.local.md`.
 - Dev server (#32, 1.8.0): 1,010 contacts. 2026-12-29, with #152: live-check with writes, 0 mismatches.
-  With #151, #153 and #173 only the write checks were run (`MEERKAT_WRITES_ONLY=1`): all passed.
+  With #151, #153, #173 and #114 only the write checks were run (`MEERKAT_WRITES_ONLY=1`): all passed.
   2026-12-28, with #85: `LiveUITests` with writes passed. The widget tests last passed there after #143.
 
 ## Next up
 Jason, 2026-12-28: build 1.2 (Meerkat 2.0). If 1.0.0 still waits for App Review when 1.2 is ready,
 1.2 replaces it (ADR-0024). Do the groups in order.
-1. Rest of 1.2: `[session]` #176 a menu can scroll an editor back to the focused field, `[session]` #114
-   remove a profile photo, `[pstack]` #145 device sign-in, `[pstack]`
-   #154 smaller parity items. Then the 1.2 release: screenshots, signed build, App Review.
+1. Rest of 1.2: `[pstack]` #145 device sign-in, `[pstack]` #154 smaller parity items. Then the 1.2 release: screenshots, signed build, App Review.
 2. iOS integration (Later): `[pstack]` #142 App Intents first (they can run in the app's own process,
    so they may not need the widgets' App Group, ADR-0022); then `[pstack]` #140 Spotlight and
    `[session]` #141 share a contact card.
@@ -94,6 +96,10 @@ Jason, 2026-12-28: build 1.2 (Meerkat 2.0). If 1.0.0 still waits for App Review 
   photo from the camera too), replace, remove, the full-screen view with pinch zoom, a photo offline, both
   contact page layouts, large text and VoiceOver. It needs a new build. After the photo picker closes, the
   keyboard can come back over the preview (not filed).
+- Remove Photo (#114), not checked by Jason on the phone: tap a contact's photo, then Choose Photo and
+  Remove Photo, large text and VoiceOver. It needs a new build. Its failure alert was never seen on screen.
+- The editors' scroll fix (#176), not checked by Jason on the phone: any scroll now closes the keyboard in
+  the relationship, job and gift editors. It needs a new build.
 - UI tests after #180: `make live-ui-test` ran with the new limits (#173). Of the widget tests, only the
   sign-out one did; `make screenshots` was only compiled. In a UI test the app still writes
   about 1 MB of console log each second into the result bundle (not filed).
