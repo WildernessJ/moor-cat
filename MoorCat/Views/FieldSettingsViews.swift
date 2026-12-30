@@ -224,7 +224,7 @@ struct SelfContactSection: View {
         } header: {
             Text("Me")
         } footer: {
-            Text("The contact that represents you gets a “Me” badge and is left out of Meerkat's birthday suggestions.")
+            Text("The contact that represents you gets a “Me” badge, and its birthday is left out of the upcoming birthdays.")
         }
     }
 
@@ -237,5 +237,125 @@ struct SelfContactSection: View {
         Binding(get: { Set(model.fieldSettings.selfContact.map { [$0] } ?? []) }, set: { chosen in
             if let id = chosen.first { model.fieldSettingsEditor?.change(.selfContact(id)) }
         })
+    }
+}
+
+/// The link in Settings to the birthday filter, from Meerkat 2.0.
+struct BirthdayFilterSection: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let filter = model.fieldSettings.birthdayFilter
+        Section {
+            NavigationLink {
+                BirthdayFilterView(saved: filter)
+            } label: {
+                LabeledContent("Birthday Filter", value: filter.label)
+            }
+            .accessibilityIdentifier("settings-birthday-filter")
+        } header: {
+            Text("Birthdays")
+        } footer: {
+            Text("Whose birthdays are on the Birthdays tab and in the widget.")
+        }
+    }
+}
+
+/// The three modes, then the circles. A mode needs a circle, so the choices wait in a draft for Save.
+struct BirthdayFilterView: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    @State private var draft: BirthdayFilterDraft
+
+    init(saved: BirthdayFilter) {
+        _draft = State(initialValue: BirthdayFilterDraft(saved))
+    }
+
+    var body: some View {
+        let saved = model.fieldSettings.birthdayFilter
+        Form {
+            Section {
+                ForEach(BirthdayFilterDraft.Mode.allCases, id: \.self) { mode in
+                    CheckmarkRow(title: mode.title, isOn: draft.mode == mode) { draft.mode = mode }
+                        .accessibilityIdentifier("birthday-filter-\(mode)")
+                }
+            } footer: {
+                Text("The filter belongs to your Meerkat account. It also changes the birthdays in the web app and in "
+                    + "Meerkat's reminder email. Relatives who are not contacts are always listed.")
+            }
+            if draft.mode != .all {
+                let choices = draft.choices(inUse: model.directory.circles, saved: saved)
+                Section {
+                    ForEach(choices, id: \.self) { choice in
+                        CheckmarkRow(title: choice.circle,
+                                     caption: choice.isInUse ? nil : "No contact in your list has this circle.",
+                                     isOn: draft.isChosen(choice.circle)) { draft.toggle(choice.circle) }
+                            .accessibilityIdentifier("birthday-filter-circle")
+                    }
+                } header: {
+                    Text("Circles")
+                } footer: {
+                    if choices.isEmpty {
+                        Text("None of your contacts has a circle.")
+                    } else if draft.filter == nil {
+                        Text("Choose at least one circle.")
+                    }
+                }
+            }
+        }
+        .navigationTitle("Birthday Filter")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .confirmationAction) {
+                Button("Save") {
+                    guard let filter = draft.filter else { return }
+                    model.fieldSettingsEditor?.change(.birthdayFilter(filter))
+                    dismiss()
+                }
+                .disabled(draft.filter == nil || draft.filter == saved)
+                .accessibilityIdentifier("birthday-filter-save")
+            }
+        }
+    }
+}
+
+private extension BirthdayFilterDraft.Mode {
+    var title: String {
+        switch self {
+        case .all: "All Contacts"
+        case .only: "Only These Circles"
+        case .except: "All Except These Circles"
+        }
+    }
+}
+
+/// A choice in a `Form`. A tap anywhere on the row makes it.
+private struct CheckmarkRow: View {
+    let title: String
+    var caption: String?
+    let isOn: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).foregroundStyle(Color.primary)
+                    if let caption {
+                        Text(caption)
+                            .font(.subheadline)
+                            .foregroundStyle(Color.secondary)
+                    }
+                }
+                Spacer()
+                if isOn {
+                    Image(systemName: "checkmark")
+                        .foregroundStyle(.tint)
+                        .accessibilityHidden(true)
+                }
+            }
+            .contentShape(Rectangle())
+        }
+        .accessibilityAddTraits(isOn ? .isSelected : [])
     }
 }

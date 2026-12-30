@@ -95,7 +95,10 @@ struct SettingsView: View {
                         + "reminders in one list, newest first, as Meerkat's web page does.")
                 }
                 if model.canEdit { FieldSettingsSection() }
-                if model.canEdit && model.fieldSettings.release == .v2 { SelfContactSection() }
+                if model.canEdit && model.fieldSettings.release == .v2 {
+                    SelfContactSection()
+                    BirthdayFilterSection()
+                }
                 if model.hasTrash {
                     Section {
                         NavigationLink("Trash") { TrashView() }

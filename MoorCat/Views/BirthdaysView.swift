@@ -8,8 +8,12 @@ struct BirthdaysView: View {
     var body: some View {
         content
             .navigationTitle("Birthdays")
+            .navigationSubtitle(filter == .all ? "" : filter.label)
             .toolbar { SettingsButton() }
     }
+
+    /// The one that made the list, so not a change still on its way.
+    private var filter: BirthdayFilter { model.snapshot?.fieldSettings.birthdayFilter ?? .all }
 
     @ViewBuilder private var content: some View {
         if let entries = model.snapshot?.upcomingBirthdays(from: today) {
@@ -27,7 +31,10 @@ struct BirthdaysView: View {
                 }
             }
             .overlay {
-                if entries.isEmpty { ContentUnavailableView("No Birthdays", systemImage: "gift") }
+                if entries.isEmpty {
+                    ContentUnavailableView("No Birthdays", systemImage: "gift", description: filter == .all ? nil
+                        : Text("The birthday filter in Settings is “\(filter.label)”, so it can hide birthdays."))
+                }
             }
             .refreshable { await model.refresh() }
         } else {
