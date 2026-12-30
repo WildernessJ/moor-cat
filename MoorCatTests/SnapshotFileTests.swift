@@ -74,7 +74,8 @@ import Testing
                          details: Sample.fullDetails)
         let settings = FieldSettings(enabled: [.phones, .role, .isDeceased, .note],
                                      customFieldNames: ["Shirt size", "Allergies"], hidesEmpty: true, on: .v2, hiding: [.employmentHistory],
-                                     me: ContactID(rawValue: 7))
+                                     me: ContactID(rawValue: 7),
+                                     birthdays: .except(try #require(CircleNames(["Work", "Book Club"]))))
         let key = SnapshotKey(Sample.credentials)
 
         let restored = try SnapshotFile.open(
@@ -190,7 +191,7 @@ import Testing
         ])
     }
 
-    @Test(arguments: [UInt8(1), 2, 3, 4, 5, 6, 7, 17])
+    @Test(arguments: [UInt8(1), 2, 3, 4, 5, 6, 7, 18])
     func olderVersionFileLoadsAsNoCacheAndIsRemoved(_ version: UInt8) async throws {
         let key = Sample.credentials.derivedKey(info: "moorcat.snapshot.v1")
         let current = try SnapshotFile.seal(Sample.snapshot(), key: SnapshotKey(Sample.credentials))

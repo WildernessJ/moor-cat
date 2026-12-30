@@ -60,3 +60,16 @@ Unit tests check that unknown keys stay in the sent list. With `MEERKAT_ALLOW_WR
 
 - Issue #161.
 - Related ADRs: ADR-0004, ADR-0011, ADR-0016.
+
+## Addendum 2026-12-30: the birthday filter is sent whole
+
+Meerkat 2.0 has a birthday circle filter (#192): a mode and a list of circles. Meerkat refuses a mode
+with no circle, so a change of mode alone cannot be sent. The screen keeps a draft, and Save sends the
+whole filter as one change. This is alternative A, for this setting only. It drops no key that the app
+does not know, because circles are names that the user typed. A change that the web app makes between the
+last refresh and Save is lost.
+
+`GET /users/me` does not hold the filter. The refresh reads it with one more request, only on 2.0. A
+change of the filter reads `GET /users/birthday-circle-filter` instead of `/users/me`, and the other
+changes do not read it. A repeated change has the same result here too: the app sends no write when the
+server already has the same mode and circles.

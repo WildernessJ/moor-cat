@@ -512,7 +512,7 @@ import Testing
 
     @Test func nullFieldSettingsAreMeerkatsDefault() async throws {
         let server = StubServer { _ in .init(status: 200, body: Fixture.me) }
-        let settings = FieldSettings(try await server.client().storedFieldSettings())
+        let settings = FieldSettings(try await server.client().storedFieldSettings(), birthdayFilter: .all)
 
         #expect(server.requests.first?.url?.path() == "/api/v1/users/me")
         #expect(settings.enabled == Set(ContactField.allCases).subtracting([.role, .workInformation, .note]))
@@ -524,7 +524,7 @@ import Testing
         let body = Fixture.user(enabledFields: ["phones", "role", "shoe_size"],
                                 customFieldNames: ["Shirt size", "Allergies"], hideEmptyFields: true)
         let server = StubServer { _ in .init(status: 200, body: body) }
-        let settings = FieldSettings(try await server.client().storedFieldSettings())
+        let settings = FieldSettings(try await server.client().storedFieldSettings(), birthdayFilter: .all)
 
         #expect(settings.enabled == [.phones, .role])
         #expect(settings.customFieldNames == ["Shirt size", "Allergies"])
@@ -612,7 +612,7 @@ import Testing
 
     @Test func aNoteKeyDoesNothingOnMeerkat1() async throws {
         let server = StubServer { _ in .init(status: 200, body: Fixture.user(enabledFields: ["note", "phones"])) }
-        #expect(FieldSettings(try await server.client().storedFieldSettings()).enabled == [.phones])
+        #expect(FieldSettings(try await server.client().storedFieldSettings(), birthdayFilter: .all).enabled == [.phones])
     }
 
     @Test func anEmptyMeerkat1AccountKeepsTheAnniversaryField() async throws {

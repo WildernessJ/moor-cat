@@ -307,6 +307,7 @@ struct MeerkatClient: Sendable {
     /// all; the first failed request throws, so no caller gets half a snapshot.
     func snapshot() async throws(MeerkatError) -> Snapshot {
         let stored = try await storedFieldSettings()
+        let birthdayFilter = stored.release == .v2 ? try await birthdayFilter() : .all
         let contacts = try await contacts()
         let activities = try await activities()
         let journal = try await journal()
@@ -318,7 +319,8 @@ struct MeerkatClient: Sendable {
             activities: activities,
             gifts: try export.map(Self.gifts) ?? []
         )
-        return Snapshot(directory: directory, journal: journal, fieldSettings: FieldSettings(stored), fetchedAt: .now)
+        return Snapshot(directory: directory, journal: journal,
+                        fieldSettings: FieldSettings(stored, birthdayFilter: birthdayFilter), fetchedAt: .now)
     }
 
     /// Meerkat added `hide_empty_contact_fields` in 1.8.0, with no `omitempty`: every reply from
@@ -331,6 +333,12 @@ struct MeerkatClient: Sendable {
                                    customFieldNames: me.custom_field_names, hidesEmpty: hidesEmpty,
                                    hiddenTabs: me.hidden_contact_tabs ?? [],
                                    selfContact: me.self_contact_id.map { ContactID(rawValue: $0) })
+    }
+
+    /// `GET /users/birthday-circle-filter`, because `/users/me` does not hold it. Only Meerkat 2.0 has it.
+    func birthdayFilter() async throws(MeerkatError) -> BirthdayFilter {
+        let wire = try await get("users/birthday-circle-filter", query: [], as: WireCircleFilter.self)
+        return BirthdayFilter(meerkatMode: wire.mode, circles: wire.circles)
     }
 
     private func contacts() async throws(MeerkatError) -> [WireContact] {
@@ -926,6 +934,11 @@ private struct WireMe: Decodable {
     let hidden_contact_tabs: [String]?
     /// Absent before Meerkat 2.0, and null when no contact is marked.
     let self_contact_id: UInt?
+}
+
+private struct WireCircleFilter: Decodable {
+    let mode: String
+    let circles: [String]
 }
 
 private struct WireErrorEnvelope: Decodable {

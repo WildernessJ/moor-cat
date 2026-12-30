@@ -8,7 +8,9 @@ import Synchronization
 /// - Each PATCH replaces its whole setting, checks no field key, and replies with the new value.
 /// - Meerkat 2.0 also has the hidden contact page sections, where only its own keys are allowed (`pets`
 ///   stands for one that the app doesn't know), and the contact that is the user:
-///   PUT with an id, 404 for an unknown contact, and DELETE.
+///   PUT with an id, 404 for an unknown contact, and DELETE. It has the birthday filter too, which only its
+///   own GET sends: PATCH trims the circles, drops the repeats, refuses a mode with no circle, and stores
+///   none for the mode `all`.
 /// - A field key over 50 or a name over 100 code points is a `VALIDATION_ERROR` before anything is stored.
 final class FieldSettingsServer: Sendable {
     typealias Middleware = @Sendable (URLRequest, _ meerkat: (URLRequest) throws -> StubServer.Reply) throws
@@ -21,6 +23,8 @@ final class FieldSettingsServer: Sendable {
         var hidesEmpty = false
         var hiddenTabs: [String] = []
         var selfContact: Int?
+        var birthdayMode = "all"
+        var birthdayCircles: [String] = []
     }
 
     let stub: StubServer
@@ -88,6 +92,21 @@ final class FieldSettingsServer: Sendable {
                 case "DELETE users/self-contact" where stored.release == .v2:
                     stored.selfContact = nil
                     return .init(status: 200, body: Fixture.json(["self_contact_id": NSNull()]))
+                case "GET users/birthday-circle-filter" where stored.release == .v2:
+                    return .init(status: 200, body: Fixture.birthdayFilter(stored.birthdayMode, stored.birthdayCircles))
+                case "PATCH users/birthday-circle-filter" where stored.release == .v2:
+                    guard let mode = body["mode"] as? String, ["all", "include", "exclude"].contains(mode) else { return refused }
+                    var circles: [String] = []
+                    for circle in (body["circles"] as? [String] ?? []).map({ $0.trimmingCharacters(in: .whitespacesAndNewlines) })
+                    where !circle.isEmpty && !circles.contains(where: { $0.lowercased() == circle.lowercased() }) {
+                        circles.append(circle)
+                    }
+                    guard mode == "all" || !circles.isEmpty else {
+                        return .init(status: 400, body: Fixture.error("INVALID_INPUT", "Select at least one circle"))
+                    }
+                    stored.birthdayMode = mode
+                    stored.birthdayCircles = mode == "all" ? [] : circles
+                    return .init(status: 200, body: Fixture.birthdayFilter(stored.birthdayMode, stored.birthdayCircles))
                 case "GET contacts": return .init(status: 200, body: contacts)
                 case "GET activities": return .init(status: 200, body: Fixture.activities([]))
                 case "GET notes": return .init(status: 200, body: Fixture.journal([]))
