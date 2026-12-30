@@ -18,6 +18,7 @@ swiftc -swift-version 6 -warnings-as-errors -parse-as-library -O \
   "$root/MoorCat/Domain/Timeline.swift" \
   "$root/MoorCat/Domain/Reminders.swift" \
   "$root/MoorCat/Domain/LifeEvents.swift" \
+  "$root/MoorCat/Domain/Gifts.swift" \
   "$root/MoorCat/Domain/PhotoUpload.swift" \
   "$root/MoorCat/Domain/Trash.swift" \
   "$root/MoorCat/Domain/BirthdayReminder.swift" \
@@ -31,6 +32,7 @@ swiftc -swift-version 6 -warnings-as-errors -parse-as-library -O \
   "$root/MoorCat/Meerkat/RelationshipResource.swift" \
   "$root/MoorCat/Meerkat/JobResource.swift" \
   "$root/MoorCat/Meerkat/LifeEventResource.swift" \
+  "$root/MoorCat/Meerkat/GiftResource.swift" \
   "$root/MoorCat/Meerkat/ContactResource.swift" \
   "$root/MoorCat/App/BirthdayReminderWriter.swift" \
   "$root/scripts/live-check.swift" \

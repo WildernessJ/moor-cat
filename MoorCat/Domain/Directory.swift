@@ -204,6 +204,8 @@ struct ContactPage: Sendable {
     let incoming: [Tie]
     /// Newest first.
     let activities: [ActivityEntry]
+    /// Ideas first, then given, then received, each in Meerkat's order.
+    let gifts: [GiftEntry]
 }
 
 /// The contact list's order, in the menu's order. Meerkat's web app sorts by the same keys, and also
@@ -231,6 +233,8 @@ struct Directory: Sendable {
     let rows: [RelationshipRow]
     /// Each activity once, newest first.
     let activities: [Activity]
+    /// Each gift once, in Meerkat's order.
+    let gifts: [Gift]
     /// Every circle of a non-archived contact once, in display order. Built from the contacts, not
     /// `GET /contacts/circles`, which also names circles of archived and deleted contacts.
     let circles: [String]
@@ -238,13 +242,14 @@ struct Directory: Sendable {
     private let outgoingByOwner: [ContactID: [RelationshipRow]]
     private let incomingByTarget: [ContactID: [RelationshipRow]]
     private let activitiesByParticipant: [ContactID: [Activity]]
+    private let giftsByContact: [ContactID: [Gift]]
     private let sortedIDs: [ContactID]
     private let displayRank: [ContactID: Int]
     private let searchKeys: [ContactID: String]
 
-    /// Later duplicates of a contact, row or activity id win: offset paging can repeat one during
+    /// Later duplicates of a contact, row, activity or gift id win: offset paging can repeat one during
     /// a refresh.
-    init(people: [Person], rows: [RelationshipRow], activities: [Activity] = []) {
+    init(people: [Person], rows: [RelationshipRow], activities: [Activity] = [], gifts: [Gift] = []) {
         let peopleByID = Dictionary(people.map { ($0.id, $0) }, uniquingKeysWith: { _, last in last })
         var seenRows = Set<UInt>()
         let rows = Array(rows.reversed().filter { seenRows.insert($0.id).inserted }.reversed())
@@ -267,6 +272,13 @@ struct Directory: Sendable {
             }
         }
         self.activitiesByParticipant = activitiesByParticipant
+        let gifts = Dictionary(gifts.map { ($0.id, $0) }, uniquingKeysWith: { _, last in last }).values.newestFirst()
+        self.gifts = gifts
+        var giftsByContact: [ContactID: [Gift]] = [:]
+        for gift in gifts {
+            for contact in gift.contacts { giftsByContact[contact, default: []].append(gift) }
+        }
+        self.giftsByContact = giftsByContact
         let sortedIDs = peopleByID.values.sorted { a, b in
             switch a.sortName.localizedStandardCompare(b.sortName) {
             case .orderedAscending: true
@@ -340,7 +352,9 @@ struct Directory: Sendable {
                     period: row.period)
             }
         let activities = (activitiesByParticipant[id] ?? []).map { entry($0, excluding: id) }
-        return ContactPage(person: person, outgoing: outgoing, incoming: incoming, activities: activities)
+        let gifts = Dictionary(grouping: giftsByContact[id] ?? [], by: \.status.rank).sorted { $0.key < $1.key }
+            .flatMap(\.value).map { GiftEntry(gift: $0, people: shown($0.contacts, excluding: id)) }
+        return ContactPage(person: person, outgoing: outgoing, incoming: incoming, activities: activities, gifts: gifts)
     }
 
     /// Every activity whose title, description, location or participants' names hold the query,
@@ -363,11 +377,20 @@ struct Directory: Sendable {
     }
 
     private func entry(_ activity: Activity, excluding contact: ContactID? = nil) -> ActivityEntry {
-        ActivityEntry(
-            activity: activity,
-            people: activity.participants.filter { $0 != contact }.compactMap { peopleByID[$0] }
-                .sorted { (displayRank[$0.id] ?? 0) < (displayRank[$1.id] ?? 0) }
-        )
+        ActivityEntry(activity: activity, people: shown(activity.participants, excluding: contact))
+    }
+
+    /// The people of a shared record that the directory holds, in display order.
+    private func shown(_ contacts: Set<ContactID>, excluding contact: ContactID?) -> [Person] {
+        contacts.filter { $0 != contact }.compactMap { peopleByID[$0] }
+            .sorted { (displayRank[$0.id] ?? 0) < (displayRank[$1.id] ?? 0) }
+    }
+
+    /// Every change to a directory goes through here, so what it doesn't name stays.
+    private func replacing(people: [Person]? = nil, rows: [RelationshipRow]? = nil, activities: [Activity]? = nil,
+                           gifts: [Gift]? = nil) -> Directory {
+        Directory(people: people ?? self.people, rows: rows ?? self.rows, activities: activities ?? self.activities,
+                  gifts: gifts ?? self.gifts)
     }
 
     /// Nil when the contact isn't in the directory.
@@ -414,48 +437,58 @@ struct Directory: Sendable {
     }
 
     private func updatingEveryone(_ change: (inout Person) -> Void) -> Directory {
-        Directory(people: people.map { person in
+        replacing(people: people.map { person in
             var person = person
             change(&person)
             return person
-        }, rows: rows, activities: activities)
+        })
     }
 
     private func updating(_ id: ContactID, _ change: (inout Person) -> Void) -> Directory? {
         guard var person = peopleByID[id] else { return nil }
         change(&person)
-        return Directory(people: people.map { $0.id == id ? person : $0 }, rows: rows, activities: activities)
+        return replacing(people: people.map { $0.id == id ? person : $0 })
     }
 
-    /// Replaces the person with their id, or adds them. The rows and activities stay as they are.
+    /// Replaces the person with their id, or adds them.
     func upserting(_ person: Person) -> Directory {
-        Directory(people: people + [person], rows: rows, activities: activities)
+        replacing(people: people + [person])
     }
 
     /// Replaces the activity with its id, or adds it. `init` keeps the last copy and re-indexes
     /// the participants.
     func upserting(_ activity: Activity) -> Directory {
-        Directory(people: people, rows: rows, activities: activities + [activity])
+        replacing(activities: activities + [activity])
     }
 
     func removingActivity(_ id: UInt) -> Directory {
-        Directory(people: people, rows: rows, activities: activities.filter { $0.id != id })
+        replacing(activities: activities.filter { $0.id != id })
     }
 
     /// Replaces the row with its id in place, so a tie keeps its spot on the page, or adds it last.
     func upserting(_ row: RelationshipRow) -> Directory {
         let rows = rows.contains { $0.id == row.id } ? rows.map { $0.id == row.id ? row : $0 } : rows + [row]
-        return Directory(people: people, rows: rows, activities: activities)
+        return replacing(rows: rows)
     }
 
     func removingRow(_ id: UInt) -> Directory {
-        Directory(people: people, rows: rows.filter { $0.id != id }, activities: activities)
+        replacing(rows: rows.filter { $0.id != id })
+    }
+
+    /// Replaces the gift with its id, or adds it. `init` keeps the last copy and re-indexes the contacts.
+    func upserting(_ gift: Gift) -> Directory {
+        replacing(gifts: gifts + [gift])
+    }
+
+    func removingGift(_ id: UInt) -> Directory {
+        replacing(gifts: gifts.filter { $0.id != id })
     }
 
     /// The directory after Meerkat deletes the contact (`DeleteContactCascade`): the person
     /// and their own rows go, other contacts' rows to them stay unlinked with their own name,
-    /// birthday, gender and dates, and every activity stays without them. Their notes, reminders, jobs
-    /// and life events go with the person. Idempotent; an unknown id changes nothing.
+    /// birthday, gender and dates, and every activity stays without them. So does every gift, except one
+    /// that was only theirs. Their notes, reminders, jobs and life events go with the person.
+    /// Idempotent; an unknown id changes nothing.
     func removingPerson(_ id: ContactID) -> Directory {
         let rows = rows.filter { $0.owner != id }.map { row in
             guard row.linked == id else { return row }
@@ -468,7 +501,11 @@ struct Directory: Sendable {
             activity.participants.remove(id)
             return activity
         }
-        return Directory(people: people.filter { $0.id != id }, rows: rows, activities: activities)
+        let gifts = gifts.compactMap { gift -> Gift? in
+            var gift = gift
+            return gift.contacts.remove(id) != nil && gift.contacts.isEmpty ? nil : gift
+        }
+        return replacing(people: people.filter { $0.id != id }, rows: rows, activities: activities, gifts: gifts)
     }
 
     func person(_ id: ContactID) -> Person? { peopleByID[id] }

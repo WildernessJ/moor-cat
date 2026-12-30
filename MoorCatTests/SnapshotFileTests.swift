@@ -21,6 +21,7 @@ import Testing
             #expect(after.outgoing == before.outgoing)
             #expect(after.incoming == before.incoming)
             #expect(after.activities == before.activities)
+            #expect(after.gifts == before.gifts)
         }
         #expect(restored.directory.contactIDs == original.directory.contactIDs)
     }
@@ -134,6 +135,22 @@ import Testing
         let restored = try SnapshotFile.open(try SnapshotFile.seal(Sample.snapshot(directory), key: key), key: key)
 
         #expect(restored.directory.activities == [alone])
+    }
+
+    @Test func roundTripKeepsGiftsAndTheirContacts() throws {
+        let (alice, bob) = (ContactID(rawValue: 1), ContactID(rawValue: 2))
+        let gifts = [
+            Gift(id: 50, title: "Tea", description: "Green,\nno \"dust\"", url: "example.org/tea", status: .given,
+                 date: .month(year: 2026, month: 6), contacts: [alice, bob]),
+            Gift(id: 51, title: "Boat", description: "", url: "", status: .other("wished"), date: nil, contacts: [bob]),
+        ]
+        let directory = Directory(people: [Sample.person(1, "Alice"), Sample.person(2, "Bob")], rows: [], gifts: gifts)
+        let key = SnapshotKey(Sample.credentials)
+
+        let restored = try SnapshotFile.open(try SnapshotFile.seal(Sample.snapshot(directory), key: key), key: key)
+
+        #expect(restored.directory.gifts == gifts)
+        #expect(restored.directory.page(for: bob)?.gifts.map(\.id) == [50, 51])
     }
 
     @Test func photoRefRoundTripsThroughTheSealedFile() throws {

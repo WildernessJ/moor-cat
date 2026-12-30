@@ -250,11 +250,13 @@ struct MeerkatClient: Sendable {
         let contacts = try await contacts()
         let activities = try await activities()
         let journal = try await journal()
-        let lifeEvents = stored.release == .v2 ? try await lifeEvents() : [:]
+        let export = stored.release == .v2 ? try await export() : nil
+        let lifeEvents = try export.map(Self.lifeEvents) ?? [:]
         let directory = Directory(
             people: contacts.map { Person(wire: $0, lifeEvents: lifeEvents[ContactID(rawValue: $0.ID)] ?? .empty) },
             rows: contacts.flatMap { ($0.relationships ?? []).map(RelationshipRow.init(wire:)) },
-            activities: activities
+            activities: activities,
+            gifts: try export.map(Self.gifts) ?? []
         )
         return Snapshot(directory: directory, journal: journal, fieldSettings: FieldSettings(stored), fetchedAt: .now)
     }
@@ -293,12 +295,16 @@ struct MeerkatClient: Sendable {
         Journal(try await allPages("notes", query: [], as: WireNotePage.self).map(Note.init(wire:)))
     }
 
-    /// Every contact's life events, from `GET /export`: no list of contacts holds them, and
-    /// `GET /contacts/:id/life-events` would cost a request for each contact (ADR-0025). Only
-    /// Meerkat 2.0 has the section.
-    private func lifeEvents() async throws(MeerkatError) -> [ContactID: ContactLifeEvents] {
+    /// `GET /export`, for the life events and the gifts: no list of contacts holds them, and each
+    /// contact's own lists would cost two requests for each contact (ADR-0025). Only Meerkat 2.0 has
+    /// their sections.
+    private func export() async throws(MeerkatError) -> ExportFile {
         let (data, status) = try await send("export", query: [], accept: "text/csv")
         guard let export = ExportFile(data) else { throw .notMeerkat(httpStatus: status) }
+        return export
+    }
+
+    private static func lifeEvents(in export: ExportFile) throws(MeerkatError) -> [ContactID: ContactLifeEvents] {
         let section = "LIFE EVENTS"
         var events: [ContactID: [LifeEvent]] = [:]
         for row in try export.rows(of: section, columns: ["ID", "Contact ID", "Type", "Date", "Note"]) {
@@ -308,6 +314,20 @@ struct MeerkatClient: Sendable {
                 .append(LifeEvent(id: id, type: row[2], date: PartialDate(meerkat: row[3]), note: row[4]))
         }
         return events.mapValues(ContactLifeEvents.init)
+    }
+
+    private static func gifts(in export: ExportFile) throws(MeerkatError) -> [Gift] {
+        let section = "GIFTS"
+        var gifts: [Gift] = []
+        for row in try export.rows(of: section, columns: ["ID", "Title", "Description", "URL", "Status", "Date", "Contact IDs"]) {
+            guard let id = UInt(row[0]) else { throw .unexpectedResponse(context: "export.\(section).ID") }
+            let ids = row[6].components(separatedBy: "; ")
+            let contacts = ids.compactMap { UInt($0).map(ContactID.init(rawValue:)) }
+            guard contacts.count == ids.count else { throw .unexpectedResponse(context: "export.\(section).Contact IDs") }
+            gifts.append(Gift(id: id, title: row[1], description: row[2], url: row[3], status: GiftStatus(meerkat: row[4]),
+                              date: PeriodDate(meerkat: row[5]), contacts: Set(contacts)))
+        }
+        return gifts
     }
 
     /// `GET /contacts/:id/reminder-completions`, newest first and not paged. 404 is `.notFound`.

@@ -208,7 +208,7 @@ private typealias Stored = FieldSettingsServer.Stored
     }
 
     @Test func aHiddenSectionAndTheUsersContactShowAtOnceAndLand() async throws {
-        let server = FieldSettingsServer(Stored(release: .v2, enabled: ["phones"], hiddenTabs: ["gifts"]))
+        let server = FieldSettingsServer(Stored(release: .v2, enabled: ["phones"], hiddenTabs: ["pets"]))
         let model = await signedIn(server)
         let me = ContactID(rawValue: 1)
         #expect(model.fieldSettings == FieldSettings(enabled: [.phones], customFieldNames: [], on: .v2))
@@ -220,7 +220,7 @@ private typealias Stored = FieldSettingsServer.Stored
         await model.fieldSettingsEditor?.sending?.value
 
         #expect(model.snapshot?.fieldSettings == changed)
-        #expect(server.stored.hiddenTabs == ["gifts", "employment_history"])
+        #expect(server.stored.hiddenTabs == ["pets", "employment_history"])
         #expect(server.stored.selfContact == 1)
     }
 

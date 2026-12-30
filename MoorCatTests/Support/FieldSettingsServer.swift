@@ -6,8 +6,9 @@ import Synchronization
 /// refresh reads. As Meerkat's handlers do:
 /// - `GET /users/me` sends `enabled_contact_fields` and `custom_field_names`, null when never set.
 /// - Each PATCH replaces its whole setting, checks no field key, and replies with the new value.
-/// - Meerkat 2.0 also has the hidden contact page sections, where only two keys are allowed, and the
-///   contact that is the user: PUT with an id, 404 for an unknown contact, and DELETE.
+/// - Meerkat 2.0 also has the hidden contact page sections, where only its own keys are allowed (`pets`
+///   stands for one that the app doesn't know), and the contact that is the user:
+///   PUT with an id, 404 for an unknown contact, and DELETE.
 /// - A field key over 50 or a name over 100 code points is a `VALIDATION_ERROR` before anything is stored.
 final class FieldSettingsServer: Sendable {
     typealias Middleware = @Sendable (URLRequest, _ meerkat: (URLRequest) throws -> StubServer.Reply) throws
@@ -73,7 +74,7 @@ final class FieldSettingsServer: Sendable {
                         "message": "Contact field display updated successfully", "hide_empty_contact_fields": hides,
                     ]))
                 case "PATCH users/hidden-contact-tabs" where stored.release == .v2:
-                    guard let tabs = body["tabs"] as? [String], Set(tabs).isSubset(of: ["employment_history", "gifts"])
+                    guard let tabs = body["tabs"] as? [String], Set(tabs).isSubset(of: ["employment_history", "gifts", "pets"])
                     else { return refused }
                     stored.hiddenTabs = tabs
                     return .init(status: 200, body: Fixture.json(["hidden_contact_tabs": tabs]))

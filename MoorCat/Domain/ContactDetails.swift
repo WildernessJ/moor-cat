@@ -56,10 +56,12 @@ private extension ContactField {
 /// frontend) and that the app shows. Raw values are Meerkat's keys.
 enum ContactTab: String, CaseIterable, Sendable {
     case employmentHistory = "employment_history"
+    case gifts
 
     var label: String {
         switch self {
         case .employmentHistory: DetailGroup.employment.title
+        case .gifts: "Gifts"
         }
     }
 
@@ -89,7 +91,7 @@ struct StoredFieldSettings: Hashable, Sendable {
     let enabled: [String]
     let customFieldNames: [String]
     let hidesEmpty: Bool
-    /// Meerkat's keys, with those Moor Cat doesn't know, such as `gifts`. Empty before Meerkat 2.0.
+    /// Meerkat's keys, with those Moor Cat doesn't know. Empty before Meerkat 2.0.
     let hiddenTabs: [String]
     /// Nil before Meerkat 2.0.
     let selfContact: ContactID?

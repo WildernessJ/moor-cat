@@ -165,17 +165,33 @@ enum Fixture {
         ["ID": id, "contact_id": owner, "type": type, "date": date, "note": note]
     }
 
-    /// `GET /export` of Meerkat 2.0 (export_controller.go, v2.0.1), with only the sections around the life
-    /// events. `note` is the text of a contact's note, which comes before them.
-    static func export(_ lifeEvents: [[String: Any]] = [], note: String = "Hi") -> Data {
+    /// A gift of Meerkat 2.0. `contacts` holds only the names of each contact.
+    static func gift(_ id: Int, _ title: String, status: String = "idea", date: String = "", description: String = "",
+                     url: String = "", for contacts: [Int]) -> [String: Any] {
+        [
+            "ID": id, "CreatedAt": "2026-12-29T09:00:00.123Z", "UpdatedAt": "2026-12-29T09:00:00.123Z", "title": title,
+            "description": description, "url": url, "status": status, "date": date,
+            "contacts": contacts.map { ["ID": $0, "firstname": "Alice", "lastname": "Smith", "nickname": "", "circles": []] },
+        ]
+    }
+
+    /// `GET /export` of Meerkat 2.0 (export_controller.go, v2.0.1), with only the sections that the app
+    /// reads and some around them. `note` is the text of a contact's note, which comes before them.
+    static func export(_ lifeEvents: [[String: Any]] = [], gifts: [[String: Any]] = [], note: String = "Hi") -> Data {
         let events = lifeEvents.map { event in
             ["ID", "contact_id", "", "type", "date", "note"].map { key in event[key].map { "\($0)" } ?? "Alice Smith" }
+        }
+        let gifts = gifts.map { gift in
+            let ids = (gift["contacts"] as? [[String: Any]] ?? []).map { "\($0["ID"] ?? "")" }
+            return ["ID", "title", "description", "url", "status", "date"].map { "\(gift[$0] ?? "")" }
+                + [ids.map { _ in "Alice Smith" }.joined(separator: "; "), ids.joined(separator: "; ")]
         }
         let sections: [(String, [[String]])] = [
             ("CONTACTS", [["ID", "First Name", "Note"], ["1", "Alice", ""]]),
             ("NOTES", [["ID", "Contact ID", "Content"], ["7", "1", note]]),
             ("LIFE EVENTS", [["ID", "Contact ID", "Contact Name", "Type", "Date", "Note"]] + events),
-            ("GIFTS", [["ID", "Title"], ["3", "Tea"]]),
+            ("GIFTS", [["ID", "Title", "Description", "URL", "Status", "Date", "Contact Names", "Contact IDs"]] + gifts),
+            ("REMINDERS", [["ID", "Message"], ["4", "Tea"]]),
         ]
         return Data(sections.map { "=== \($0) ===\n" + csv($1) }.joined(separator: "\n").utf8)
     }

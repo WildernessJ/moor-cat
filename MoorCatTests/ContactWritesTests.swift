@@ -271,7 +271,8 @@ private func adaDraft() throws -> ContactDraft {
         let confirmation = ContactResource.deleteConfirmation(name: "Ada Lovelace", on: .v2)
         #expect(confirmation.title == "Delete Ada Lovelace?")
         #expect(confirmation.message == "Meerkat moves the contact to its trash, with its notes, reminders, jobs, "
-            + "relationships and life events. Activities stay, without the contact. The relationships of other "
+            + "relationships, life events and gifts. Activities stay, without the contact, and so do gifts shared "
+            + "with others. The relationships of other "
             + "contacts are unlinked, and a restore does not link them again. You can restore the contact from "
             + "Trash in Settings until Meerkat deletes it for good.")
     }

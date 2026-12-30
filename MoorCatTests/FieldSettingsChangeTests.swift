@@ -82,16 +82,18 @@ private typealias Stored = FieldSettingsServer.Stored
     }
 
     @Test func hidingASectionKeepsTheKeysTheAppDoesNotKnow() async throws {
-        let server = FieldSettingsServer(Stored(release: .v2, hiddenTabs: ["gifts"]))
+        let server = FieldSettingsServer(Stored(release: .v2, hiddenTabs: ["pets"]))
         let client = server.client()
 
         let hidden = try await client.changeFieldSettings(.tab(.employmentHistory, on: false))
-        #expect(hidden == .hiddenTabs(["gifts", "employment_history"]))
+        #expect(hidden == .hiddenTabs(["pets", "employment_history"]))
         let shown = try await client.changeFieldSettings(.tab(.employmentHistory, on: true))
-        #expect(shown == .hiddenTabs(["gifts"]))
+        #expect(shown == .hiddenTabs(["pets"]))
+        #expect(try await client.changeFieldSettings(.tab(.gifts, on: false)) == .hiddenTabs(["pets", "gifts"]))
 
-        #expect(server.writes == [#"hidden-contact-tabs {"tabs":["gifts","employment_history"]}"#,
-                                  #"hidden-contact-tabs {"tabs":["gifts"]}"#])
+        #expect(server.writes == [#"hidden-contact-tabs {"tabs":["pets","employment_history"]}"#,
+                                  #"hidden-contact-tabs {"tabs":["pets"]}"#,
+                                  #"hidden-contact-tabs {"tabs":["pets","gifts"]}"#])
     }
 
     @Test func markingAContactAsTheUserAndTakingTheMarkOff() async throws {

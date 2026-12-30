@@ -340,6 +340,73 @@ import Testing
         #expect(directory.page(for: id(2))?.activities.map(\.activity.title) == ["New"])
     }
 
+    @Test func aGiftShowsOnEachContactsPageWithTheOthers() throws {
+        let directory = Directory(
+            people: [person(1, "Carol"), person(2, "Alice"), person(3, "Bob", archived: true), person(4, "Dave")], rows: [],
+            gifts: [gift(10, for: [1, 2, 3, 99]), gift(11, for: [1])]
+        )
+        #expect(directory.page(for: id(1))?.gifts.map { $0.people.map(\.firstName) } == [[], ["Alice", "Bob"]])
+        #expect(directory.page(for: id(2))?.gifts.map { $0.people.map(\.firstName) } == [["Bob", "Carol"]])
+        #expect(directory.page(for: id(4))?.gifts.isEmpty == true)
+    }
+
+    @Test func giftsShowIdeasThenGivenThenReceivedEachInMeerkatsOrder() {
+        let directory = Directory(people: [person(1, "Alice")], rows: [], gifts: [
+            gift(1, .other("wished"), "2027", for: [1]), gift(2, .received, "2026-12-05", for: [1]), gift(3, for: [1]),
+            gift(4, .given, "2026", for: [1]), gift(5, .given, "2026-12", for: [1]), gift(6, .given, "2026-12-05", for: [1]),
+            gift(7, .given, for: [1]), gift(8, .given, "2026-12-05", for: [1]), gift(9, .idea, "2020", for: [1]),
+        ])
+        #expect(directory.page(for: id(1))?.gifts.map(\.id) == [9, 3, 8, 6, 5, 4, 7, 2, 1])
+        #expect(directory.gifts.map(\.id) == [1, 8, 6, 2, 5, 4, 9, 7, 3])
+    }
+
+    @Test func duplicateGiftIdKeepsTheLastCopy() {
+        let directory = Directory(people: [person(1, "Alice"), person(2, "Bob")], rows: [],
+                                  gifts: [gift(10, for: [1]), gift(10, .given, for: [2])])
+        #expect(directory.gifts.map(\.status) == [.given])
+        #expect(directory.page(for: id(1))?.gifts.isEmpty == true)
+    }
+
+    /// A directory is rebuilt whole for each change.
+    @Test func aChangeOfAnotherKindKeepsTheGiftsAndAGiftChangeKeepsTheRest() throws {
+        let ref = try #require(ThumbnailRef(contact: id(1), version: "a"))
+        var alice = person(1, "Alice")
+        alice.thumbnail = .pending(ref, stale: nil)
+        let directory = Directory(people: [alice, person(2, "Bob")], rows: [row(10, owner: 1, "Child", name: "Kim")],
+                                  activities: [activity(20, "2026-11-15T00:00:00Z", with: [1])], gifts: [gift(30, for: [1, 2])])
+        let photo = try #require(PhotoRef(meerkat: "a_photo.jpg"))
+        let changes: [(String, Directory?)] = [
+            ("a contact edit", directory.upserting(person(1, "Alicia"))),
+            ("a details edit", directory.updatingDetails(of: id(1)) { $0.note = "New" }),
+            ("a photo", directory.updatingPhoto(of: id(1), to: photo, thumbnail: Fixture.jpeg())),
+            ("archive", directory.settingArchived(id(1), true)),
+            ("thumbnails carried over", directory.carryingThumbnails(from: directory)),
+            ("thumbnails filled", directory.filling([ref: Fixture.jpeg()])),
+            ("an activity", directory.upserting(activity(21, "2026-11-16T00:00:00Z", with: [2]))),
+            ("an activity's delete", directory.removingActivity(20)),
+            ("a row", directory.upserting(row(11, owner: 2, "Child", name: "Kim"))),
+            ("a row's delete", directory.removingRow(10)),
+        ]
+        for (name, changed) in changes {
+            #expect(changed?.gifts == directory.gifts, "\(name)")
+            #expect(changed?.page(for: id(2))?.gifts.map(\.id) == [30], "\(name)")
+        }
+        for changed in [directory.upserting(gift(31, for: [1])), directory.removingGift(30)] {
+            #expect(changed.people == directory.people)
+            #expect(changed.rows == directory.rows)
+            #expect(changed.activities == directory.activities)
+        }
+    }
+
+    @Test func removingAPersonTakesThemOffTheirGiftsAndDropsTheOnesOnlyTheyHad() {
+        let directory = Directory(people: [person(1, "Alice"), person(2, "Bob")], rows: [],
+                                  gifts: [gift(10, for: [1, 2]), gift(11, for: [2]), gift(12, for: [1])])
+        let once = directory.removingPerson(id(2))
+        #expect(once.gifts == [gift(12, for: [1]), gift(10, for: [1])])
+        #expect(once.page(for: id(1))?.gifts.map(\.people) == [[], []])
+        #expect(once.removingPerson(id(2)).gifts == once.gifts)
+    }
+
     /// Meerkat 1.8.0's `DeleteContactCascade`, as Bob's delete leaves the others' pages.
     @Test func removingAPersonUnlinksTheirTiesAndKeepsSharedActivities() throws {
         let trip = Activity(id: 20, title: "Trip", date: Date(timeIntervalSince1970: 1_794_700_800),
@@ -433,4 +500,9 @@ private func row(
 private func activity(_ raw: UInt, _ date: String, with participants: [UInt], title: String = "Dinner") -> Activity {
     Activity(id: raw, title: title, date: try! Date.ISO8601FormatStyle().parse(date), location: "",
              description: "", participants: Set(participants.map(id)))
+}
+
+private func gift(_ raw: UInt, _ status: GiftStatus = .idea, _ date: String = "", for contacts: [UInt]) -> Gift {
+    Gift(id: raw, title: "Tea", description: "", url: "", status: status, date: PeriodDate(meerkat: date),
+         contacts: Set(contacts.map(id)))
 }

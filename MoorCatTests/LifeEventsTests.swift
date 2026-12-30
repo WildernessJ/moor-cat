@@ -18,7 +18,7 @@ private func export(_ text: String) throws -> ExportFile { try #require(ExportFi
         let file = try #require(ExportFile(Fixture.export([Fixture.lifeEvent(1, owner: 1, note: note)], note: note)))
         #expect(try file.rows(of: events, columns: ["ID", "Note"]) == [["1", note]])
         #expect(try file.rows(of: "NOTES", columns: ["Content"]) == [[note]])
-        #expect(try file.rows(of: "GIFTS", columns: ["Title"]) == [["Tea"]], "the last section, with no line after it")
+        #expect(try file.rows(of: "REMINDERS", columns: ["Message"]) == [["Tea"]], "the last section, with no line after it")
     }
 
     @Test func columnsAreFoundByName() throws {
