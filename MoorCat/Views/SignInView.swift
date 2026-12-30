@@ -3,6 +3,7 @@ import SwiftUI
 struct SignInView: View {
     private enum Method { case password, token }
     private enum Field { case username, password }
+    private enum Way { case form, browser }
 
     @Environment(AppModel.self) private var model
     let notice: String?
@@ -12,8 +13,11 @@ struct SignInView: View {
     @State private var password = ""
     @State private var token = ""
     @State private var error: String?
-    @State private var isBusy = false
+    @State private var busy: Way?
+    /// The way that Sign In Anyway goes on with.
+    @State private var requested = Way.form
     @State private var confirmingUnencrypted = false
+    @State private var authorization: DeviceAuthorization?
     @FocusState private var focus: Field?
 
     init(prefill: ServerURL?, notice: String?) {
@@ -63,14 +67,14 @@ struct SignInView: View {
                     }
                 }
                 Section {
-                    Button(action: submit) {
-                        if isBusy {
+                    Button { submit(.form) } label: {
+                        if busy == .form {
                             ProgressView()
                         } else {
                             Text("Sign In")
                         }
                     }
-                    .disabled(isBusy || server.isEmpty || !hasSecret)
+                    .disabled(busy != nil || server.isEmpty || !hasSecret)
                     .accessibilityIdentifier("sign-in-button")
                 } footer: {
                     if let error {
@@ -80,17 +84,30 @@ struct SignInView: View {
                     }
                 }
                 Section {
+                    Button { submit(.browser) } label: {
+                        if busy == .browser {
+                            ProgressView()
+                        } else {
+                            Text("Sign In with Your Browser")
+                        }
+                    }
+                    .disabled(busy != nil || server.isEmpty)
+                    .accessibilityIdentifier("browser-sign-in-button")
+                } footer: {
+                    Text("Also for single sign-on. Needs Meerkat 2.0 or later.")
+                }
+                Section {
                     Button(method == .password ? "Use an API token instead" : "Sign in with a password") {
                         switchMethod()
                     }
-                    .disabled(isBusy)
+                    .disabled(busy != nil)
                     .accessibilityIdentifier("sign-in-method-button")
                 }
             }
             .navigationTitle("Moor Cat")
             .alert(unencryptedConfirmation.title, isPresented: $confirmingUnencrypted) {
                 Button("Cancel", role: .cancel) {}
-                Button("Sign In Anyway") { signIn() }
+                Button("Sign In Anyway") { signIn(requested) }
             } message: {
                 Text(unencryptedConfirmation.message)
             }
@@ -98,9 +115,10 @@ struct SignInView: View {
                 if focus == .username {
                     focus = .password
                 } else {
-                    submit()
+                    submit(.form)
                 }
             }
+            .sheet(item: $authorization) { DeviceSignInSheet(authorization: $0) }
         }
     }
 
@@ -132,27 +150,50 @@ struct SignInView: View {
     }
 
     private var unencryptedConfirmation: (title: String, message: String) {
-        Self.unencryptedConfirmation(secret: method == .password ? "password" : "API token")
+        Self.unencryptedConfirmation(secret: requested == .form && method == .password ? "password" : "API token")
     }
 
-    private func submit() {
-        guard !isBusy else { return }
+    private func submit(_ way: Way) {
+        guard busy == nil else { return }
         if ServerURL(userInput: server)?.isEncrypted == false {
+            requested = way
             confirmingUnencrypted = true
         } else {
-            signIn()
+            signIn(way)
         }
     }
 
-    private func signIn() {
-        guard !isBusy else { return }
-        isBusy = true
+    private func signIn(_ way: Way) {
+        guard busy == nil else { return }
+        busy = way
         error = nil
+        switch way {
+        case .form: signInWithForm()
+        case .browser: startBrowserSignIn()
+        }
+    }
+
+    private func startBrowserSignIn() {
+        Task {
+            switch await model.startDeviceSignIn(serverInput: server) {
+            case .started(let started):
+                // As in `signInWithForm`: AutoFill must not offer to save what the form no longer needs.
+                password = ""
+                token = ""
+                authorization = started
+            case .failed(let message):
+                error = message
+            }
+            busy = nil
+        }
+    }
+
+    private func signInWithForm() {
         switch method {
         case .password:
             Task {
                 error = await model.signIn(serverInput: server, identifier: username, password: password)
-                isBusy = false
+                busy = nil
             }
         case .token:
             let entered = token
@@ -162,7 +203,7 @@ struct SignInView: View {
             Task {
                 error = await model.signIn(serverInput: server, tokenInput: entered)
                 if error != nil { token = entered }
-                isBusy = false
+                busy = nil
             }
         }
     }

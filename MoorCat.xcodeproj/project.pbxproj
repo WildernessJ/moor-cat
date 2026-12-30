@@ -76,6 +76,7 @@
 		56265CECAE07E8A00CBD6873 /* WidgetSchedule.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE1D8779E9453D91EEE88255 /* WidgetSchedule.swift */; };
 		5AA861629BDE17AF46ACEEAB /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 7839AB348D6ABF8C930C2FB8 /* PrivacyInfo.xcprivacy */; };
 		5AC43EC5915D7A1128C1BD14 /* DetailSectionsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8BF3CD3BA18077790172E3FC /* DetailSectionsTests.swift */; };
+		5C401F398D3402FBD7389CB9 /* DeviceSignInSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6D4C61C68316E67BD2AE481 /* DeviceSignInSheet.swift */; };
 		5D06E4D839F5C4A876813279 /* RecordCompleter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8F7183D18BEE098911891BC8 /* RecordCompleter.swift */; };
 		5D58F1E60C9E33780D13E113 /* MeerkatClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = D51DF4A64E22570DD15497D5 /* MeerkatClient.swift */; };
 		5E0C56ED69A4B06CA2F289CD /* BirthdayReminder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 473952C8C1A4EDBBB3288DE6 /* BirthdayReminder.swift */; };
@@ -328,6 +329,7 @@
 		A5906EF5646749F5C6B01F0D /* ChangePasswordSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChangePasswordSheet.swift; sourceTree = "<group>"; };
 		A5DE526574B8820DD3530EA0 /* NotesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotesTests.swift; sourceTree = "<group>"; };
 		A6A71D5AEA0ADCDC1CBBB10E /* LifeEvents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LifeEvents.swift; sourceTree = "<group>"; };
+		A6D4C61C68316E67BD2AE481 /* DeviceSignInSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceSignInSheet.swift; sourceTree = "<group>"; };
 		A80CCA9E41E58B751955D192 /* NoteEditorSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NoteEditorSheet.swift; sourceTree = "<group>"; };
 		A9566E4F8FD18EBD4449A9C4 /* FieldSettingsServer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FieldSettingsServer.swift; sourceTree = "<group>"; };
 		ABEC2927D1DC6E1C913099E1 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
@@ -589,6 +591,7 @@
 				59A4356496FCE19F61877F2A /* ContactListView.swift */,
 				2C60E86F06A361A710155E2C /* ContactView.swift */,
 				915AAE66D42E2A0ED412C797 /* Date+MeerkatDay.swift */,
+				A6D4C61C68316E67BD2AE481 /* DeviceSignInSheet.swift */,
 				0370E65462250E4D284A3DD1 /* EditorAlerts.swift */,
 				E3801E5DC28896F37F9CB511 /* FieldSettingsViews.swift */,
 				3968EE3CE9426A0AF13D8C58 /* GiftEditorSheet.swift */,
@@ -884,6 +887,7 @@
 				C93E1FC106ED0E820DCD3E19 /* CredentialStore.swift in Sources */,
 				25A44CC1A685F6413BB6C642 /* Date+MeerkatDay.swift in Sources */,
 				306A1B86C131FC0CEAC6641C /* DetailSections.swift in Sources */,
+				5C401F398D3402FBD7389CB9 /* DeviceSignInSheet.swift in Sources */,
 				10409BFEDDF0B09B8692F8A3 /* Directory.swift in Sources */,
 				F2FBEA4E55C01E2F7DDBAAD7 /* EditorAlerts.swift in Sources */,
 				01140B698FEC16453BF885A8 /* Employment.swift in Sources */,
