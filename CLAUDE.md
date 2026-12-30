@@ -123,7 +123,10 @@ WildernessJ/moor-cat (public since 2026-12-19); MIT license (ADR-0001). Meant fo
   check, changes only the title (both contacts must stay), marks the gift as given, takes one contact off
   it and deletes it. After each step it checks that a GET of each contact's list is what the app's patch
   predicts, and before the delete that a fresh snapshot holds the same gift (#153). It deletes both
-  contacts with the cleanup delete. Then on another
+  contacts with the cleanup delete. On two more test contacts it sends each kind of bulk edit twice: a circle
+  added and removed, a text that one contact keeps and then one that replaces it, a city with an organization,
+  archive and unarchive. It checks both contacts with raw GETs each time (the second time must report 0
+  updated), and deletes both with the cleanup delete, also after a failed step (#195). Then on another
   test contact with a birthday it switches the birthday reminder on, puts the reminder a year
   later, changes only the birthday's year, changes the birthday and clears it through the app's
   `BirthdayReminderWriter`, checks with a GET of the contact's reminders that the reminder is made
@@ -153,7 +156,7 @@ WildernessJ/moor-cat (public since 2026-12-19); MIT license (ADR-0001). Meant fo
   `MEERKAT_WRITES_ONLY=1` stops after that. Never call `DELETE /trash/contacts` (Empty Trash) in
   live-check or in the live UI test: the trash can hold real contacts (convention, not enforced). The same
   flag makes the live UI test add a reminder, complete it with a swipe and delete its record on the
-  contact page (#158), add a note on a contact, find it with the Contacts search and delete it from its page (#194), add an activity on a contact
+  contact page (#158), add a note on a contact, find it with the Contacts search and delete it from its page (#194), on Meerkat 2.0 make two contacts, select both, add a new circle to them and delete them for good (#195), add an activity on a contact
   and delete it, add a circle's people in a new activity and cancel it (#189), add one with no people on the Activities tab and delete it (#157), and add a
   relationship whose contact it makes in the picker, then delete both (#159), and flip Hide Empty
   Fields and back, then add, rename and remove a custom field (#161). On Meerkat 2.0 it also fills the 2.0 fields on a
