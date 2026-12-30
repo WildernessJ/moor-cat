@@ -16,6 +16,13 @@ struct ContactListView: View {
     /// The new contact's birthday reminder being made, handed to its page, which shows its progress
     /// and alert.
     @State private var createdReminder: BirthdayReminderWriter?
+    @State private var editMode = EditMode.inactive
+    /// Read it through `held(by:)`: a refresh can just have removed one of them.
+    @State private var selection: Set<ContactID> = []
+    @State private var bulkEditor: BulkEditor?
+    /// What the form's change did; its alert opens once the sheet is gone.
+    @State private var bulkResult: BulkEditResult?
+    @State private var showsBulkResult = false
 
     var body: some View {
         let circles = model.directory.circles
@@ -25,9 +32,20 @@ struct ContactListView: View {
         // Like the circle: once no contact is archived, the switch no longer filters.
         let includeArchived = showArchived && anyArchived
         let results = model.snapshot?.search(query, circle: circle, includeArchived: includeArchived, sort: sort) ?? .empty
-        List {
+        let isSelecting = editMode.isEditing && model.canBulkEdit
+        let selected = selection.held(by: model.directory)
+        let tooMany = selected.count > BulkEdit.maxContacts
+        // Outside selection there is no binding: with one, a tap on a row's link selects it and opens nothing.
+        List(selection: isSelecting ? $selection : nil) {
             StaleSnapshotBanner()
-            if SearchKey(query: query).isEmpty {
+            if isSelecting {
+                // No link, so that a tap can only select.
+                ForEach(results.people) { person in
+                    PersonRow(person: person)
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("contact-row")
+                }
+            } else if SearchKey(query: query).isEmpty {
                 ForEach(results.people, content: contactLink)
             } else {
                 section("Contacts", results.people, of: results, row: contactLink)
@@ -43,16 +61,104 @@ struct ContactListView: View {
                 }
             }
         }
+        .environment(\.editMode, $editMode)
         .onChange(of: query) { openSections = [] }
-        .overlay { emptyState(noMatches: results.isEmpty, circle: circle) }
-        // With a circle, the search finds only its contacts.
-        .searchable(text: $query, prompt: circle == nil ? "Contacts, activities and notes" : "Name, email, phone or relative")
+        .onChange(of: isSelecting) { _, isSelecting in
+            if !isSelecting { endSelection() }
+        }
+        .onChange(of: selected) { _, selected in selection = selected }
+        .overlay { emptyState(noMatches: isSelecting ? results.people.isEmpty : results.isEmpty, circle: circle) }
+        // With a circle, or while selecting, the search finds only contacts.
+        .searchable(text: $query, prompt: circle == nil && !isSelecting ? "Contacts, activities and notes" : "Name, email, phone or relative")
         .refreshable { await model.refresh() }
         .navigationTitle("Contacts")
-        .navigationSubtitle(circle ?? "")
+        .navigationSubtitle(tooMany ? "Edit up to \(BulkEdit.maxContacts.formatted()) at a time" : circle ?? "")
         .toolbar {
+            if isSelecting {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Cancel") { withAnimation { editMode = .inactive } }
+                        .accessibilityIdentifier("contacts-select-cancel")
+                }
+            } else {
+                listItems(circle: circle, circles: circles, anyArchived: anyArchived, includeArchived: includeArchived)
+            }
+        }
+        // The selection's bar takes its place, as in Apple's own apps.
+        .toolbarVisibility(isSelecting ? .hidden : .automatic, for: .tabBar)
+        // Not in the bottom toolbar: with no tab bar, iOS puts the search field there, and the buttons
+        // would hide it. This bar also stays above the keyboard.
+        .safeAreaBar(edge: .bottom) {
+            if isSelecting { selectionBar(selected, shown: results, tooMany: tooMany) }
+        }
+        .sheet(item: $bulkEditor, onDismiss: {
+            guard bulkResult != nil else { return }
+            editMode = .inactive
+            showsBulkResult = true
+        }) { editor in
+            BulkEditSheet(editor: editor, contacts: selected) { bulkResult = $0 }
+        }
+        .alert(bulkResult?.title ?? "", isPresented: $showsBulkResult, presenting: bulkResult) { _ in
+            Button("OK") { bulkResult = nil }
+        } message: { result in
+            Text(result.message)
+        }
+        .sheet(item: $newContact, onDismiss: {
+            if let created { path.append(created) }
+            created = nil
+        }) { editor in
+            ContactEditorSheet(editor: editor) { id, addsReminder in
+                created = id
+                createdReminder = addsReminder ? addBirthdayReminder(to: id) : nil
+            }
+        }
+        .navigationDestination(for: ContactID.self) { id in
+            ContactView(id: id, birthdayReminder: createdReminder?.contact == id ? createdReminder : nil)
+        }
+        .navigationDestination(for: ActivityLink.self) { ActivityView(id: $0.id) }
+        .navigationDestination(for: NoteLink.self) { NoteView(id: $0.id) }
+    }
+
+    /// Its text stops growing where the text of iOS's own bars does; a long press shows it large.
+    private func selectionBar(_ selected: Set<ContactID>, shown: SearchResults, tooMany: Bool) -> some View {
+        HStack {
+            Button("Select All") { selection.selectAll(of: shown) }
+                .disabled(selected.isSuperset(of: shown.people.map(\.id)))
+                .accessibilityIdentifier("contacts-select-all")
+            Button("Clear") { selection = [] }
+                .disabled(selected.isEmpty)
+                .accessibilityLabel("Clear Selection")
+                .accessibilityIdentifier("contacts-select-clear")
+            Spacer()
+            Button("Edit \(selected.count.formatted())") { bulkEditor = model.bulkEditor() }
+                .buttonStyle(.glassProminent)
+                .disabled(selected.isEmpty || tooMany)
+                .accessibilityLabel("Edit \(selected.count.formatted()) Selected Contacts")
+                .accessibilityIdentifier("contacts-select-edit")
+        }
+        .buttonStyle(.glass)
+        .controlSize(.large)
+        .lineLimit(1)
+        .accessibilityShowsLargeContentViewer()
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
+        .padding(.horizontal)
+        .padding(.vertical, 8)
+    }
+
+    private func endSelection() {
+        editMode = .inactive
+        selection = []
+    }
+
+    /// The toolbar while no contacts are being selected.
+    @ToolbarContentBuilder
+    private func listItems(circle: String?, circles: [String], anyArchived: Bool, includeArchived: Bool) -> some ToolbarContent {
+        ToolbarItemGroup(placement: .topBarTrailing) {
             if !model.directory.people.isEmpty {
                 Menu {
+                    if model.canBulkEdit {
+                        Button("Select Contacts", systemImage: "checkmark.circle") { withAnimation { editMode = .active } }
+                            .accessibilityIdentifier("contacts-select")
+                    }
                     Picker("Sort By", selection: $sort) {
                         ForEach(ContactSort.allCases, id: \.self) { Text($0.name).tag($0) }
                     }
@@ -78,20 +184,6 @@ struct ContactListView: View {
             }
             SettingsButton()
         }
-        .sheet(item: $newContact, onDismiss: {
-            if let created { path.append(created) }
-            created = nil
-        }) { editor in
-            ContactEditorSheet(editor: editor) { id, addsReminder in
-                created = id
-                createdReminder = addsReminder ? addBirthdayReminder(to: id) : nil
-            }
-        }
-        .navigationDestination(for: ContactID.self) { id in
-            ContactView(id: id, birthdayReminder: createdReminder?.contact == id ? createdReminder : nil)
-        }
-        .navigationDestination(for: ActivityLink.self) { ActivityView(id: $0.id) }
-        .navigationDestination(for: NoteLink.self) { NoteView(id: $0.id) }
     }
 
     private func contactLink(_ person: Person) -> some View {
@@ -173,7 +265,7 @@ struct StaleSnapshotBanner: View {
     }
 }
 
-private struct PersonRow: View {
+struct PersonRow: View {
     let person: Person
 
     var body: some View {

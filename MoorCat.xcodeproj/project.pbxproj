@@ -107,6 +107,7 @@
 		8036C1AE710A99758CEFA2BA /* MeerkatRelease.swift in Sources */ = {isa = PBXBuildFile; fileRef = 574529D74A9290C6887568C4 /* MeerkatRelease.swift */; };
 		82CABAC955FD9254DC1478CA /* LifeEventsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D1609720690B443134D69D4 /* LifeEventsTests.swift */; };
 		82F355F3981DBC6388F9F248 /* TimelineTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F2A6B0C7870B169B5C3DD4F3 /* TimelineTests.swift */; };
+		843BEF7FAD045C677F1B34F6 /* BulkEditSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC128DB26C1B5315F6B2301D /* BulkEditSheet.swift */; };
 		85A090122C114379F580EC73 /* NoteServer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 31ECCDB7F992EC6EB7236868 /* NoteServer.swift */; };
 		86B970E414A233F2650274BD /* BirthdayFilterTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CBED7CD3585F874A8C941006 /* BirthdayFilterTests.swift */; };
 		86E2FD618CE694EDF085430B /* StubServer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9ED3CB66FC3C8C581E59436D /* StubServer.swift */; };
@@ -345,6 +346,7 @@
 		A80CCA9E41E58B751955D192 /* NoteEditorSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NoteEditorSheet.swift; sourceTree = "<group>"; };
 		A9566E4F8FD18EBD4449A9C4 /* FieldSettingsServer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FieldSettingsServer.swift; sourceTree = "<group>"; };
 		ABEC2927D1DC6E1C913099E1 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
+		AC128DB26C1B5315F6B2301D /* BulkEditSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BulkEditSheet.swift; sourceTree = "<group>"; };
 		ACAC48813BC385A6E0832F15 /* BirthdayReminderWriterTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BirthdayReminderWriterTests.swift; sourceTree = "<group>"; };
 		B1028AF23430C554D22BE536 /* ReminderAgendaTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReminderAgendaTests.swift; sourceTree = "<group>"; };
 		B1CFDB2028B1B69A9442765A /* BulkEditTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BulkEditTests.swift; sourceTree = "<group>"; };
@@ -613,6 +615,7 @@
 				028B47310E79EA3CBFBD04B9 /* ActivityEditorSheet.swift */,
 				FC4C18AB9FAB0F404D42A99C /* Avatar.swift */,
 				689207150040A810171D1B24 /* BirthdaysView.swift */,
+				AC128DB26C1B5315F6B2301D /* BulkEditSheet.swift */,
 				A5906EF5646749F5C6B01F0D /* ChangePasswordSheet.swift */,
 				C464F7C922B12C15E0D6CFFA /* ContactEditorSheet.swift */,
 				59A4356496FCE19F61877F2A /* ContactListView.swift */,
@@ -905,6 +908,7 @@
 				8BDB2FDDD5DC642F9F8F3BB3 /* Birthdays.swift in Sources */,
 				C384F664E232F842E709ECC4 /* BirthdaysView.swift in Sources */,
 				28BD67A94B1F20B73DEFBA98 /* BulkEdit.swift in Sources */,
+				843BEF7FAD045C677F1B34F6 /* BulkEditSheet.swift in Sources */,
 				FAE4679B7B7E0D24756E002F /* BulkEditor.swift in Sources */,
 				D7C0784C594EE74D5013422B /* CalendarDay.swift in Sources */,
 				09A634E2AA98FFCD4B0EE09D /* ChangePasswordSheet.swift in Sources */,
