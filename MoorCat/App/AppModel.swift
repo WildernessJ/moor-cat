@@ -47,6 +47,8 @@ final class AppModel {
     private(set) var thumbnailFill: Task<Void, Never>?
     private let thumbnailPacing: ThumbnailPacing
     private static let thumbnailBatch = 20
+    private let devicePollDelay: @Sendable (Duration) async throws -> Void
+    private static let slowDownPause: Duration = .seconds(5)
     /// Writes landed while a refresh was in flight. That refresh may have read the server before
     /// them, so its result gets them again.
     private var landedPatches: [(Snapshot) -> Snapshot?] = []
@@ -54,12 +56,14 @@ final class AppModel {
 
     /// Does no file I/O: the unit-test host builds one too.
     init(store: any CredentialStore = KeychainCredentialStore(), snapshotFolder: URL, widgets: WidgetPublisher? = nil,
-         stubProtocols: [AnyClass] = [], thumbnailPacing: ThumbnailPacing = .meerkat) {
+         stubProtocols: [AnyClass] = [], thumbnailPacing: ThumbnailPacing = .meerkat,
+         devicePollDelay: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }) {
         self.store = store
         file = SnapshotFile(folder: snapshotFolder)
         self.widgets = widgets
         self.stubProtocols = stubProtocols
         self.thumbnailPacing = thumbnailPacing
+        self.devicePollDelay = devicePollDelay
         if let credentials = try? store.load() {
             let client = MeerkatClient(credentials: credentials, stubProtocols: stubProtocols)
             account = Account(credentials, client: client, snapshotFolder: snapshotFolder)
@@ -110,6 +114,68 @@ final class AppModel {
             return Self.message(for: error)
         }
         return await adopt(credentials, client: candidate)
+    }
+
+    enum DeviceSignInStart {
+        case started(DeviceAuthorization)
+        case failed(message: String)
+    }
+
+    /// Starts a sign-in that the user approves in a browser; `finishDeviceSignIn` waits for the approval.
+    func startDeviceSignIn(serverInput: String) async -> DeviceSignInStart {
+        guard let server = ServerURL(userInput: serverInput) else { return .failed(message: Self.serverAddressRule) }
+        do throws(DeviceSignInError) {
+            return .started(try await MeerkatClient.startDeviceSignIn(
+                server: server, tokenName: MintedToken.name(signedInAt: .now), stubProtocols: stubProtocols))
+        } catch {
+            return .failed(message: Self.message(for: error))
+        }
+    }
+
+    /// Polls until the user decides in the browser. Nil when it signed in. Also nil when the calling
+    /// task was cancelled, and then it changes no state. A lost connection doesn't end the wait: the
+    /// phone can be offline while the user approves on another device.
+    func finishDeviceSignIn(_ authorization: DeviceAuthorization) async -> String? {
+        var delay = authorization.interval
+        while !Task.isCancelled {
+            do {
+                try await devicePollDelay(delay)
+            } catch {
+                return nil
+            }
+            guard Date.now < authorization.expiresAt else { return Self.message(for: .expired) }
+            let outcome = await poll(authorization)
+            if Task.isCancelled {
+                if case .success(.approved(let credentials)) = outcome {
+                    let client = MeerkatClient(credentials: credentials, stubProtocols: stubProtocols)
+                    revocation = Task { try? await client.revokeOwnToken() }
+                }
+                return nil
+            }
+            switch outcome {
+            case .success(.approved(let credentials)):
+                return await adopt(credentials, client: MeerkatClient(credentials: credentials, stubProtocols: stubProtocols))
+            case .success(.pending), .failure(.meerkat(.unreachable)):
+                delay = authorization.interval
+            case .success(.slowDown):
+                delay = authorization.interval + Self.slowDownPause
+            case .failure(let error):
+                return Self.message(for: error)
+            }
+        }
+        return nil
+    }
+
+    /// Runs in its own task, so cancelling the wait never cancels a poll whose reply can hold the token.
+    private func poll(_ authorization: DeviceAuthorization) async -> Result<DeviceSignInPoll, DeviceSignInError> {
+        let stubProtocols = stubProtocols
+        return await Task {
+            do throws(DeviceSignInError) {
+                return .success(try await MeerkatClient.pollDeviceSignIn(authorization, stubProtocols: stubProtocols))
+            } catch {
+                return .failure(error)
+            }
+        }.value
     }
 
     private func adopt(_ credentials: Credentials, client: MeerkatClient) async -> String? {
@@ -487,6 +553,19 @@ final class AppModel {
             "The server accepted the password but sent no session. Paste an API token instead."
         case .mintFailed(let error):
             "Signed in, but Moor Cat couldn't create an API token. \(message(for: error))"
+        case .meerkat(let error):
+            message(for: error)
+        }
+    }
+
+    static func message(for error: DeviceSignInError) -> String {
+        switch error {
+        case .unsupported:
+            "Browser sign-in needs Meerkat 2.0 or later. Check the address, or sign in with a password or an API token."
+        case .denied:
+            "The sign-in was denied in the browser. To try again, tap Cancel and start again."
+        case .expired:
+            "The sign-in request expired. To try again, tap Cancel and start again."
         case .meerkat(let error):
             message(for: error)
         }

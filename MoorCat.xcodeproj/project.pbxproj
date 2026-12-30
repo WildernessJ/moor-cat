@@ -113,6 +113,7 @@
 		932ECF1BA6D81A9BDA91E947 /* GiftsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 738A8196F5A3408F87D20504 /* GiftsTests.swift */; };
 		94CE5C8560FA703311118802 /* GiftServer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4F34BEDA480D99DE8DA48124 /* GiftServer.swift */; };
 		94DC46B92CAD69F70DB6B62E /* ReminderEditorSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 93C8762245693C28EAE6F04D /* ReminderEditorSheet.swift */; };
+		96F72B1A0BC03F0FA0187389 /* DeviceSignInTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E9DC757C17BE071ACC349243 /* DeviceSignInTests.swift */; };
 		99F648B3FEA830CFFE2A1AEA /* NoteResource.swift in Sources */ = {isa = PBXBuildFile; fileRef = E18036C6368304ADA06D1D61 /* NoteResource.swift */; };
 		9CD03D1FF3F26486429F623B /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 5ED714A9E71569D5799FB092 /* Assets.xcassets */; };
 		9D2D0C5729C50519E80C4C35 /* WidgetLinkTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 610145965828EA7CE594DACF /* WidgetLinkTests.swift */; };
@@ -358,6 +359,7 @@
 		E914B312D037966AFAA1E75F /* ReminderResource.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReminderResource.swift; sourceTree = "<group>"; };
 		E9677CC812F04D79F8D80AC7 /* PasswordChangeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PasswordChangeTests.swift; sourceTree = "<group>"; };
 		E985E7AC7F01023544C8EED9 /* RemindersView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemindersView.swift; sourceTree = "<group>"; };
+		E9DC757C17BE071ACC349243 /* DeviceSignInTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceSignInTests.swift; sourceTree = "<group>"; };
 		EBD7D216FAAA4B04A1A2CE9F /* ContactTrash.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContactTrash.swift; sourceTree = "<group>"; };
 		EF08A638AFC5655D17B20888 /* WidgetDigestStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetDigestStore.swift; sourceTree = "<group>"; };
 		F2A6B0C7870B169B5C3DD4F3 /* TimelineTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimelineTests.swift; sourceTree = "<group>"; };
@@ -427,6 +429,7 @@
 				773541AD9D8460FB1D10612B /* ContactTrashTests.swift */,
 				485C6DEEA0FE84112887A49E /* ContactWritesTests.swift */,
 				8BF3CD3BA18077790172E3FC /* DetailSectionsTests.swift */,
+				E9DC757C17BE071ACC349243 /* DeviceSignInTests.swift */,
 				31473F052ECE67DD9EF21A31 /* DirectoryTests.swift */,
 				7BE12DCE16C34DB5A4BAE8D5 /* EmploymentTests.swift */,
 				A4E0C3A34E145C519474F2D8 /* FieldSettingsChangeTests.swift */,
@@ -803,6 +806,7 @@
 				B6A498C6CAEC01FED7DBE27D /* ContactTrashTests.swift in Sources */,
 				B369EEC383682D608A24B4CC /* ContactWritesTests.swift in Sources */,
 				5AC43EC5915D7A1128C1BD14 /* DetailSectionsTests.swift in Sources */,
+				96F72B1A0BC03F0FA0187389 /* DeviceSignInTests.swift in Sources */,
 				02EE1E0C1DA2EBC06D0A2656 /* DirectoryTests.swift in Sources */,
 				EA270CF317092467F5A3C341 /* EmploymentTests.swift in Sources */,
 				DCA904C9054E7B11A0906BC1 /* FieldSettingsChangeTests.swift in Sources */,

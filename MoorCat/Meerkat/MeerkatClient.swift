@@ -91,7 +91,7 @@ struct MintedToken: Hashable, Sendable, Codable {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = timeZone
         let c = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: date)
-        return String(format: "Moor Cat %04d-%02d-%02d %02d:%02d",
+        return String(format: "Moor Cat on iPhone %04d-%02d-%02d %02d:%02d",
                       c.year ?? 0, c.month ?? 0, c.day ?? 0, c.hour ?? 0, c.minute ?? 0)
     }
 }
@@ -177,6 +177,66 @@ enum SignInError: Error, Equatable, Sendable {
     case lockedOut(until: Date)
     case noSessionCookie
     case mintFailed(MeerkatError)
+    case meerkat(MeerkatError)
+}
+
+/// One sign-in that waits for the user to approve it in a browser (Meerkat 2.0, `POST /device-auth`).
+/// The device code gets the token, so it stays in this file and in memory.
+struct DeviceAuthorization: Identifiable, Sendable, CustomStringConvertible, CustomDebugStringConvertible,
+    CustomReflectable {
+    let server: ServerURL
+    fileprivate let deviceCode: String
+    let userCode: String
+    /// The approval page, where the user types the code.
+    let approvalPage: URL
+    /// The approval page with the code filled in.
+    let approvalURL: URL
+    let expiresAt: Date
+    let interval: Duration
+
+    var id: String { userCode }
+
+    /// Nil when the reply gives no code, or an address that a browser can't open. Meerkat refuses polls
+    /// closer than 5 seconds apart, and a longer pause than a minute would look like a hang.
+    fileprivate init?(server: ServerURL, wire: WireDeviceAuthorization, now: Date) {
+        guard !wire.device_code.isEmpty, !wire.user_code.isEmpty,
+              let page = Self.webURL(wire.verification_uri),
+              let complete = Self.webURL(wire.verification_uri_complete)
+        else { return nil }
+        self.server = server
+        deviceCode = wire.device_code
+        userCode = wire.user_code
+        approvalPage = page
+        approvalURL = complete
+        expiresAt = now.addingTimeInterval(TimeInterval(wire.expires_in))
+        interval = .seconds(min(max(wire.interval, 5), 60))
+    }
+
+    private static func webURL(_ raw: String) -> URL? {
+        guard let url = URL(string: raw), ["http", "https"].contains(url.scheme?.lowercased()),
+              url.host()?.isEmpty == false
+        else { return nil }
+        return url
+    }
+
+    var description: String { "DeviceAuthorization(<redacted>)" }
+    var debugDescription: String { description }
+    var customMirror: Mirror { Mirror(self, children: []) }
+}
+
+enum DeviceSignInPoll: Sendable {
+    case pending
+    /// Polled too soon, or a 429: wait longer than the interval before the next poll.
+    case slowDown
+    case approved(Credentials)
+}
+
+enum DeviceSignInError: Error, Equatable, Sendable {
+    /// The server has no device sign-in: Meerkat before 2.0, or no Meerkat at all.
+    case unsupported
+    case denied
+    /// Also a request that already gave its token.
+    case expired
     case meerkat(MeerkatError)
 }
 
@@ -430,11 +490,66 @@ struct MeerkatClient: Sendable {
         } catch {
             throw .mintFailed(meerkatError(error))
         }
-        guard let created = try? JSONDecoder().decode(WireCreatedToken.self, from: data),
+        guard let credentials = mintedCredentials(data, on: server) else {
+            throw .mintFailed(.unexpectedResponse(context: "api-tokens"))
+        }
+        return credentials
+    }
+
+    private static func mintedCredentials(_ reply: Data, on server: ServerURL) -> Credentials? {
+        guard let created = try? JSONDecoder().decode(WireCreatedToken.self, from: reply),
               let token = APIToken(userInput: created.token)
-        else { throw .mintFailed(.unexpectedResponse(context: "api-tokens")) }
+        else { return nil }
         return Credentials(server: server, token: token,
                            origin: .minted(MintedToken(id: created.id, name: created.name)))
+    }
+
+    /// `POST /device-auth`. Meerkat 1.8.0 answers it with a plain-text 404.
+    static func startDeviceSignIn(server: ServerURL, tokenName: String, stubProtocols: [AnyClass] = [])
+        async throws(DeviceSignInError) -> DeviceAuthorization {
+        let reply: Data
+        let response: HTTPURLResponse
+        do throws(Failure) {
+            (reply, response) = try await exchange(post("device-auth", on: server, body: WireNewToken(name: tokenName)),
+                                                   on: session(stubProtocols: stubProtocols))
+        } catch .http(status: 404, envelope: nil) {
+            throw .unsupported
+        } catch {
+            throw .meerkat(meerkatError(error))
+        }
+        guard (try? JSONDecoder().decode(WireJSONObject.self, from: reply)) != nil else {
+            throw .meerkat(.notMeerkat(httpStatus: response.statusCode))
+        }
+        guard let wire = try? JSONDecoder().decode(WireDeviceAuthorization.self, from: reply),
+              let authorization = DeviceAuthorization(server: server, wire: wire, now: .now)
+        else { throw .meerkat(.unexpectedResponse(context: "device-auth")) }
+        return authorization
+    }
+
+    /// `POST /device-auth/token`, once. The poll after the approval makes the token, and only its reply
+    /// holds it: never cancel a poll, or a token that no one holds can stay on the server.
+    static func pollDeviceSignIn(_ authorization: DeviceAuthorization, stubProtocols: [AnyClass] = [])
+        async throws(DeviceSignInError) -> DeviceSignInPoll {
+        let reply: Data
+        do throws(Failure) {
+            (reply, _) = try await exchange(
+                post("device-auth/token", on: authorization.server,
+                     body: WireDevicePoll(device_code: authorization.deviceCode)),
+                on: session(stubProtocols: stubProtocols))
+        } catch {
+            guard case .http(let status, let envelope) = error else { throw .meerkat(meerkatError(error)) }
+            switch (status, envelope?.error.code) {
+            case (_, "authorization_pending"): return .pending
+            case (_, "slow_down"), (429, _): return .slowDown
+            case (_, "access_denied"): throw .denied
+            case (_, "expired_token"): throw .expired
+            default: throw .meerkat(meerkatError(error))
+            }
+        }
+        guard let credentials = mintedCredentials(reply, on: authorization.server) else {
+            throw .meerkat(.unexpectedResponse(context: "device-auth.token"))
+        }
+        return .approved(credentials)
     }
 
     func revokeOwnToken() async throws(MeerkatError) {
@@ -847,6 +962,19 @@ private struct WireJSONObject: Decodable {}
 
 private struct WireNewToken: Encodable {
     let name: String
+}
+
+private struct WireDeviceAuthorization: Decodable {
+    let device_code: String
+    let user_code: String
+    let verification_uri: String
+    let verification_uri_complete: String
+    let expires_in: Int
+    let interval: Int
+}
+
+private struct WireDevicePoll: Encodable {
+    let device_code: String
 }
 
 private struct WireCreatedToken: Decodable {

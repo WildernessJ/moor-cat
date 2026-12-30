@@ -548,7 +548,7 @@ import Testing
         #expect(stored.token == APIToken(userInput: StubServer.mintedToken))
         guard case .minted(let token) = stored.origin else { Issue.record("stored as pasted"); return }
         #expect(token.id == StubServer.mintedID)
-        #expect(token.name.hasPrefix("Moor Cat 20"))
+        #expect(token.name.hasPrefix("Moor Cat on iPhone 20"))
     }
 
     @Test func wrongPasswordStoresNothing() async {

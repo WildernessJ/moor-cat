@@ -886,9 +886,9 @@ import Testing
     @Test func tokenNameIsTheLocalSignInTimeInGregorianDigits() throws {
         let date = try Date.ISO8601FormatStyle().parse("2026-12-08T19:05:00Z")
         #expect(MintedToken.name(signedInAt: date, timeZone: TimeZone(identifier: "America/Chicago")!)
-            == "Moor Cat 2026-12-08 13:05")
+            == "Moor Cat on iPhone 2026-12-08 13:05")
         #expect(MintedToken.name(signedInAt: date, timeZone: TimeZone(identifier: "Asia/Tokyo")!)
-            == "Moor Cat 2026-12-09 04:05")
+            == "Moor Cat on iPhone 2026-12-09 04:05")
     }
 
     @Test(arguments: [("", "secret"), ("  ", "secret"), ("jason", "")])
