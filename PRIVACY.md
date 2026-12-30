@@ -1,6 +1,6 @@
 # Moor Cat privacy policy
 
-_Effective: 2026-12-27_
+_Effective: 2026-12-30_
 
 Moor Cat is an iPhone client for a Meerkat CRM server that you run or choose. The developer of
 Moor Cat collects no data about you or your contacts.
@@ -9,6 +9,10 @@ Moor Cat collects no data about you or your contacts.
 
 - Moor Cat sends requests only to the Meerkat server address that you enter at sign-in. That
   server stores your data. The developer of Moor Cat does not run it and cannot read it.
+- In version 1.2 and later, you can sign in with your browser. Moor Cat then opens a web page over
+  the app, at the address that your Meerkat server gives. The page shares cookies with Safari. What
+  you type there goes to that page and not to Moor Cat. If you use single sign-on, the page can send
+  you to your sign-in provider.
 - Moor Cat has no analytics, no crash reporting, no advertising and no third-party code. It
   does not track you.
 - When you tap an address, phone number or email address, Moor Cat gives that value to the app

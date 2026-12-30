@@ -6,6 +6,11 @@ extension XCTestCase {
     @MainActor
     func tapSignIn(server url: String, _ app: XCUIApplication) {
         app.buttons["sign-in-button"].tap()
+        confirmUnencrypted(server: url, app)
+    }
+
+    @MainActor
+    func confirmUnencrypted(server url: String, _ app: XCUIApplication) {
         guard url.lowercased().hasPrefix("http://") else { return }
         let alert = app.alerts["Sign in without encryption?"]
         XCTAssertTrue(alert.waitForExistence(timeout: 3), "warning before an http:// sign-in")
