@@ -42,8 +42,9 @@ _Last updated: 2026-12-30_
   (#151, PR #179, ADR-0025) and gifts (#153, PR #181), each shown, added, edited and deleted on the contact
   page, offline reading included; photos of notes and activities (#173, PR #182, ADR-0026), shown on the
   contact page, the Journal tab and the Activities tab, and added, replaced and removed in the editors;
-  Remove Photo for a profile photo (#114, PR #184); and the relationship, job and gift editors stay in
-  place when a menu closes (#176, PR #183).
+  Remove Photo for a profile photo (#114, PR #184); the relationship, job and gift editors stay in
+  place when a menu closes (#176, PR #183); and browser sign-in, for single sign-on accounts too (#145,
+  PR #186). New token names start with "Moor Cat on iPhone".
   Snapshot format 18.
 - Supported Meerkat: 1.8.0 and later (ADR-0012). The latest release is 2.0.1. API references:
   `docs/meerkat-api-1.8.0.md` and `docs/meerkat-api-2.0.1.md`.
@@ -52,6 +53,7 @@ _Last updated: 2026-12-30_
   read-only one, 0 mismatches; the live UI suite with writes passed, but for the birthday step of #175 and
   the password test (no password set). 2026-12-30, with #114: live-check, write checks only, and
   `testMeerkat2Fields` passed; `testEditorMenusKeepTheirPlace` (#176) passed there and on the dev server.
+  The same day, with #145: a read-only live-check, 0 mismatches, and `testBrowserSignIn` passed.
 - Upstream `main` test server (ADR-0019; access in `CLAUDE.local.md`): runs `main` at `8f12585`,
   rebuilt by hand 2026-12-23. The app works with it since #150; build 1.0.0 cannot refresh against
   it. Read-only live-check 2026-12-23: 1,009 contacts, 0 mismatches.
@@ -64,7 +66,7 @@ _Last updated: 2026-12-30_
 ## Next up
 Jason, 2026-12-28: build 1.2 (Meerkat 2.0). If 1.0.0 still waits for App Review when 1.2 is ready,
 1.2 replaces it (ADR-0024). Do the groups in order.
-1. Rest of 1.2: `[pstack]` #145 device sign-in, `[pstack]` #154 smaller parity items. Then the 1.2 release: screenshots, signed build, App Review.
+1. Rest of 1.2: `[pstack]` #154 smaller parity items. Then the 1.2 release: screenshots, signed build, App Review.
 2. iOS integration (Later): `[pstack]` #142 App Intents first (they can run in the app's own process,
    so they may not need the widgets' App Group, ADR-0022); then `[pstack]` #140 Spotlight and
    `[session]` #141 share a contact card.
@@ -84,6 +86,13 @@ Jason, 2026-12-28: build 1.2 (Meerkat 2.0). If 1.0.0 still waits for App Review 
 - The stopped 1.8.0 container and its data stay as the rollback copy until Jason trusts 2.0.1.
 
 ## Unverified
+- Browser sign-in (#145), not checked by Jason on the phone: sign in with the browser on 2.0.1, approve on
+  another device while the app is in the background, large text and VoiceOver reading the code. It needs a
+  new build. No real single sign-on account and no complete sign-in over `http://` was tried.
+- Meerkat's web app can show the dashboard and not the approval page after its login form (3 of 5 tries,
+  2.0.1). The sheet tells the user to open the page again. Not reported upstream.
+- If the connection drops on the poll that delivers the token (#145), the token stays on the server and the
+  app says that the request expired (not filed).
 - Trash (#152), not checked by Jason on the phone: the delete wording, Restore, Delete for Good and Empty
   Trash, large text and VoiceOver. Its failure alerts were never seen on screen.
 - Life events (#151), not checked by Jason on the phone: his real anniversaries on the contact page and
