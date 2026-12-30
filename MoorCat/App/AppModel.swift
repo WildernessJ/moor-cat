@@ -309,6 +309,16 @@ final class AppModel {
         }
     }
 
+    /// Nil when the app can't edit or the snapshot doesn't hold the contact. Lands like an editor,
+    /// so a delete that finishes after a sign-out changes nothing.
+    func reminderDeleter(for id: ContactID) -> ReminderDeleter? {
+        guard let account, snapshot?.directory.person(id) != nil else { return nil }
+        let credentials = account.client.credentials
+        return ReminderDeleter(contact: id, client: account.client) { [weak self] patch in
+            await self?.land(for: credentials, patch)
+        }
+    }
+
     /// Lands like a contact editor, so a change that finishes after a sign-out changes nothing.
     private func makeFieldSettingsEditor(_ client: MeerkatClient) -> FieldSettingsEditor {
         FieldSettingsEditor(client: client) { [weak self] value in

@@ -336,6 +336,18 @@ extension MeerkatClient {
         }
     }
 
+    /// `DELETE /reminders/:id`, for a caller that wants the reminder gone whatever it says now. A 404 is
+    /// success: gone is the goal. No body, so Try Again after any failure is a plain resend.
+    func deleteReminder(_ id: UInt) async throws(SendFailure) {
+        do throws(MeerkatError) {
+            _ = try await send("reminders/\(id)", method: "DELETE", query: [], accept: "application/json")
+        } catch .notFound {
+            return
+        } catch {
+            throw SendFailure(error)
+        }
+    }
+
     /// `DELETE /reminder-completions/:id`. A 404 is success: gone is the goal.
     ///
     /// Not an `EditableResource`, and no fresh GET first: ADR-0004 governs writes that send a body

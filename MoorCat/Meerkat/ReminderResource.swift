@@ -138,3 +138,11 @@ enum ReminderResource: CompletableResource {
         return before == after
     }
 }
+
+extension MeerkatClient {
+    /// The contact's reminders, read fresh. 404 is `.notFound`, for a contact that is gone.
+    func reminders(of contact: ContactID) async throws(MeerkatError) -> [ServerCopy<ReminderResource>] {
+        try await copies(ReminderResource.self,
+                         in: ReminderResource.list(for: ReminderResource.newDraft(today: .now), in: contact))
+    }
+}

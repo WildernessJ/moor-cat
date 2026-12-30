@@ -76,22 +76,28 @@ final class BirthdayReminderWriter {
     }
 
     /// Try Again. The alert passes its own action: SwiftUI clears `alert` through the alert's
-    /// binding before the button's action runs (#136).
-    func retry(_ action: BirthdayReminderAction) async {
-        await run(action)
+    /// binding before the button's action runs (#136). Busy before it returns, so the page never sees
+    /// a moment with no alert and no work between the two and starts its next question (#188).
+    @discardableResult
+    func retry(_ action: BirthdayReminderAction) -> Task<Void, Never> {
+        start(action)
+    }
+
+    private func run(_ action: BirthdayReminderAction) async {
+        await start(action).value
     }
 
     /// Waits for the action before, so two actions never pick from the same stale list.
-    private func run(_ action: BirthdayReminderAction) async {
+    private func start(_ action: BirthdayReminderAction) -> Task<Void, Never> {
         running += 1
         let previous = last
         let task = Task {
             await previous?.value
             await perform(action)
+            running -= 1
         }
         last = task
-        await task.value
-        running -= 1
+        return task
     }
 
     private func perform(_ action: BirthdayReminderAction) async {
@@ -135,9 +141,8 @@ final class BirthdayReminderWriter {
     }
 
     private func reminders() async throws(Failure) -> [ServerCopy<ReminderResource>] {
-        let list = ReminderResource.list(for: ReminderResource.newDraft(today: .now), in: contact)
         do throws(MeerkatError) {
-            return try await client.copies(ReminderResource.self, in: list)
+            return try await client.reminders(of: contact)
         } catch {
             throw .notSaved(error)
         }

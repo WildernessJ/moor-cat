@@ -316,4 +316,13 @@ extension RecordEditor where R == ContactResource {
     var birthdayChange: BirthdayChange? {
         record.flatMap { BirthdayChange(from: $0.birthday, to: draft.birthday) }
     }
+
+    /// After a save of an existing contact that marked it as deceased: the reminders that `directory`
+    /// holds for it. Nil after any other save, and when it holds none.
+    func reminderDeletionOffer(in directory: Directory) -> ReminderDeletionOffer? {
+        guard let record, !record.details.isDeceased, draft.isDeceased,
+              let held = directory.person(record.id)?.details.reminders.reminders, !held.isEmpty
+        else { return nil }
+        return ReminderDeletionOffer(ids: Set(held.map(\.id)))
+    }
 }
