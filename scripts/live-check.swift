@@ -45,8 +45,8 @@ struct LiveCheck {
         print("server: Meerkat \(release == .v2 ? "2.0 or later" : "1.8.0 or later, before 2.0")")
         if allowWrites {
             if release == .v1 {
-                print("contact note, pronouns and free-text gender, relationship date, activity end date, hidden page "
-                    + "sections, own contact, life event and gift writes: skipped; only Meerkat 2.0 has them")
+                print("contact note, pronouns and free-text gender, relationship date, activity end date, note and "
+                    + "activity photo, hidden page sections, own contact, life event and gift writes: skipped; only Meerkat 2.0 has them")
             }
             await checkNoteWrites(client, snapshot)
             await checkReminderWrites(client, snapshot)
@@ -69,6 +69,7 @@ struct LiveCheck {
         if writesOnly { Foundation.exit(0) }
         let directory = snapshot.directory
         let thumbnailProblems = await checkThumbnails(client, directory)
+        let photoProblems = await checkItemPhotos(client, snapshot)
 
         let session = URLSession(configuration: MeerkatClient.sessionConfiguration())
         func fetch<T: Decodable>(_ path: String, query: [URLQueryItem] = [], as _: T.Type) async -> T {
@@ -135,6 +136,7 @@ struct LiveCheck {
             if held.description != endpoint.description { differs.append("description") }
             if abs(held.date.timeIntervalSince(time(endpoint.date))) >= 0.001 { differs.append("date") }
             if held.endDate != endpoint.end_date.map(time) { differs.append("end_date") }
+            if held.image != endpoint.image.flatMap(PhotoRef.init(meerkat:)) { differs.append("image") }
             let heldParticipants = Set(held.participants.map(\.rawValue))
             if heldParticipants != endpointParticipants {
                 differs.append("participants only in the snapshot "
@@ -256,6 +258,7 @@ struct LiveCheck {
                 var differs: [String] = []
                 if abs(derived.date.timeIntervalSince(time(endpoint.date))) >= 0.001 { differs.append("date") }
                 if derived.content != endpoint.content { differs.append("content") }
+                if derived.image != endpoint.image.flatMap(PhotoRef.init(meerkat:)) { differs.append("image") }
                 if !differs.isEmpty {
                     journalProblems.append("journal note \(derived.id): " + differs.joined(separator: ", "))
                 }
@@ -273,7 +276,7 @@ struct LiveCheck {
         let endpoints = release == .v2 ? 6 : 4
         print("contacts in snapshot: \(ids.count); checking \(endpoints) endpoints each, "
             + "about \(ids.count * endpoints * 27 / 40) s")
-        if release == .v1 { print("life events and gifts: skipped; only Meerkat 2.0 has them") }
+        if release == .v1 { print("life events, gifts and photos of notes and activities: skipped; only Meerkat 2.0 has them") }
         var outgoingRows = 0, datedRows = 0, incomingRows = 0, collapsedRows = 0, jobs = 0, notes = 0, mismatches = 0
         var lifeEvents = 0, unreadableDates = 0, gifts = Set<UInt>(), sharedGifts = Set<UInt>()
 
@@ -286,7 +289,7 @@ struct LiveCheck {
             let endpointJobs = await fetch("contacts/\(id.rawValue)/employment-history", as: EmploymentReply.self)
                 .employment_history?.map(\.ID) ?? []
             let endpointNotes = (await fetch("contacts/\(id.rawValue)/notes", as: NotesReply.self).notes ?? [])
-                .map { (id: $0.ID, date: time($0.date), content: $0.content) }
+                .map { (id: $0.ID, date: time($0.date), content: $0.content, image: $0.image.flatMap(PhotoRef.init(meerkat:))) }
                 .sorted { a, b in a.date != b.date ? a.date > b.date : a.id > b.id }
             let endpointEvents = release == .v2
                 ? await fetch("contacts/\(id.rawValue)/life-events", as: LifeEventsReply.self).life_events : []
@@ -340,6 +343,7 @@ struct LiveCheck {
                     if derived.content != endpoint.content {
                         problems.append("note \(derived.id) content differs")
                     }
+                    if derived.image != endpoint.image { problems.append("note \(derived.id) image differs") }
                 }
             }
             // The app got these from the export's CSV. It puts the dates that are no real day last, and
@@ -412,9 +416,10 @@ struct LiveCheck {
             reminder mismatches: \(reminderProblems.count)
             circle mismatches: \(circleProblems.count)
             journal mismatches: \(journalProblems.count)
+            problems with photos of notes and activities: \(photoProblems.count)
             """)
         let clean = mismatches == 0 && activityProblems.isEmpty && reminderProblems.isEmpty && circleProblems.isEmpty
-            && journalProblems.isEmpty && thumbnailProblems.isEmpty
+            && journalProblems.isEmpty && thumbnailProblems.isEmpty && photoProblems.isEmpty
         if !clean {
             print("A contact edited during the check can mismatch; rerun before trusting a single one.")
         }
@@ -460,6 +465,31 @@ struct LiveCheck {
         }
         for problem in problems { print("MISMATCH \(problem)") }
         print("thumbnails: \(inline) data URL, \(fetched) fetched by path, problems: \(problems.count)")
+        return problems
+    }
+
+    /// Fetches each image that a note or an activity names, through the app's client and paced like every
+    /// other request here. Each must be a JPEG of at most 1600 pixels a side.
+    static func checkItemPhotos(_ client: MeerkatClient, _ snapshot: Snapshot) async -> [String] {
+        guard snapshot.fieldSettings.release == .v2 else { return [] }
+        var problems: [String] = []
+        var fetched = 0
+        for key in snapshot.photoKeys {
+            guard case .item(let item, _) = key else { continue }
+            try? await Task.sleep(for: pause)
+            do {
+                let side = PhotoJPEG.maxItemImageSide
+                if let size = jpegSize(try await client.photo(key).data), size.width <= side, size.height <= side {
+                    fetched += 1
+                } else {
+                    problems.append("\(item.imagePath) is not a JPEG of at most \(side) pixels a side")
+                }
+            } catch {
+                problems.append("\(item.imagePath): fetch failed: \(error)")
+            }
+        }
+        for problem in problems { print("MISMATCH \(problem)") }
+        print("photos of notes and activities: \(fetched) fetched, problems: \(problems.count)")
         return problems
     }
 
@@ -590,13 +620,15 @@ struct LiveCheck {
         guard let contact = people.first(where: { !$0.isArchived }) ?? people.first else {
             exit("note writes: the account has no contact to put a test note on.", 2)
         }
+        let release = snapshot.fieldSettings.release
         let stamp = Date.now.formatted(.iso8601)
         var made: [UInt] = []
         for (home, label) in [(NoteHome.contact(contact.id), "contact \(contact.id.rawValue)"), (.journal, "journal")] {
             do {
-                try await noteRoundTrip(client, home: home, content: "Moor Cat live-check \(stamp), \(label)",
+                try await noteRoundTrip(client, release, home: home, content: "Moor Cat live-check \(stamp), \(label)",
                                         known: NoteResource.knownKeys(in: home, of: snapshot)) { made.append($0) }
-                print("note writes (\(label)): created, edited, moved a day, deleted, each checked with a GET: ok")
+                print("note writes (\(label)): created, " + (release == .v2 ? Self.photoSteps : "")
+                    + "edited, moved a day, deleted, each checked with a GET: ok")
             } catch {
                 print("MISMATCH note writes (\(label)): \(error)")
                 for id in made {
@@ -881,6 +913,10 @@ struct LiveCheck {
             throw WriteCheckFailed(description: "the POST reply holds \(created.value), expected \(draft)")
         }
         try await check(created.key, draft, "create with two people")
+        if release == .v2 {
+            try await photoRoundTrip(client, created) { $0.title += " (with a photo)" }
+            try await check(created.key, draft, "adding, replacing and removing a photo")
+        }
 
         draft.title += " (edited)"
         try await edit(created.key, draft, "a title-only edit, which sends no contact_ids")
@@ -924,7 +960,7 @@ struct LiveCheck {
                 + "not the new activity \(peopleless.key)")
         }
         try await delete(peopleless.key)
-        print("activity writes: created with two people, edited the title (people kept), removed a person, "
+        print("activity writes: created with two people, " + (release == .v2 ? photoSteps : "") + "edited the title (people kept), removed a person, "
             + "added one, cleared the location, "
             + (release == .v2 ? "set an end date, moved the start past it, took it away, " : "")
             + "removed everyone (still in the app's download), deleted, "
@@ -2007,17 +2043,17 @@ struct LiveCheck {
         return ref
     }
 
-    /// 900×600 PNG, three vertical stripes.
-    private static func widePicture() -> Data {
+    /// A PNG of three vertical stripes.
+    private static func widePicture(width: Int = 900, height: Int = 600) -> Data {
         let data = NSMutableData()
-        guard let context = CGContext(data: nil, width: 900, height: 600, bitsPerComponent: 8, bytesPerRow: 0,
+        guard let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
                                       space: CGColorSpace(name: CGColorSpace.sRGB)!,
                                       bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue),
               let destination = CGImageDestinationCreateWithData(data, UTType.png.identifier as CFString, 1, nil)
         else { return Data() }
         for (index, (r, g, b)) in [(0.9, 0.3, 0.2), (0.2, 0.7, 0.3), (0.2, 0.4, 0.9)].enumerated() {
             context.setFillColor(red: r, green: g, blue: b, alpha: 1)
-            context.fill(CGRect(x: index * 300, y: 0, width: 300, height: 600))
+            context.fill(CGRect(x: index * width / 3, y: 0, width: width / 3, height: height))
         }
         guard let image = context.makeImage() else { return Data() }
         CGImageDestinationAddImage(destination, image, nil)
@@ -2033,7 +2069,77 @@ struct LiveCheck {
         return (image.width, image.height)
     }
 
-    private static func noteRoundTrip(_ client: MeerkatClient, home: NoteHome, content: String, known: Set<UInt>,
+    private static let photoSteps = "added a photo, replaced it, edited the text (photo kept), removed the photo twice, "
+
+    /// Adds, replaces and removes the photo of a test note or activity through the app's write layer.
+    /// `edit` changes the text; this puts the text back. `created` is the reply to the record's POST.
+    private static func photoRoundTrip<R: EditableResource>(_ client: MeerkatClient, _ created: ServerCopy<R>,
+                                                            edit: (inout R.Draft) -> Void) async throws {
+        guard let slot = R.imageSlot else { throw WriteCheckFailed(description: "\(R.self) has no photo") }
+        let item = slot.item(created.value)
+        let original = R.draft(of: created.value)
+        var edited = original
+        edit(&edited)
+        func update(_ base: ServerCopy<R>, to draft: R.Draft) async throws -> ServerCopy<R> {
+            try? await Task.sleep(for: pause)
+            return try await client.update(base, to: draft)
+        }
+        func check(_ ref: PhotoRef?, _ draft: R.Draft, _ step: String) async throws -> ServerCopy<R> {
+            try? await Task.sleep(for: pause)
+            let read = try await client.fetch(R.self, created.key)
+            guard read.value[keyPath: slot.ref] == ref, R.draft(of: read.value) == draft else {
+                throw WriteCheckFailed(description: "after \(step), a GET holds \(read.value), expected the photo "
+                    + "\(ref?.serverName ?? "none") and \(draft)")
+            }
+            return read
+        }
+        func upload(_ picture: Data, longSide: Int, _ step: String) async throws -> PhotoRef {
+            guard let jpeg = PhotoJPEG(itemImage: picture), let sent = jpegSize(jpeg.data), sent.width == longSide else {
+                throw WriteCheckFailed(description: "\(step): the made-up picture didn't prepare")
+            }
+            try? await Task.sleep(for: pause)
+            let ref = try await client.uploadImage(jpeg, of: item)
+            _ = try await check(ref, original, step)
+            try? await Task.sleep(for: pause)
+            let served = jpegSize(try await client.photo(.item(item, ref)).data)
+            guard let served, served == sent else {
+                throw WriteCheckFailed(description: "after \(step), the photo is \(served.map { "\($0)" } ?? "not a JPEG"), "
+                    + "expected a \(sent) JPEG")
+            }
+            return ref
+        }
+
+        // After a photo that failed, the editor's next text change starts from the reply to the POST or
+        // PUT, not from a GET. A reply that differs from the next GET would look like a conflict.
+        _ = try await update(try await update(created, to: edited), to: original)
+
+        let first = try await upload(widePicture(width: 2400, height: 1600), longSide: PhotoJPEG.maxItemImageSide, "adding a photo")
+        let second = try await upload(widePicture(), longSide: 900, "replacing the photo")
+        guard second != first else {
+            throw WriteCheckFailed(description: "the new photo has the old one's name, \(first.serverName)")
+        }
+        let withPhoto = try await check(second, original, "replacing the photo")
+        _ = try await update(withPhoto, to: edited)
+        let keptPhoto = try await check(second, edited, "a text edit, which keeps the photo")
+        _ = try await update(keptPhoto, to: original)
+
+        for step in ["removing the photo", "removing the photo again"] {
+            try? await Task.sleep(for: pause)
+            try await client.removeImage(of: item)
+            _ = try await check(nil, original, step)
+        }
+        try? await Task.sleep(for: pause)
+        let gone: Bool
+        do throws(MeerkatError) {
+            _ = try await client.photo(.item(item, second))
+            gone = false
+        } catch .notFound {
+            gone = true
+        }
+        if !gone { throw WriteCheckFailed(description: "GET \(item.imagePath) still answers after the photo was removed") }
+    }
+
+    private static func noteRoundTrip(_ client: MeerkatClient, _ release: MeerkatRelease, home: NoteHome, content: String, known: Set<UInt>,
                                       made: (UInt) -> Void) async throws {
         func check(_ id: UInt, _ draft: NoteDraft, _ step: String) async throws {
             try? await Task.sleep(for: pause)
@@ -2048,6 +2154,10 @@ struct LiveCheck {
         let created = try await client.create(NoteResource.self, draft, in: home, knownKeys: known)
         made(created.key)
         try await check(created.key, draft, "create")
+        if release == .v2 {
+            try await photoRoundTrip(client, created) { $0.content += " (with a photo)" }
+            try await check(created.key, draft, "adding, replacing and removing a photo")
+        }
 
         try? await Task.sleep(for: pause)
         let opened = try await client.fetch(NoteResource.self, created.key)
@@ -2113,6 +2223,8 @@ private struct EndpointNote: Decodable {
     let date: String
     let content: String
     let contact_id: UInt?
+    /// Absent before Meerkat 2.0.
+    let image: String?
 }
 
 private struct EndpointActivity: Decodable {
@@ -2122,9 +2234,10 @@ private struct EndpointActivity: Decodable {
     let description: String
     let location: String
     let date: String
-    /// Absent before Meerkat 2.0.
+    /// Absent before Meerkat 2.0, as `image` is.
     let end_date: String?
     let contacts: [Participant]?
+    let image: String?
 }
 
 private struct ActivitiesReply: Decodable {

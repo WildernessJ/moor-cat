@@ -983,6 +983,8 @@ final class LiveUITests: XCTestCase {
         confirmTrip.tap()
         XCTAssertTrue(trip.waitForNonExistence(timeout: 15), "the activity is gone")
 
+        addAndRemoveNotePhoto("Boat \(last)", app)
+
         backToList(app)
         openSettingsScreen("settings-self-contact", titled: "Me", app)
         let search = app.searchFields.firstMatch
@@ -1062,6 +1064,109 @@ final class LiveUITests: XCTestCase {
         confirmPurge.tap()
         XCTAssertTrue(trashed.waitForNonExistence(timeout: 15), "the row is gone; purge \(last) by hand if not")
         closeSettingsScreen(app)
+    }
+
+    /// On a contact's page: adds a note with a photo, looks at the photo full screen, replaces it,
+    /// removes it and deletes the note.
+    @MainActor
+    private func addAndRemoveNotePhoto(_ text: String, _ app: XCUIApplication) {
+        func reach(_ element: XCUIElement, _ what: String) {
+            for _ in 0..<15 where !(element.exists && element.isHittable) { app.swipeUp(velocity: .slow) }
+            XCTAssertTrue(element.exists && element.isHittable, what)
+        }
+        let editorText = detail("note-editor-text", app)
+        let pick = detail("editor-photo-pick", app)
+        let preview = detail("editor-photo", app)
+        let remove = app.buttons["editor-photo-remove"]
+        func save() {
+            app.buttons["Save"].tap()
+            XCTAssertTrue(editorText.waitForNonExistence(timeout: 30), "saving closes the note editor")
+        }
+        reach(app.buttons["Add Note"], "Add Note on the contact page")
+        app.buttons["Add Note"].tap()
+        XCTAssertTrue(editorText.waitForExistence(timeout: 3), "the note editor opened")
+        replaceText(in: editorText, with: text)
+        // The rows are behind the keyboard; a scroll closes it.
+        nudgeUp(app)
+        reach(pick, "Add Photo in the editor")
+        pickPhoto(0, pick, app)
+        XCTAssertTrue(waitForLabel(preview, "Photo"), "the editor shows the picked photo")
+        XCTAssertTrue(remove.exists, "a picked photo can be removed")
+        // The keyboard comes back when the picker closes.
+        nudgeUp(app)
+        attach("m7a note editor with a photo")
+        save()
+
+        let row = app.descendants(matching: .any).matching(identifier: "detail-text")
+            .matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
+        let photo = app.buttons["note-photo"].firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 5), "the note's row; delete \"\(text)\" by hand if not")
+        reach(photo, "the note's photo")
+        XCTAssertTrue(photo.label.hasPrefix("Photo of note, "), "the photo's label: \(photo.label)")
+        XCTAssertGreaterThan(photo.frame.minY, row.frame.minY, "the photo is below its note")
+        attach("m7b note with a photo")
+        photo.tap()
+        let full = app.images["photo-viewer-image"]
+        XCTAssertTrue(full.waitForExistence(timeout: 10), "a tap opens the photo full screen")
+        let width = full.frame.width
+        full.doubleTap()
+        let wider = NSPredicate { _, _ in MainActor.assumeIsolated { full.frame.width > width * 1.5 } }
+        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: wider, object: nil)], timeout: 5), .completed,
+                       "a double tap zooms in")
+        attach("m7c photo full screen")
+        app.buttons["photo-viewer-close"].tap()
+        XCTAssertTrue(full.waitForNonExistence(timeout: 5), "Close closes the photo")
+
+        row.tap()
+        XCTAssertTrue(editorText.waitForExistence(timeout: 10), "the editor opened the note")
+        reach(pick, "Replace Photo in the editor")
+        XCTAssertEqual(pick.label, "Replace Photo")
+        pickPhoto(1, pick, app)
+        XCTAssertTrue(waitForLabel(preview, "Photo"), "the editor shows the new photo")
+        attach("m7d replaced photo")
+        save()
+        XCTAssertTrue(photo.waitForExistence(timeout: 5), "the note shows the new photo")
+
+        row.tap()
+        XCTAssertTrue(editorText.waitForExistence(timeout: 10), "the editor opened the note again")
+        reach(remove, "Remove Photo in the editor")
+        remove.tap()
+        XCTAssertTrue(preview.waitForNonExistence(timeout: 3), "the editor shows no photo")
+        save()
+        XCTAssertTrue(photo.waitForNonExistence(timeout: 5), "the note has no photo")
+        attach("m7e note without a photo")
+
+        row.tap()
+        XCTAssertTrue(editorText.waitForExistence(timeout: 10), "the editor opened the note to delete it")
+        reach(app.buttons["Delete Note"], "Delete Note in the editor")
+        app.buttons["Delete Note"].tap()
+        let confirm = detail("note-editor-confirm-delete", app)
+        XCTAssertTrue(confirm.waitForExistence(timeout: 3), "Delete asks first")
+        confirm.tap()
+        XCTAssertTrue(row.waitForNonExistence(timeout: 15), "the note is gone")
+    }
+
+    /// Picks a photo in the system's photo picker, which `button` opens. A new simulator has a few.
+    @MainActor
+    private func pickPhoto(_ index: Int, _ button: XCUIElement, _ app: XCUIApplication) {
+        button.tap()
+        // The picker's own identifier, and its label in case that changes.
+        let photos = app.images.matching(NSPredicate(
+            format: "identifier == 'PXGGridLayout-Info' OR (label BEGINSWITH 'Photo,' AND identifier == '')"))
+        XCTAssertTrue(photos.element(boundBy: index).waitForExistence(timeout: 15), "the picker shows the simulator's photos")
+        // The picker still moves up for a moment, and iOS can drop a tap made then.
+        for _ in 0..<5 where photos.firstMatch.exists {
+            photos.element(boundBy: index).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+            _ = photos.firstMatch.waitForNonExistence(timeout: 3)
+        }
+        XCTAssertFalse(photos.firstMatch.exists, "a tap on a photo closes the picker")
+    }
+
+    /// A photo that still loads, or can't, says so after its label.
+    @MainActor
+    private func waitForLabel(_ element: XCUIElement, _ label: String) -> Bool {
+        let expectation = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", label), object: element)
+        return XCTWaiter.wait(for: [expectation], timeout: 15) == .completed
     }
 
     /// Scrolls the form up by a few rows.

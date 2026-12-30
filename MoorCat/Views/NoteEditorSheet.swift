@@ -37,6 +37,7 @@ struct NoteEditorSheet: View {
             .editorAlert(editor, noun: "note", dismiss: dismiss)
             .confirmationDialog("Delete this note?", isPresented: $confirmingDelete, titleVisibility: .visible) {
                 Button("Delete Note", role: .destructive) { Task { await editor.delete() } }
+                    .accessibilityIdentifier("note-editor-confirm-delete")
             }
         }
         .interactiveDismissDisabled(editor.hasChanges || editor.phase == .saving || editor.phase == .deleting)
