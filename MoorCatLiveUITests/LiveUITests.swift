@@ -1414,6 +1414,117 @@ final class LiveUITests: XCTestCase {
         attach("p6 signed out")
     }
 
+    /// Opens the browser as a user does, and approves the sign-in from the test while the browser is up
+    /// (#145). The app must sign in and close the browser.
+    @MainActor
+    func testBrowserSignIn() async throws {
+        let env = ProcessInfo.processInfo.environment.filter { !$0.value.isEmpty }
+        let url = try XCTUnwrap(env["MEERKAT_URL"], "Run with make live-ui-test and MEERKAT_URL set.")
+        let token = try XCTUnwrap(env["MEERKAT_TOKEN"], "Run with make live-ui-test and MEERKAT_TOKEN set.")
+        guard let username = env["MEERKAT_USERNAME"], let password = env["MEERKAT_PASSWORD"] else {
+            throw XCTSkip("Set MEERKAT_USERNAME and MEERKAT_PASSWORD to check browser sign-in.")
+        }
+        guard try await isMeerkat2(url, token) else { throw XCTSkip("This server is older than Meerkat 2.0.") }
+
+        let app = XCUIApplication()
+        app.launch()
+        let serverField = app.textFields["server-field"]
+        if !serverField.waitForExistence(timeout: 5) {
+            signOut(app)
+            XCTAssertTrue(serverField.waitForExistence(timeout: 5), "sign-in form after sign-out")
+        }
+        replaceText(in: serverField, with: url)
+        attach("b1 sign-in form")
+        startBrowserSignIn(server: url, app)
+        let code = app.staticTexts["device-user-code"]
+        guard code.waitForExistence(timeout: 30) else {
+            attach("b no sheet")
+            XCTFail("the sheet with the code opened")
+            return
+        }
+        XCTAssertTrue(app.staticTexts["device-sign-in-waiting"].exists, "the sheet says that it waits")
+        attach("b2 code")
+        app.buttons["device-sign-in-cancel"].tap()
+        XCTAssertTrue(code.waitForNonExistence(timeout: 5), "Cancel closes the sheet")
+        XCTAssertTrue(serverField.exists, "Cancel leaves the sign-in form")
+
+        startBrowserSignIn(server: url, app)
+        XCTAssertTrue(code.waitForExistence(timeout: 30), "the sheet opens again")
+        let shown = code.label
+        openBrowser(app)
+        // "Close" is the browser's own Cancel button. The label "Cancel" also finds the sheet's button below.
+        app.buttons["Close"].firstMatch.tap()
+        XCTAssertTrue(app.webViews.firstMatch.waitForNonExistence(timeout: 5), "Cancel closes the browser")
+        XCTAssertTrue(app.staticTexts["device-sign-in-waiting"].exists, "the sheet still waits")
+        openBrowser(app)
+        let page = app.webViews.descendants(matching: .any).matching(NSPredicate(format: "label == 'Meerkat CRM'")).firstMatch
+        XCTAssertTrue(page.waitForExistence(timeout: 20), "the browser shows a page of Meerkat")
+        attach("b3 browser")
+        try await approve(shown, server: url, username: username, password: password)
+
+        XCTAssertTrue(app.navigationBars["Contacts"].waitForExistence(timeout: 60), "signed in to the contact list")
+        XCTAssertTrue(app.webViews.firstMatch.waitForNonExistence(timeout: 5), "the app closed the browser")
+        XCTAssertFalse(code.exists, "the sheet is gone")
+        attach("b4 contact list")
+
+        signOut(app)
+        XCTAssertTrue(serverField.waitForExistence(timeout: 5), "signed out")
+        XCTAssertFalse(detail("sign-in-notice", app).waitForExistence(timeout: 5),
+                       "the token was revoked: no notice to delete it by hand")
+    }
+
+    /// Only Meerkat 2.0 sends `hidden_contact_tabs` (ADR-0023).
+    @MainActor
+    private func isMeerkat2(_ url: String, _ token: String) async throws -> Bool {
+        var request = URLRequest(url: try XCTUnwrap(URL(string: url)).appending(path: "api/v1/users/me"))
+        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        let (data, _) = try await URLSession.shared.data(for: request)
+        let me = try JSONSerialization.jsonObject(with: data) as? [String: Any]
+        return me?["hidden_contact_tabs"] != nil
+    }
+
+    @MainActor
+    private func startBrowserSignIn(server url: String, _ app: XCUIApplication) {
+        let button = app.buttons["browser-sign-in-button"]
+        // At accessibility text sizes the button starts below the screen.
+        for _ in 0..<4 where !(button.exists && button.isHittable) { app.swipeUp() }
+        XCTAssertTrue(button.waitForHittable(timeout: 5), "the form offers a browser sign-in")
+        button.tap()
+        confirmUnencrypted(server: url, app)
+    }
+
+    /// Approves as Meerkat's web page does, with a password session. Never type or paste the password into
+    /// the page: a UI test can't read a web field back, and Command-V can also type a "v" there. That sends a
+    /// wrong password, and Meerkat locks the account from the 5th.
+    @MainActor
+    private func approve(_ code: String, server url: String, username: String, password: String) async throws {
+        let api = try XCTUnwrap(URL(string: url)).appending(path: "api/v1")
+        // The session keeps the cookie that the login gives.
+        let session = URLSession(configuration: .ephemeral)
+        for (path, body) in [("login", ["identifier": username, "password": password]),
+                             ("device-auth/approve", ["user_code": code])] {
+            var request = URLRequest(url: api.appending(path: path))
+            request.httpMethod = "POST"
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            request.httpBody = try JSONEncoder().encode(body)
+            let (_, response) = try await session.data(for: request)
+            let status = (response as? HTTPURLResponse)?.statusCode
+            guard status == 200 else { throw NotApproved(description: "POST \(path) answered \(status ?? 0)") }
+        }
+    }
+
+    private struct NotApproved: Error, CustomStringConvertible { let description: String }
+
+    /// iOS asks first whether the app may use the site to sign in.
+    @MainActor
+    private func openBrowser(_ app: XCUIApplication) {
+        app.buttons["open-browser-button"].tap()
+        let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Continue"]
+        XCTAssertTrue(allow.waitForExistence(timeout: 5), "iOS asks before it opens the browser")
+        allow.tap()
+        XCTAssertTrue(app.webViews.firstMatch.waitForExistence(timeout: 15), "the browser opened")
+    }
+
     /// Changes the password through Settings, from the Contacts tab's root and back to it. `state`
     /// tells which password the account may have after a failure.
     @MainActor

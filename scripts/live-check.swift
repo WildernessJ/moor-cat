@@ -26,6 +26,7 @@ struct LiveCheck {
         if let username = env["MEERKAT_USERNAME"], let password = env["MEERKAT_PASSWORD"],
            !username.isEmpty, !password.isEmpty {
             await checkPasswordSignIn(server: server, username: username, password: password)
+            await checkDeviceSignIn(server: server, token: token, username: username, password: password)
             if allowWrites {
                 await checkPasswordChange(server: server, username: username, password: password)
             } else {
@@ -525,6 +526,111 @@ struct LiveCheck {
         } catch {
             exit("Checking the revoked token failed: \(error). \(leftover)", 1)
         }
+    }
+
+    /// Signs in as the app does with a browser (#145), and approves and refuses as Meerkat's approval page
+    /// does, with a password session. Meerkat 1.8.0 has no such sign-in, and the app must say so.
+    static func checkDeviceSignIn(server: ServerURL, token: APIToken, username: String, password: String) async {
+        let release: MeerkatRelease
+        do throws(MeerkatError) {
+            try? await Task.sleep(for: pause)
+            release = try await MeerkatClient(credentials: Credentials(server: server, token: token)).storedFieldSettings().release
+        } catch {
+            exit("browser sign-in: GET users/me failed: \(error)", 2)
+        }
+        if release == .v1 {
+            do throws(DeviceSignInError) {
+                _ = try await startDeviceSignIn(server)
+                exit("browser sign-in: a server before Meerkat 2.0 started one", 1)
+            } catch .unsupported {
+                print("browser sign-in: the app reports it as unsupported on this server, before Meerkat 2.0: ok")
+                return
+            } catch {
+                exit("browser sign-in: expected unsupported, got \(error)", 1)
+            }
+        }
+        do {
+            try await deviceSignInRoundTrip(server, username: username, password: password)
+        } catch {
+            exit("browser sign-in: \(error). If a token \"Moor Cat on iPhone …\" of today is left, delete it in Meerkat's settings.", 1)
+        }
+        print("browser sign-in: pending, approved, used the token, revoked it, refused after, no second token; "
+            + "a denied one gave no token: ok")
+    }
+
+    private static func startDeviceSignIn(_ server: ServerURL) async throws(DeviceSignInError) -> DeviceAuthorization {
+        try? await Task.sleep(for: pause)
+        return try await MeerkatClient.startDeviceSignIn(server: server, tokenName: MintedToken.name(signedInAt: .now))
+    }
+
+    private static func deviceSignInRoundTrip(_ server: ServerURL, username: String, password: String) async throws {
+        let jwt = try await browserSession(server, username: username, password: password)
+
+        let approved = try await startDeviceSignIn(server)
+        guard case .pending = try await MeerkatClient.pollDeviceSignIn(approved) else {
+            throw WriteCheckFailed(description: "the first poll was not pending")
+        }
+        guard case .slowDown = try await MeerkatClient.pollDeviceSignIn(approved) else {
+            throw WriteCheckFailed(description: "a second poll at once was not told to slow down")
+        }
+        try await decide("approve", approved, server, jwt)
+        try await Task.sleep(for: approved.interval)
+        guard case .approved(let credentials) = try await MeerkatClient.pollDeviceSignIn(approved) else {
+            throw WriteCheckFailed(description: "the poll after the approval gave no token")
+        }
+        let client = MeerkatClient(credentials: credentials)
+        try await client.verify()
+        try await client.revokeOwnToken()
+        do throws(MeerkatError) {
+            try await client.verify()
+            throw .unexpectedResponse(context: "the token still works after it was revoked")
+        } catch .tokenRejected {}
+        try await expect(.expired, from: approved)
+
+        let denied = try await startDeviceSignIn(server)
+        try await decide("deny", denied, server, jwt)
+        try await expect(.denied, from: denied)
+    }
+
+    private static func expect(_ expected: DeviceSignInError, from authorization: DeviceAuthorization) async throws {
+        let poll: DeviceSignInPoll
+        do throws(DeviceSignInError) {
+            poll = try await MeerkatClient.pollDeviceSignIn(authorization)
+        } catch {
+            guard error == expected else { throw error }
+            return
+        }
+        throw WriteCheckFailed(description: "expected \(expected), the poll gave \(poll)")
+    }
+
+    /// The session JWT that Meerkat's web app gets as a cookie. An API token can't approve.
+    private static func browserSession(_ server: ServerURL, username: String, password: String) async throws -> String {
+        let response = try await post("login", ["identifier": .string(username), "password": .string(password)], server, nil)
+        let cookies = HTTPCookie.cookies(withResponseHeaderFields: ["Set-Cookie": response.value(forHTTPHeaderField: "Set-Cookie") ?? ""],
+                                         for: server.url)
+        guard let session = cookies.first(where: { $0.name == "auth_token" }) else {
+            throw WriteCheckFailed(description: "POST login gave no session cookie")
+        }
+        return session.value
+    }
+
+    private static func decide(_ decision: String, _ authorization: DeviceAuthorization, _ server: ServerURL,
+                               _ jwt: String) async throws {
+        _ = try await post("device-auth/\(decision)", ["user_code": .string(authorization.userCode)], server, jwt)
+    }
+
+    private static func post(_ path: String, _ body: JSONObject, _ server: ServerURL, _ jwt: String?) async throws -> HTTPURLResponse {
+        try? await Task.sleep(for: pause)
+        var request = URLRequest(url: server.url.appending(path: "api/v1/\(path)"))
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        if let jwt { request.setValue("Bearer \(jwt)", forHTTPHeaderField: "Authorization") }
+        request.httpBody = try JSONEncoder().encode(body)
+        let (_, response) = try await URLSession(configuration: MeerkatClient.sessionConfiguration()).data(for: request)
+        guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
+            throw WriteCheckFailed(description: "POST \(path) answered HTTP \((response as? HTTPURLResponse)?.statusCode ?? 0)")
+        }
+        return http
     }
 
     /// Added to MEERKAT_PASSWORD for the temporary password. Fixed, so that a person can sign in after
