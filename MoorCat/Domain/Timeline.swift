@@ -24,6 +24,15 @@ struct Note: Identifiable, Hashable, Sendable, TimelineEntry {
     let content: String
     /// Always nil before Meerkat 2.0.
     var image: PhotoRef?
+    let searchKey: SearchKey
+
+    init(id: UInt, date: Date, content: String, image: PhotoRef? = nil) {
+        self.id = id
+        self.date = date
+        self.content = content
+        self.image = image
+        searchKey = SearchKey(content)
+    }
 
     var photoKey: PhotoKey? { image.map { .item(.note(id), $0) } }
 }
@@ -56,12 +65,11 @@ struct Journal: Hashable, Sendable {
     func upserting(_ note: Note) -> Journal { Journal(notes.filter { $0.id != note.id } + [note]) }
     func removing(_ id: UInt) -> Journal { Journal(notes.filter { $0.id != id }) }
 
-    /// Folded like the contact search, so the search works offline and finds at least what
-    /// Meerkat's `LIKE` would.
+    /// The search works offline and finds at least what Meerkat's `LIKE` would. A blank query finds
+    /// every note.
     func matching(_ query: String) -> [Note] {
-        let folded = Directory.fold(query.trimmingCharacters(in: .whitespacesAndNewlines))
-        guard !folded.isEmpty else { return notes }
-        return notes.filter { Directory.fold($0.content).contains(folded) }
+        let phrase = SearchKey(query: query)
+        return notes.filter { $0.searchKey.contains(phrase) }
     }
 
     func note(_ id: UInt) -> Note? {
@@ -82,6 +90,21 @@ struct Activity: Identifiable, Hashable, Sendable, TimelineEntry {
     var participants: Set<ContactID>
     /// Always nil before Meerkat 2.0.
     var image: PhotoRef?
+    /// The title, description and location. The participants' names are the directory's.
+    let searchKey: SearchKey
+
+    init(id: UInt, title: String, date: Date, endDate: Date?, location: String, description: String,
+         participants: Set<ContactID>, image: PhotoRef? = nil) {
+        self.id = id
+        self.title = title
+        self.date = date
+        self.endDate = endDate
+        self.location = location
+        self.description = description
+        self.participants = participants
+        self.image = image
+        searchKey = SearchKey([title, description, location].joined(separator: "\n"))
+    }
 
     var photoKey: PhotoKey? { image.map { .item(.activity(id), $0) } }
 }

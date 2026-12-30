@@ -6,9 +6,17 @@ enum NoteHome: Hashable, Sendable {
     case journal
 }
 
-struct HomedNote: Hashable, Sendable {
+struct HomedNote: Identifiable, Hashable, Sendable, TimelineEntry {
     var note: Note
     let home: NoteHome
+
+    var id: UInt { note.id }
+    var date: Date { note.date }
+
+    /// The contact that the note is on; nil in the journal.
+    var owner: ContactID? {
+        if case .contact(let id) = home { id } else { nil }
+    }
 }
 
 struct NoteDraft: Equatable, Sendable {
