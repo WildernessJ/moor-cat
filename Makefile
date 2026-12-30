@@ -2,8 +2,10 @@
 PROJECT := MoorCat.xcodeproj
 SCHEME  := MoorCat
 SIM     ?= iPhone 17
+# DERIVED_DATA=<folder> keeps the build products of test-build and test out of Xcode's own folder.
+DERIVED := $(if $(DERIVED_DATA),-derivedDataPath "$(DERIVED_DATA)")
 .DEFAULT_GOAL := help
-.PHONY: help hooks build device testflight test-build test live-check live-check-build live-ui-test widget-ui-test screenshots seed-dev
+.PHONY: help hooks build device testflight test-build test ci-local live-check live-check-build live-ui-test widget-ui-test screenshots seed-dev
 
 help: ## List available targets
 	@grep -E '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*## "}{printf "  %-16s %s\n",$$1,$$2}'
@@ -24,15 +26,18 @@ testflight: ## Archive the Release app and upload it to TestFlight (NO_UPLOAD=1 
 test-build: ## Compile app, tests, the live UI check and live-check without running them
 	scripts/check-typetext.sh
 	scripts/live-check-build.sh
-	xcodebuild -project $(PROJECT) -scheme $(SCHEME) -destination 'generic/platform=iOS Simulator' \
+	xcodebuild $(DERIVED) -project $(PROJECT) -scheme $(SCHEME) -destination 'generic/platform=iOS Simulator' \
 	  build-for-testing CODE_SIGNING_ALLOWED=NO
-	xcodebuild -project $(PROJECT) -scheme MoorCatLiveUI -destination 'generic/platform=iOS Simulator' \
+	xcodebuild $(DERIVED) -project $(PROJECT) -scheme MoorCatLiveUI -destination 'generic/platform=iOS Simulator' \
 	  build-for-testing CODE_SIGNING_ALLOWED=NO
 
 # Ad-hoc signed, not unsigned: an unsigned simulator app has no Keychain access (-34018).
 test: ## Run the tests on a simulator (needs an iOS Simulator runtime)
-	xcodebuild -project $(PROJECT) -scheme $(SCHEME) -destination 'platform=iOS Simulator,name=$(SIM)' \
+	xcodebuild $(DERIVED) -project $(PROJECT) -scheme $(SCHEME) -destination 'platform=iOS Simulator,name=$(SIM)' \
 	  test CODE_SIGN_IDENTITY=-
+
+ci-local: ## Run the CI steps on this Mac for a pull request that got no runner (PR=<number>)
+	scripts/ci-local.sh "$(PR)"
 
 live-check-build: ## Compile live-check only (no credentials, no network)
 	scripts/live-check-build.sh

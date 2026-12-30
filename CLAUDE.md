@@ -25,10 +25,10 @@ WildernessJ/moor-cat (public since 2026-12-19); MIT license (ADR-0001). Meant fo
   first runs `scripts/check-typetext.sh`, which fails when a UI test types outside
   `replaceText(in:with:)`; that helper refuses secure fields, so tests paste tokens (#5). Then it
   runs `make live-check-build`, which compiles live-check with no credentials or network (#52).
-- **CI:** `.github/workflows/test.yml` runs on each pull request and each push to `main`, on the
-  `xcode-27` runner with Xcode 27.3 and XcodeGen 2.49.1. It fails when `xcodegen generate` changes
-  a committed file, then runs `make test-build` and `make test`. It uses no secrets and never runs
-  live-check or the live UI test. Keep its Xcode and XcodeGen versions the same as the Mac's.
+- **CI:** `.github/workflows/test.yml` runs on each pull request, and on each push to `main` that
+  changes more than `docs/` and the `.md` files at the root, on the `xcode-27` runner with Xcode 27.3
+  and XcodeGen 2.49.1. It fails when `xcodegen generate` changes a committed file, then runs
+  `make test-build` and `make test`. It uses no secrets and never runs live-check or the live UI test. Keep its Xcode and XcodeGen versions the same as the Mac's.
   GitHub sometimes gives the job no runner and cancels it after 15 minutes, with no steps and no log.
   `.github/workflows/rerun-no-runner.yml` then runs it again, up to three attempts in all. Look at
   the attempt number before you read a failed run as a code failure. After the third attempt, run
@@ -36,6 +36,14 @@ WildernessJ/moor-cat (public since 2026-12-19); MIT license (ADR-0001). Meant fo
   `gh pr checks --watch` right after `gh pr create` prints "no checks reported" and exits 1, because
   GitHub needs some seconds to register the run. That is not a failed check. Find the run with
   `gh run list --branch <branch>`, then use `gh run watch <id> --exit-status`.
+- **CI got no runner:** after the first attempt with no runner, run `make ci-local PR=<number>`
+  (ADR-0027). It runs the CI steps on this Mac on the pull request's head merged with `main`, in a
+  fresh clone, and refuses a pull request from a fork. When it passes, a session may merge with the
+  command it prints: `gh pr merge <number> --squash --admin --match-head-commit <sha>`. Use `--admin`
+  only when no attempt for that commit got a runner and ci-local passed on that commit
+  (convention, not enforced: the bypass works without either). `--match-head-commit` makes
+  GitHub refuse the merge if the head changed. If CI gets a runner first, wait
+  for its result. A test that fails in either place blocks the merge.
 - **Phone:** `make device` builds the Debug app and installs it on the one reachable iPhone
   (`DEVICE=` picks another). Debug is its own app, `org.holdy.moorcat.dev`, "Moor Cat Dev", with
   the DEV icon from `scripts/dev-icon.swift`, so it sits beside the TestFlight build with its own
