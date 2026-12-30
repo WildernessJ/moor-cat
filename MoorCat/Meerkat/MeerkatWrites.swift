@@ -336,6 +336,28 @@ extension MeerkatClient {
         }
     }
 
+    /// `POST /contacts/bulk-update`: one change to many contacts, all or nothing. Only Meerkat 2.0 has it.
+    ///
+    /// Not an `EditableResource`, and no fresh GET first (ADR-0028): the body holds only the change, and
+    /// Meerkat applies it to what it holds then. Each part sets a state: a circle is there or not, a text
+    /// has the value or the contact's own, a city goes into the first address, the archived flag is on or
+    /// off. Meerkat then writes no contact that already is so, and makes no second job. So Try Again after
+    /// any failure, `.outcomeUnknown` too, is a plain resend. A contact in the trash is skipped; `.gone`
+    /// means that one is on the server no more, and that none changed.
+    func bulkUpdate(_ edit: BulkEdit) async throws(SendFailure) -> BulkEditResult {
+        let path = "contacts/bulk-update"
+        do throws(MeerkatError) {
+            let (data, _) = try await send(path, method: "POST", query: [], accept: "application/json",
+                                           body: WriteBody(edit.wire))
+            guard let reply = try? JSONDecoder().decode(JSONObject.self, from: data),
+                  case .integer(let updated)? = reply["updated"], case .integer(let kept)? = reply["kept"]
+            else { throw .unexpectedResponse(context: path) }
+            return BulkEditResult(updated: Int(updated), kept: Int(kept))
+        } catch {
+            throw SendFailure(error)
+        }
+    }
+
     /// `DELETE /reminders/:id`, for a caller that wants the reminder gone whatever it says now. A 404 is
     /// success: gone is the goal. No body, so Try Again after any failure is a plain resend.
     func deleteReminder(_ id: UInt) async throws(SendFailure) {
@@ -648,6 +670,20 @@ extension MeerkatClient {
     }
 
     private static func failure<R>(_ error: MeerkatError) -> WriteFailure<R> { WriteFailure(SendFailure(error)) }
+}
+
+private extension BulkEdit {
+    /// No key for what does not change. `only_empty` goes only with a text.
+    var wire: JSONObject {
+        func list(_ names: [String]) -> JSONValue { .array(names.map(JSONValue.string)) }
+        var body: JSONObject = ["contact_ids": .array(contacts.map { .integer(Int64($0.rawValue)) })]
+        if !addedCircles.isEmpty { body["add_circles"] = list(addedCircles) }
+        if !removedCircles.isEmpty { body["remove_circles"] = list(removedCircles) }
+        for (field, value) in text { body[field.rawValue] = .string(value) }
+        if !text.isEmpty && !replacesValues { body["only_empty"] = .bool(true) }
+        if let archived { body["archived"] = .bool(archived) }
+        return body
+    }
 }
 
 private extension FieldSettingValue {

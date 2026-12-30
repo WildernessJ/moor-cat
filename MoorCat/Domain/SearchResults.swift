@@ -18,6 +18,19 @@ struct SearchResults: Sendable {
     }
 }
 
+/// The contacts picked for a bulk edit. They stay picked while the search and the filters change.
+extension Set<ContactID> {
+    /// Adds every contact that the list shows.
+    mutating func selectAll(of results: SearchResults) {
+        formUnion(results.people.map(\.id))
+    }
+
+    /// Without the contacts that a refresh or a delete took away.
+    func held(by directory: Directory) -> Set<ContactID> {
+        filter { directory.person($0) != nil }
+    }
+}
+
 extension Snapshot {
     /// The contacts as `Directory.search` finds them, the activities as the Activities tab does, and
     /// every note, on a contact or in the journal, as the Journal tab does. A blank query or a chosen

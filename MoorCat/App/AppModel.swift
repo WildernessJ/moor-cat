@@ -345,13 +345,25 @@ final class AppModel {
         guard hasTrash, let account else { return nil }
         let credentials = account.client.credentials
         return ContactTrash(client: account.client) { [weak self] in
-            Task { await self?.refreshAfterRestore(for: credentials) }
+            Task { await self?.refreshAfterServerChange(for: credentials) }
         }
     }
 
-    /// Only a refresh brings back a restored contact, its rows and its activity links. A refresh in
-    /// flight may have read the server before the restore, so this waits for it and starts another.
-    private func refreshAfterRestore(for credentials: Credentials) async {
+    /// Only Meerkat 2.0 can change many contacts at once (ADR-0023).
+    var canBulkEdit: Bool { canEdit && fieldSettings.release == .v2 }
+
+    func bulkEditor() -> BulkEditor? {
+        guard canBulkEdit, let account else { return nil }
+        let credentials = account.client.credentials
+        return BulkEditor(client: account.client) { [weak self] in
+            await self?.refreshAfterServerChange(for: credentials)
+        }
+    }
+
+    /// For a change whose reply doesn't say what the contacts now hold: a restore from the trash or a
+    /// bulk edit. A refresh in flight may have read the server before the change, so this waits for it
+    /// and starts another. Does nothing after a sign-out.
+    private func refreshAfterServerChange(for credentials: Credentials) async {
         if let running = inFlight {
             await running.value
             // This can resume before the caller that started it, and `refresh()` would join the ended task.
