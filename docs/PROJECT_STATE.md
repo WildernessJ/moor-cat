@@ -37,31 +37,31 @@ _Last updated: 2026-12-29_
   end date, hidden Employment History, the "Me" contact. Snapshot format 15. Checked by Jason on the phone
   2026-12-28, large text, VoiceOver and a 1.8.0 server included.
   Not in the TestFlight build: the trash (#152, PR #178), with delete wording for each release and a Trash
-  screen in Settings that restores a contact, deletes it for good or empties the trash; and life events
-  (#151, PR #179, ADR-0025), shown, added, edited and deleted on the contact page, offline reading included.
-  Snapshot format 16.
+  screen in Settings that restores a contact, deletes it for good or empties the trash; life events
+  (#151, PR #179, ADR-0025) and gifts (#153, PR #181), each shown, added, edited and deleted on the contact
+  page, offline reading included. Snapshot format 17.
 - Supported Meerkat: 1.8.0 and later (ADR-0012). The latest release is 2.0.1. API references:
   `docs/meerkat-api-1.8.0.md` and `docs/meerkat-api-2.0.1.md`.
-- Meerkat 2.0.1 test server: a throwaway container with 68 made-up contacts (`CLAUDE.local.md`).
+- Meerkat 2.0.1 test server: a throwaway container with 68 made-up contacts and 7 gifts (`CLAUDE.local.md`).
+  2026-12-29, with #153: live-check with writes, 0 mismatches; `testMeerkat2Fields` passed.
   2026-12-28, with #85: live-check with writes, 0 mismatches; the live UI suite with writes, all but the
   two test steps of #175 and the password test (no password set). 2026-12-29, with #151: live-check with
   writes, 0 mismatches, and a read-only one with six made-up life events, 0 mismatches; the live UI tests
   passed, `testMeerkat2Fields` included, but for the birthday step of #175, the password test (no password
-  set) and the widget tests (stopped before the end).
+  set) and the widget tests (hung, fixed by #180).
 - Upstream `main` test server (ADR-0019; access in `CLAUDE.local.md`): runs `main` at `8f12585`,
   rebuilt by hand 2026-12-23. The app works with it since #150; build 1.0.0 cannot refresh against
   it. Read-only live-check 2026-12-23: 1,009 contacts, 0 mismatches.
 - Jason's own server: upgraded from 1.8.0 to 2.0.1 on 2026-12-28. Read-only live-check after it: 118
   contacts, 0 mismatches. The rollback steps are in `CLAUDE.local.md`.
 - Dev server (#32, 1.8.0): 1,010 contacts. 2026-12-29, with #152: live-check with writes, 0 mismatches.
-  With #151 only its write checks were run (`MEERKAT_WRITES_ONLY=1`): all passed.
+  With #151 and #153 only the write checks were run (`MEERKAT_WRITES_ONLY=1`): all passed.
   2026-12-28, with #85: `LiveUITests` with writes passed. The widget tests last passed there after #143.
 
 ## Next up
 Jason, 2026-12-28: build 1.2 (Meerkat 2.0). If 1.0.0 still waits for App Review when 1.2 is ready,
 1.2 replaces it (ADR-0024). Do the groups in order.
-1. Meerkat 2.0 records: `[pstack]` #153 gifts (`ExportFile` can read them from `GET /export`,
-   ADR-0025), `[pstack]` #173 images on notes and activities.
+1. Meerkat 2.0 records: `[pstack]` #173 images on notes and activities.
 2. Rest of 1.2: `[session]` #176 a menu can scroll an editor back to the focused field, `[session]` #114
    remove a profile photo, `[pstack]` #145 device sign-in, `[pstack]`
    #154 smaller parity items. Then the 1.2 release: screenshots, signed build, App Review.
@@ -89,6 +89,12 @@ Jason, 2026-12-28: build 1.2 (Meerkat 2.0). If 1.0.0 still waits for App Review 
 - Life events (#151), not checked by Jason on the phone: his real anniversaries on the contact page and
   offline, add, edit and delete, both page layouts, large text and VoiceOver. It needs a new build: the
   TestFlight build still shows no anniversaries on Meerkat 2.0.
+- Gifts (#153), not checked by Jason on the phone: add, edit, Mark as Given, a gift shared by several people,
+  the link, offline, the Gifts switch in Settings, large text and VoiceOver. It needs a new build. The shared
+  rows of chosen people also changed the activity editor: swipe to remove a person was not tried in either.
+- UI tests after #180: only the sign-out widget test was run with the new limits. The other widget test, the
+  rest of `make live-ui-test` and `make screenshots` were only compiled. In a UI test the app still writes
+  about 1 MB of console log each second into the result bundle (not filed).
 - On Meerkat 2.0, the timeline step of `testSignInAndOpenFamily` can take a dated life event for a note, so
   it proves less there (not filed).
 - On 2.0 the Birthdays tab and the widget still list the "Me" contact (comment on #154).
