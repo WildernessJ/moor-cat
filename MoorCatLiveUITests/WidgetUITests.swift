@@ -25,7 +25,9 @@ final class WidgetUITests: XCTestCase {
         tabButton("Birthdays").tap()
         let first = element("birthday-row")
         XCTAssertTrue(first.waitForExistence(timeout: 10), "a birthday on the Birthdays tab")
-        let birthday = first.staticTexts.firstMatch.exists ? first.staticTexts.firstMatch.label : first.label
+        // An avatar with no picture puts its initials before the name.
+        let texts = first.staticTexts.allElementsBoundByIndex.map(\.label)
+        let birthday = texts.isEmpty ? [first.label] : texts
         first.tap()
         let contact = pageTitle(not: "Birthdays")
         app.navigationBars.buttons.element(boundBy: 0).tap()
@@ -34,8 +36,8 @@ final class WidgetUITests: XCTestCase {
 
         addWidgets()
         XCTAssertTrue(birthdayLink.waitForExistence(timeout: 15), "the Birthdays widget shows a contact")
-        XCTAssertTrue(birthday.hasPrefix(birthdayLink.label.components(separatedBy: ", ")[0]),
-                      "widget: \(birthdayLink.label), app: \(birthday)")
+        let name = birthdayLink.label.components(separatedBy: ", ")[0]
+        XCTAssertTrue(birthday.contains { $0.hasPrefix(name) }, "widget: \(birthdayLink.label), app: \(birthday)")
         XCTAssertTrue(remindersHeader.waitForExistence(timeout: 15), "the Reminders widget shows its count")
         XCTAssertEqual(remindersHeader.label, "Reminders, \(badge) due")
         attach("w1 widgets")

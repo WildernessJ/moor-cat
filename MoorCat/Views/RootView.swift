@@ -44,8 +44,8 @@ struct RootView: View {
     @SceneStorage("root-tab") private var tab = RootTab.contacts
     @State private var installedMaps = InstalledMaps.appleOnly
     @State private var showsSettings = false
-    /// The contact pages open on the Contacts tab.
-    @State private var contactsPath: [ContactID] = []
+    /// The pages open on the Contacts tab.
+    @State private var contactsPath = NavigationPath()
     /// The one day clock: the Reminders badge and the Reminders and Birthdays tabs read it.
     @State private var today = CalendarDay(.now, in: .current)
     @AppStorage(shown: .reminders) private var showReminders: Bool
@@ -62,10 +62,10 @@ struct RootView: View {
         case .signedOut(let server, let notice):
             SignInView(prefill: server, notice: notice)
                 // Sign Out in Settings removes the sheet with the tabs. The next account starts with
-                // Settings closed and no contact page open.
+                // Settings closed and no page open.
                 .onAppear {
                     showsSettings = false
-                    contactsPath = []
+                    contactsPath = NavigationPath()
                 }
         case .signedIn(let server):
             signedIn(server: server)
@@ -95,7 +95,7 @@ struct RootView: View {
         showsSettings = false
         tab = link.tab(among: visibleTabs)
         // Added to the path, never replacing it: an editor open on a page below keeps its draft.
-        if case .contact(let id) = link, contactsPath.last != id { contactsPath.append(id) }
+        if case .contact(let id) = link { contactsPath.open(id) }
     }
 
     private func signedIn(server: ServerURL) -> some View {
@@ -143,6 +143,17 @@ struct RootView: View {
                 }
             }
         }
+    }
+}
+
+extension NavigationPath {
+    /// Appends the contact, unless its page is already on top. A path doesn't say what it holds, so
+    /// this compares it with the same path with the contact on top.
+    mutating func open(_ id: ContactID) {
+        var onTop = self
+        if !isEmpty { onTop.removeLast() }
+        onTop.append(id)
+        if self != onTop { append(id) }
     }
 }
 

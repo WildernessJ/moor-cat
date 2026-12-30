@@ -2,9 +2,11 @@ import SwiftUI
 
 struct ContactListView: View {
     @Environment(AppModel.self) private var model
-    /// The contact pages open above the list, from `RootView`, which a widget's link adds to.
-    @Binding var path: [ContactID]
+    /// The pages open above the list, from `RootView`, which a widget's link adds to.
+    @Binding var path: NavigationPath
     @State private var query = ""
+    /// The sections of the results whose Show All was tapped. A new query closes them again.
+    @State private var openSections: Set<String> = []
     @State private var chosenCircle: String?
     @State private var showArchived = false
     @AppStorage() private var sort: ContactSort
@@ -22,18 +24,29 @@ struct ContactListView: View {
         let anyArchived = model.directory.people.contains(where: \.isArchived)
         // Like the circle: once no contact is archived, the switch no longer filters.
         let includeArchived = showArchived && anyArchived
-        let people = model.directory.search(query, circle: circle, includeArchived: includeArchived, sort: sort)
+        let results = model.snapshot?.search(query, circle: circle, includeArchived: includeArchived, sort: sort) ?? .empty
         List {
             StaleSnapshotBanner()
-            ForEach(people) { person in
-                NavigationLink(value: person.id) {
-                    PersonRow(person: person)
+            if SearchKey(query: query).isEmpty {
+                ForEach(results.people, content: contactLink)
+            } else {
+                section("Contacts", results.people, of: results, row: contactLink)
+                section("Activities", results.activities, of: results) { entry in
+                    NavigationLink(value: ActivityLink(id: entry.id)) { ActivityListRow(entry: entry) }
+                        .accessibilityIdentifier("search-activity-row")
                 }
-                .accessibilityIdentifier("contact-row")
+                section("Notes", results.notes, of: results) { item in
+                    NavigationLink(value: NoteLink(id: item.id)) {
+                        NoteListRow(note: item.note, owner: item.owner.flatMap(model.directory.person))
+                    }
+                    .accessibilityIdentifier("search-note-row")
+                }
             }
         }
-        .overlay { emptyState(noMatches: people.isEmpty, circle: circle) }
-        .searchable(text: $query, prompt: "Name, email, phone or relative")
+        .onChange(of: query) { openSections = [] }
+        .overlay { emptyState(noMatches: results.isEmpty, circle: circle) }
+        // With a circle, the search finds only its contacts.
+        .searchable(text: $query, prompt: circle == nil ? "Contacts, activities and notes" : "Name, email, phone or relative")
         .refreshable { await model.refresh() }
         .navigationTitle("Contacts")
         .navigationSubtitle(circle ?? "")
@@ -76,6 +89,28 @@ struct ContactListView: View {
         }
         .navigationDestination(for: ContactID.self) { id in
             ContactView(id: id, birthdayReminder: createdReminder?.contact == id ? createdReminder : nil)
+        }
+        .navigationDestination(for: ActivityLink.self) { ActivityView(id: $0.id) }
+        .navigationDestination(for: NoteLink.self) { NoteView(id: $0.id) }
+    }
+
+    private func contactLink(_ person: Person) -> some View {
+        NavigationLink(value: person.id) { PersonRow(person: person) }
+            .accessibilityIdentifier("contact-row")
+    }
+
+    /// Nothing when the search found nothing of this kind.
+    @ViewBuilder private func section<Hit: Identifiable>(_ title: String, _ hits: [Hit], of results: SearchResults,
+                                                         row: @escaping (Hit) -> some View) -> some View {
+        if !hits.isEmpty {
+            let limit = openSections.contains(title) ? hits.count : results.sectionLimit ?? hits.count
+            Section(title) {
+                ForEach(hits.prefix(limit), content: row)
+                if hits.count > limit {
+                    Button("Show All \(hits.count) \(title)") { openSections.insert(title) }
+                        .accessibilityIdentifier("search-show-all")
+                }
+            }
         }
     }
 

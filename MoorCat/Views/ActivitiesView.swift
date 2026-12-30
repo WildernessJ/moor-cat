@@ -68,7 +68,7 @@ struct ActivitiesView: View {
     }
 }
 
-private struct ActivityListRow: View {
+struct ActivityListRow: View {
     let entry: ActivityEntry
 
     var body: some View {

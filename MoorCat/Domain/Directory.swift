@@ -282,6 +282,8 @@ struct Directory: Sendable {
     private let sortedIDs: [ContactID]
     private let displayRank: [ContactID: Int]
     private let searchKeys: [ContactID: String]
+    /// The names an activity is found by.
+    private let nameKeys: [ContactID: SearchKey]
 
     /// Later duplicates of a contact, row, activity or gift id win: offset paging can repeat one during
     /// a refresh.
@@ -335,6 +337,7 @@ struct Directory: Sendable {
                 + (unlinkedNames[person.id] ?? [])
             return Self.fold(fields.joined(separator: "\n"))
         }
+        nameKeys = peopleByID.mapValues { SearchKey("\($0.displayName)\n\($0.firstLastName)") }
     }
 
     static let empty = Directory(people: [], rows: [])
@@ -397,15 +400,11 @@ struct Directory: Sendable {
     /// newest first. Folded like `Journal.matching`. A name counts as it shows, with the nickname,
     /// and as first and last name alone.
     func activityEntries(matching query: String) -> [ActivityEntry] {
-        let entries = activities.map { entry($0) }
-        let folded = Self.fold(query.trimmingCharacters(in: .whitespacesAndNewlines))
-        guard !folded.isEmpty else { return entries }
-        return entries.filter { entry in
-            let activity = entry.activity
-            let fields = [activity.title, activity.description, activity.location]
-                + entry.people.flatMap { [$0.displayName, $0.firstLastName] }
-            return Self.fold(fields.joined(separator: "\n")).contains(folded)
-        }
+        let phrase = SearchKey(query: query)
+        return activities.filter { activity in
+            activity.searchKey.contains(phrase)
+                || activity.participants.contains { nameKeys[$0]?.contains(phrase) == true }
+        }.map { entry($0) }
     }
 
     func activityEntry(_ id: UInt) -> ActivityEntry? {
@@ -561,6 +560,31 @@ struct Directory: Sendable {
 
     static func fold(_ s: String) -> String {
         s.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
+    }
+}
+
+/// Text that a search reads on each keystroke, folded once. It holds bytes because `String.contains`
+/// compares character by character: over several thousand notes that took longer than a frame (#194).
+struct SearchKey: Hashable, Sendable {
+    private let bytes: [UInt8]
+
+    /// Composed after the fold, so that equal text has equal bytes.
+    init(_ text: String) {
+        bytes = Array(Directory.fold(text).precomposedStringWithCanonicalMapping.utf8)
+    }
+
+    /// What the user typed, without the space around it.
+    init(query: String) {
+        self.init(query.trimmingCharacters(in: .whitespacesAndNewlines))
+    }
+
+    var isEmpty: Bool { bytes.isEmpty }
+
+    /// True for an empty phrase.
+    func contains(_ phrase: SearchKey) -> Bool {
+        phrase.isEmpty || bytes.withUnsafeBytes { text in
+            phrase.bytes.withUnsafeBytes { text.count > 0 && memmem(text.baseAddress!, text.count, $0.baseAddress!, $0.count) != nil }
+        }
     }
 }
 

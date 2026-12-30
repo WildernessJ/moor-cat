@@ -44,7 +44,8 @@ final class ScreenshotTests: XCTestCase {
             app.collectionViews.firstMatch.swipeDown()
             sleep(1)
         }
-        replaceText(in: search, with: "Park")
+        // The full name: beside activities and notes, the results show only the first five contacts.
+        replaceText(in: search, with: "Ines Park")
         sleep(2)
         attach("07-search")
 
