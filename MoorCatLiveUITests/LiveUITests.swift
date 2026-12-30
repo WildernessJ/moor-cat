@@ -910,6 +910,83 @@ final class LiveUITests: XCTestCase {
         closeSettingsScreen(app)
     }
 
+    /// #192: sets the birthday filter to one circle, sees the Birthdays tab say so, and puts All Contacts
+    /// back. The account's old filter returns through the API at the end, also after a failed step.
+    @MainActor
+    func testBirthdayFilter() async throws {
+        let env = ProcessInfo.processInfo.environment.filter { !$0.value.isEmpty }
+        let url = try XCTUnwrap(env["MEERKAT_URL"], "Run with make live-ui-test and MEERKAT_URL set.")
+        let token = try XCTUnwrap(env["MEERKAT_TOKEN"], "Run with make live-ui-test and MEERKAT_TOKEN set.")
+        guard env["MEERKAT_ALLOW_WRITES"] == "1" else {
+            throw XCTSkip("Set MEERKAT_ALLOW_WRITES=1 to change this account's birthday filter and put it back.")
+        }
+        guard try await isMeerkat2(url, token) else { throw XCTSkip("This server is older than Meerkat 2.0.") }
+        let old = try await birthdayFilter(url, token)
+        addTeardownBlock { @MainActor in
+            let restored = try await self.birthdayFilter(url, token, set: old)
+            XCTAssertEqual(restored, old, "put the birthday filter back by hand to \(old)")
+        }
+        _ = try await birthdayFilter(url, token, set: BirthdayFilterBody(mode: "all", circles: []))
+
+        let app = XCUIApplication()
+        app.launch()
+        let serverField = app.textFields["server-field"]
+        if !serverField.waitForExistence(timeout: 5) {
+            signOut(app)
+            XCTAssertTrue(serverField.waitForExistence(timeout: 5), "sign-in form after sign-out")
+        }
+        replaceText(in: serverField, with: url)
+        app.buttons["sign-in-method-button"].tap()
+        paste(token, into: app.secureTextFields["token-field"], app)
+        tapSignIn(server: url, app)
+        let rows = app.descendants(matching: .any).matching(identifier: "contact-row")
+        XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 60), "contact list loaded")
+        guard rows.firstMatch.exists else { return }
+
+        let link = detail("settings-birthday-filter", app)
+        let save = app.buttons["birthday-filter-save"]
+        func saveFilter(shownAs label: String) {
+            save.tap()
+            let shown = NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@", label, label)
+            XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: shown, object: link)], timeout: 5),
+                           .completed, "Save goes back to Settings, which shows \(label)")
+            // Settings shows a change before the server has it. A change that didn't land shows an alert.
+            XCTAssertFalse(app.alerts.firstMatch.waitForExistence(timeout: 4), "the change landed")
+            attach("n3 settings, \(label)")
+            app.buttons["settings-done"].tap()
+        }
+
+        openSettingsScreen("settings-birthday-filter", titled: "Birthday Filter", app)
+        XCTAssertTrue(app.buttons["birthday-filter-all"].isSelected, "All Contacts is chosen")
+        XCTAssertFalse(save.isEnabled, "nothing to save yet")
+        app.buttons["birthday-filter-only"].tap()
+        let circle = app.buttons["birthday-filter-circle"].firstMatch
+        guard circle.waitForExistence(timeout: 3) else { throw XCTSkip("No contact on this server has a circle.") }
+        XCTAssertFalse(save.isEnabled, "this choice needs a circle")
+        attach("n1 no circle chosen")
+        // The empty part of the row, away from its text.
+        circle.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.5)).tap()
+        XCTAssertTrue(circle.isSelected, "a tap anywhere on the row chooses the circle")
+        XCTAssertTrue(save.isEnabled, "a circle is chosen")
+        attach("n2 one circle chosen")
+        let label = "Only \(circle.label)"
+        saveFilter(shownAs: label)
+
+        selectTab("Birthdays", app)
+        let subtitle = app.navigationBars.staticTexts[label]
+        XCTAssertTrue(subtitle.waitForExistence(timeout: 5), "the Birthdays tab says which filter is on")
+        attach("n4 birthdays, one circle")
+
+        openSettingsScreen("settings-birthday-filter", titled: "Birthday Filter", app)
+        XCTAssertTrue(circle.waitForExistence(timeout: 3) && circle.isSelected, "the screen opens with the saved circle")
+        app.buttons["birthday-filter-all"].tap()
+        XCTAssertTrue(circle.waitForNonExistence(timeout: 3), "All Contacts needs no circles")
+        saveFilter(shownAs: "All Contacts")
+        XCTAssertTrue(subtitle.waitForNonExistence(timeout: 5), "the Birthdays tab says no filter")
+        attach("n5 birthdays, all contacts")
+        selectTab("Contacts", app)
+    }
+
     /// #85: the Meerkat 2.0 fields, all on a test contact of its own: note, pronouns and a typed gender,
     /// a relationship with dates, a gift (#153), a life event (#151), an activity over several days, the "Me" mark
     /// and a hidden Employment History. Deletes the gift, the life event, the activity and the contact, restores
@@ -1565,6 +1642,26 @@ final class LiveUITests: XCTestCase {
         let (data, _) = try await URLSession.shared.data(for: request)
         let me = try JSONSerialization.jsonObject(with: data) as? [String: Any]
         return me?["hidden_contact_tabs"] != nil
+    }
+
+    private struct BirthdayFilterBody: Codable, Equatable {
+        let mode: String
+        let circles: [String]
+    }
+
+    /// The account's birthday filter, after it is set to `body` if there is one.
+    @MainActor
+    private func birthdayFilter(_ url: String, _ token: String, set body: BirthdayFilterBody? = nil) async throws
+        -> BirthdayFilterBody {
+        var request = URLRequest(url: try XCTUnwrap(URL(string: url)).appending(path: "api/v1/users/birthday-circle-filter"))
+        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        if let body {
+            request.httpMethod = "PATCH"
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            request.httpBody = try JSONEncoder().encode(body)
+        }
+        let (data, _) = try await URLSession.shared.data(for: request)
+        return try JSONDecoder().decode(BirthdayFilterBody.self, from: data)
     }
 
     @MainActor
