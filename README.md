@@ -42,6 +42,7 @@ The screenshots show made-up people from a test server.
   and birthday. Tap a relative to go to their page.
 - **Birthdays.** Upcoming birthdays and ages, including relatives who are not contacts of their
   own. A contact's yearly birthday reminder follows a birthday edit, and a switch turns it on or off.
+  On Meerkat 2.0, the list follows your account's birthday filter, which you can change in Settings.
 - **Reminders.** Overdue and upcoming reminders, with a badge for the ones due today or earlier.
   Swipe to mark a reminder done, or to skip a recurring reminder to its next date.
 - **Widgets.** Upcoming birthdays, and reminders that are due, on the Home Screen and the Lock

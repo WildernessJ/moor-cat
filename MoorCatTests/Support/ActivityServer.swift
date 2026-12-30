@@ -115,6 +115,7 @@ private final class ActivityTable: Sendable {
         let method = request.httpMethod ?? "GET"
         let route = "\(method) " + StubServer.path(request).replacingOccurrences(of: "/api/v1/", with: "")
         if route == "GET users/me" { return .init(status: 200, body: Fixture.user(release)) }
+        if route == "GET users/birthday-circle-filter", release == .v2 { return .init(status: 200, body: Fixture.birthdayFilter()) }
         if route == "GET notes" { return .init(status: 200, body: Fixture.journal([])) }
         if route == "GET export", release == .v2 { return .csv(Fixture.export()) }
         return state.withLock { state in

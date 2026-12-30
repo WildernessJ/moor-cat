@@ -11,9 +11,10 @@ extension AppModel {
 
 extension FieldSettings {
     init(enabled: Set<ContactField>, customFieldNames: [String], hidesEmpty: Bool = false, on release: MeerkatRelease = .v1,
-         hiding hiddenTabs: Set<ContactTab> = [], me selfContact: ContactID? = nil) {
+         hiding hiddenTabs: Set<ContactTab> = [], me selfContact: ContactID? = nil,
+         birthdays birthdayFilter: BirthdayFilter = .all) {
         self.init(release: release, enabled: enabled, customFieldNames: customFieldNames, hidesEmpty: hidesEmpty,
-                  hiddenTabs: hiddenTabs, selfContact: selfContact)
+                  hiddenTabs: hiddenTabs, selfContact: selfContact, birthdayFilter: birthdayFilter)
     }
 }
 
@@ -254,6 +255,11 @@ enum Fixture {
             body["self_contact_id"] = selfContact.map { $0 as Any } ?? NSNull()
         }
         return json(body)
+    }
+
+    /// `GET /users/birthday-circle-filter`, only in Meerkat 2.0. No filter unless told otherwise.
+    static func birthdayFilter(_ mode: String = "all", _ circles: [String] = []) -> Data {
+        json(["mode": mode, "circles": circles])
     }
 
     /// `photo_thumbnail` as Meerkat after 1.8.0 sends it (`models.ThumbnailURL`, #118).

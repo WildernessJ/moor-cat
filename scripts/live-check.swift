@@ -47,7 +47,7 @@ struct LiveCheck {
         if allowWrites {
             if release == .v1 {
                 print("contact note, pronouns and free-text gender, relationship date, activity end date, note and "
-                    + "activity photo, hidden page sections, own contact, life event and gift writes: skipped; only Meerkat 2.0 has them")
+                    + "activity photo, hidden page sections, own contact, birthday filter, life event and gift writes: skipped; only Meerkat 2.0 has them")
             }
             await checkNoteWrites(client, snapshot)
             await checkReminderWrites(client, snapshot)
@@ -272,12 +272,24 @@ struct LiveCheck {
         print("journal notes (endpoint): \(endpointJournal.count), in the snapshot: \(journal.count), "
             + "journal mismatches: \(journalProblems.count)")
 
+        var birthdayProblems: [String] = []
+        if release == .v2 {
+            let settings = snapshot.fieldSettings
+            let endpointBirthdays = await fetch("contacts/birthdays", as: BirthdaysReply.self).birthdays
+            birthdayProblems = Self.birthdayProblems(snapshot, endpointBirthdays)
+            for problem in birthdayProblems { print("MISMATCH \(problem)") }
+            print("upcoming birthdays (endpoint, this month and next, cut after two weeks and five entries): "
+                + "\(endpointBirthdays.count), of relatives: \(endpointBirthdays.filter { $0.type == "relationship" }.count), "
+                + "birthday filter: \(settings.birthdayFilter.meerkatMode), own contact: "
+                + "\(settings.selfContact == nil ? "none" : "marked"), birthday mismatches: \(birthdayProblems.count)")
+        }
+
         let rowsByID = Dictionary(directory.rows.map { ($0.id, $0) }, uniquingKeysWith: { _, last in last })
         let ids = directory.contactIDs
         let endpoints = release == .v2 ? 6 : 4
         print("contacts in snapshot: \(ids.count); checking \(endpoints) endpoints each, "
             + "about \(ids.count * endpoints * 27 / 40) s")
-        if release == .v1 { print("life events, gifts and photos of notes and activities: skipped; only Meerkat 2.0 has them") }
+        if release == .v1 { print("life events, gifts, upcoming birthdays and photos of notes and activities: skipped; only Meerkat 2.0 has them") }
         var outgoingRows = 0, datedRows = 0, incomingRows = 0, collapsedRows = 0, jobs = 0, notes = 0, mismatches = 0
         var lifeEvents = 0, unreadableDates = 0, gifts = Set<UInt>(), sharedGifts = Set<UInt>()
 
@@ -417,14 +429,60 @@ struct LiveCheck {
             reminder mismatches: \(reminderProblems.count)
             circle mismatches: \(circleProblems.count)
             journal mismatches: \(journalProblems.count)
+            birthday mismatches: \(birthdayProblems.count)
             problems with photos of notes and activities: \(photoProblems.count)
             """)
         let clean = mismatches == 0 && activityProblems.isEmpty && reminderProblems.isEmpty && circleProblems.isEmpty
-            && journalProblems.isEmpty && thumbnailProblems.isEmpty && photoProblems.isEmpty
+            && journalProblems.isEmpty && birthdayProblems.isEmpty && thumbnailProblems.isEmpty && photoProblems.isEmpty
         if !clean {
             print("A contact edited during the check can mismatch; rerun before trusting a single one.")
         }
         Foundation.exit(clean ? 0 : 1)
+    }
+
+    /// What differs between the app's upcoming birthdays and `GET /contacts/birthdays`. The server's time
+    /// zone is unknown, so its day can be the one before or after this Mac's.
+    private static func birthdayProblems(_ snapshot: Snapshot, _ listed: [BirthdaysReply.Birthday]) -> [String] {
+        let today = CalendarDay(.now, in: .current)
+        let problems = [0, -1, 1].map { birthdayProblems(snapshot, listed, on: today.adding(days: $0)) }
+        return problems.first(where: \.isEmpty) ?? problems[0]
+    }
+
+    /// The endpoint lists only the birthdays of this month and the next, soonest first, and cuts the list:
+    /// it keeps all those within two weeks, and up to five in any case (`GetUpcomingBirthdays`). This
+    /// applies both rules to the app's list. The server gives birthdays of one day in no fixed order, so on
+    /// the last day before the cut any of them can be listed.
+    private static func birthdayProblems(_ snapshot: Snapshot, _ listed: [BirthdaysReply.Birthday],
+                                         on today: CalendarDay) -> [String] {
+        let rows = Dictionary(snapshot.directory.rows.map { ($0.id, $0) }, uniquingKeysWith: { _, last in last })
+        func key(_ contact: UInt, relative: String?, _ birthday: String) -> String {
+            "\(relative.map { "relative \($0) of " } ?? "")contact \(contact), \(birthday)"
+        }
+        var derived: [(key: String, daysAway: Int)] = []
+        for entry in snapshot.upcomingBirthdays(from: today) {
+            let (month, day) = (entry.birthday.month, entry.birthday.day)
+            guard month == today.month % 12 + 1 || month == today.month && day >= today.day else { continue }
+            let birthday = entry.birthday.meerkatString
+            switch entry.celebrant {
+            case .contact(let person):
+                derived.append((key(person.id.rawValue, relative: nil, birthday), entry.daysAway))
+            case .relative(_, let via, let alsoVia):
+                // The app shows a relative of two contacts once. The endpoint lists each row.
+                for via in [via] + alsoVia {
+                    derived.append((key(via.owner.id.rawValue, relative: rows[via.rowID]?.name ?? "", birthday), entry.daysAway))
+                }
+            }
+        }
+        let kept = max(derived.filter { $0.daysAway <= 14 }.count, min(5, derived.count))
+        let lastDay = kept == 0 ? 0 : derived[kept - 1].daysAway
+        let endpoint = Set(listed.map { key($0.contact_id, relative: $0.type == "relationship" ? $0.name : nil, $0.birthday) })
+        let missing = Set(derived.filter { $0.daysAway < lastDay }.map(\.key)).subtracting(endpoint)
+        let extra = endpoint.subtracting(derived.filter { $0.daysAway <= lastDay }.map(\.key))
+        var problems: [String] = []
+        if listed.count != kept { problems.append("upcoming birthdays: derived \(kept), endpoint \(listed.count)") }
+        if !missing.isEmpty { problems.append("upcoming birthdays only derived: \(missing.sorted())") }
+        if !extra.isEmpty { problems.append("upcoming birthdays only endpoint: \(extra.sorted())") }
+        return problems
     }
 
     /// True when `period` says the dates an endpoint sent, null before Meerkat 2.0. An end that is no
@@ -1687,16 +1745,16 @@ struct LiveCheck {
 
     /// Makes each kind of field settings change through the app's client method, checking all the
     /// settings with a GET each time (#161). On Meerkat 2.0 that includes the hidden contact page
-    /// sections and the contact that is the user (#85). Then, also after a failed step, it puts the account's old
+    /// sections, the contact that is the user (#85) and the birthday filter (#192). Then, also after a failed step, it puts the account's old
     /// values back exactly, null included, and checks that.
     static func checkFieldSettingsWrites(_ client: MeerkatClient, _ snapshot: Snapshot, server: ServerURL,
                                          secret: String) async {
         let release = snapshot.fieldSettings.release
         let old: JSONObject
         do {
-            old = try await rawFieldSettings(client)
+            old = try await rawFieldSettings(client, release)
         } catch {
-            exit("field settings writes: GET users/me failed: \(error)", 1)
+            exit("field settings writes: reading the old settings failed: \(error)", 1)
         }
         var failure: (any Error)?
         do {
@@ -1716,10 +1774,14 @@ struct LiveCheck {
                 let marked = old["self_contact_id"] ?? .null
                 try await writeUser(marked == .null ? "DELETE" : "PUT", "self-contact",
                                     marked == .null ? nil : ["contact_id": marked], server: server, secret: secret)
+                guard case .object(let filter)? = old[birthdayFilterPath] else {
+                    throw WriteCheckFailed(description: "GET users/\(birthdayFilterPath) sent no filter")
+                }
+                try await writeUser("PATCH", birthdayFilterPath, filter, server: server, secret: secret)
             }
-            let restored = try await rawFieldSettings(client)
+            let restored = try await rawFieldSettings(client, release)
             guard restored == old else {
-                throw WriteCheckFailed(description: "after the restore, GET users/me holds \(restored)")
+                throw WriteCheckFailed(description: "after the restore, the server holds \(restored)")
             }
         } catch {
             print("live-check: put the account's field settings back by hand to \(old): \(error)")
@@ -1731,19 +1793,30 @@ struct LiveCheck {
         }
         print("field settings writes: switched a field off and on, flipped hide empty fields, added, renamed and "
             + "removed a custom field name, "
-            + (release == .v2 ? "hid and showed the employment history and the gifts, marked an own contact and took the mark off, " : "")
+            + (release == .v2 ? "hid and showed the employment history and the gifts, "
+                + "set each mode of the birthday filter, marked an own contact and took the mark off, with the app's "
+                + "upcoming birthdays the same as the server's each time, " : "")
             + "each checked with a GET, then restored the old values: ok")
     }
 
-    /// The settings as `GET /users/me` sends them, before the app reads them. The last two are only on
-    /// Meerkat 2.0.
-    private static func rawFieldSettings(_ client: MeerkatClient) async throws -> JSONObject {
+    private static let birthdayFilterPath = "birthday-circle-filter"
+
+    /// The settings as `GET /users/me` sends them, before the app reads them, and on Meerkat 2.0 the
+    /// birthday filter from its own GET, under the last part of its path. The last two keys of
+    /// `/users/me` are only on Meerkat 2.0.
+    private static func rawFieldSettings(_ client: MeerkatClient, _ release: MeerkatRelease) async throws -> JSONObject {
         try? await Task.sleep(for: pause)
         let me = try await client.get("users/me", query: [], as: JSONObject.self)
-        return me.filter {
+        var settings = me.filter {
             ["enabled_contact_fields", "custom_field_names", "hide_empty_contact_fields", "hidden_contact_tabs",
              "self_contact_id"].contains($0.key)
         }
+        if release == .v2 {
+            try? await Task.sleep(for: pause)
+            let filter = try await client.get("users/\(birthdayFilterPath)", query: [], as: JSONObject.self)
+            settings[birthdayFilterPath] = .object(filter.filter { ["mode", "circles"].contains($0.key) })
+        }
+        return settings
     }
 
     /// A plain write, because the app never sends null.
@@ -1768,19 +1841,29 @@ struct LiveCheck {
             guard case .array(let items)? = old[key] else { return nil }
             return items.compactMap { if case .string(let text) = $0 { text } else { nil } }
         }
+        let release = snapshot.fieldSettings.release
         var expected = old
+        var settings = snapshot.fieldSettings
         func change(_ change: FieldSettingsChange, _ key: String, _ value: JSONValue, _ step: String) async throws {
             expected[key] = value
             try? await Task.sleep(for: pause)
-            _ = try await client.changeFieldSettings(change)
-            let held = try await rawFieldSettings(client)
+            settings = settings.replacing(try await client.changeFieldSettings(change))
+            let held = try await rawFieldSettings(client, release)
             guard held == expected else {
-                throw WriteCheckFailed(description: "after \(step), GET users/me holds \(held), expected \(expected)")
+                throw WriteCheckFailed(description: "after \(step), the server holds \(held), expected \(expected)")
+            }
+        }
+        /// The settings changed; the contacts of the snapshot did not.
+        func checkBirthdays(_ step: String) async throws {
+            try? await Task.sleep(for: pause)
+            let listed = try await client.get("contacts/birthdays", query: [], as: BirthdaysReply.self).birthdays
+            let problems = birthdayProblems(snapshot.replacing(fieldSettings: settings), listed)
+            guard problems.isEmpty else {
+                throw WriteCheckFailed(description: "after \(step): \(problems.joined(separator: "; "))")
             }
         }
         func list(_ items: [String]) -> JSONValue { .array(items.map(JSONValue.string)) }
 
-        let release = snapshot.fieldSettings.release
         let field = ContactField.howWeMet
         let enabled = StoredFieldSettings(release: release, enabled: strings("enabled_contact_fields"), customFieldNames: nil,
                                           hidesEmpty: false, hiddenTabs: [], selfContact: nil).enabled
@@ -1814,12 +1897,32 @@ struct LiveCheck {
                                  "\(on ? "showing" : "hiding") \(tab.rawValue)")
             }
         }
-        guard let contact = snapshot.directory.people.first(where: { $0.id != snapshot.fieldSettings.selfContact })?.id else {
+        // The contacts with the next birthdays first, so that the filter and the mark change the list.
+        let unfiltered = snapshot.replacing(fieldSettings: settings.replacing(.birthdayFilter(.all)))
+        let people = unfiltered.upcomingBirthdays(from: CalendarDay(.now, in: .current)).compactMap { entry -> Person? in
+            if case .contact(let person) = entry.celebrant { person } else { nil }
+        } + snapshot.directory.people
+        // Two spellings: circle names match whatever the letter case.
+        let circle = people.lazy.compactMap(\.circles.first).first ?? "Moor Cat live-check"
+        let filters: [BirthdayFilter] = [
+            BirthdayFilter(meerkatMode: "include", circles: [circle]),
+            BirthdayFilter(meerkatMode: "exclude", circles: [circle.uppercased()]), .all,
+        ]
+        for filter in filters {
+            let step = "setting the birthday filter to \(filter.meerkatMode)"
+            try await change(.birthdayFilter(filter), birthdayFilterPath,
+                             .object(["mode": .string(filter.meerkatMode), "circles": list(filter.circles)]), step)
+            try await checkBirthdays(step)
+        }
+
+        guard let contact = people.first(where: { $0.id != snapshot.fieldSettings.selfContact })?.id else {
             throw WriteCheckFailed(description: "the own contact check needs a contact that is not the marked one")
         }
         try await change(.selfContact(contact), "self_contact_id", .integer(Int64(contact.rawValue)),
                          "marking contact \(contact.rawValue) as the user")
+        try await checkBirthdays("marking contact \(contact.rawValue) as the user")
         try await change(.selfContact(nil), "self_contact_id", .null, "taking the mark off")
+        try await checkBirthdays("taking the mark off")
     }
 
     /// What `contactRoundTrip` made, for the cleanup after a failed step.
@@ -2415,6 +2518,17 @@ private struct GiftsReply: Decodable {
         let contacts: [Contact]
     }
     let gifts: [Gift]
+}
+
+private struct BirthdaysReply: Decodable {
+    struct Birthday: Decodable {
+        /// "contact", or "relationship" for an unlinked relative of `contact_id`.
+        let type: String
+        let name: String
+        let birthday: String
+        let contact_id: UInt
+    }
+    let birthdays: [Birthday]
 }
 
 private struct JournalReply: Decodable {

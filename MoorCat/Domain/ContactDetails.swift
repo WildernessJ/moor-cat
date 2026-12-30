@@ -84,7 +84,7 @@ enum DetailGroup: Hashable, Sendable {
     }
 }
 
-/// The account's field settings as `GET /users/me` sends them.
+/// The account's field settings as `GET /users/me` sends them: all but the birthday filter.
 struct StoredFieldSettings: Hashable, Sendable {
     let release: MeerkatRelease
     /// Meerkat's keys, with those Moor Cat doesn't know.
@@ -108,8 +108,8 @@ struct StoredFieldSettings: Hashable, Sendable {
     }
 }
 
-/// What `GET /users/me` says about the account: the release that sent it, the field choices, the
-/// hidden contact page sections, and the contact that is the user.
+/// What Meerkat says about the account: its release, the field choices, the hidden contact page
+/// sections, the contact that is the user, and the birthday filter.
 struct FieldSettings: Hashable, Sendable {
     let release: MeerkatRelease
     /// Never holds a field that the release lacks.
@@ -124,26 +124,31 @@ struct FieldSettings: Hashable, Sendable {
     /// The contact that represents the user, if they marked one. It can name a contact that the
     /// snapshot lacks.
     fileprivate(set) var selfContact: ContactID?
+    /// Always `all` before Meerkat 2.0.
+    fileprivate(set) var birthdayFilter: BirthdayFilter
 
     /// What the screens use before the first snapshot: an account on 1.8.0 that never chose.
     static let `default` = FieldSettings(StoredFieldSettings(release: .v1, enabled: nil, customFieldNames: nil,
-                                                             hidesEmpty: false, hiddenTabs: [], selfContact: nil))
+                                                             hidesEmpty: false, hiddenTabs: [], selfContact: nil),
+                                         birthdayFilter: .all)
 
     init(release: MeerkatRelease, enabled: Set<ContactField>, customFieldNames: [String], hidesEmpty: Bool,
-         hiddenTabs: Set<ContactTab>, selfContact: ContactID?) {
+         hiddenTabs: Set<ContactTab>, selfContact: ContactID?, birthdayFilter: BirthdayFilter) {
         self.release = release
         self.enabled = enabled.intersection(release.contactFields)
         self.customFieldNames = customFieldNames
         self.hidesEmpty = hidesEmpty
         self.hiddenTabs = hiddenTabs
         self.selfContact = selfContact
+        self.birthdayFilter = birthdayFilter
     }
 
     /// Keys Moor Cat doesn't know are dropped, as the web UI does.
-    init(_ stored: StoredFieldSettings) {
+    init(_ stored: StoredFieldSettings, birthdayFilter: BirthdayFilter) {
         self.init(release: stored.release, enabled: ContactField.known(stored.enabled),
                   customFieldNames: stored.customFieldNames, hidesEmpty: stored.hidesEmpty,
-                  hiddenTabs: ContactTab.known(stored.hiddenTabs), selfContact: stored.selfContact)
+                  hiddenTabs: ContactTab.known(stored.hiddenTabs), selfContact: stored.selfContact,
+                  birthdayFilter: birthdayFilter)
     }
 
     /// The birthday to show, or nil when the account switched the birthday field off. This covers
@@ -169,6 +174,7 @@ extension FieldSettings {
         case .hidesEmpty(let hidesEmpty): settings.hidesEmpty = hidesEmpty
         case .hiddenTabs(let keys): settings.hiddenTabs = ContactTab.known(keys)
         case .selfContact(let contact): settings.selfContact = contact
+        case .birthdayFilter(let filter): settings.birthdayFilter = filter
         }
         return settings
     }
@@ -191,6 +197,7 @@ enum FieldSettingValue: Hashable, Sendable {
     case hidesEmpty(Bool)
     case hiddenTabs([String])
     case selfContact(ContactID?)
+    case birthdayFilter(BirthdayFilter)
 }
 
 extension StoredFieldSettings {
@@ -201,6 +208,8 @@ extension StoredFieldSettings {
         case .hidesEmpty(let hidesEmpty): hidesEmpty == self.hidesEmpty
         case .hiddenTabs(let keys): keys == hiddenTabs
         case .selfContact(let contact): contact == selfContact
+        // `GET /users/me` does not send it.
+        case .birthdayFilter: false
         }
     }
 }
@@ -214,6 +223,8 @@ enum FieldSettingsChange: Hashable, Sendable {
     /// On shows the section. Only from Meerkat 2.0, as for `selfContact`.
     case tab(ContactTab, on: Bool)
     case selfContact(ContactID?)
+    /// The whole filter, because a mode with no circle can't be stored. Only from Meerkat 2.0.
+    case birthdayFilter(BirthdayFilter)
 
     /// What the screens show once the change is made.
     func applied(to settings: FieldSettings) -> FieldSettings {
@@ -226,6 +237,7 @@ enum FieldSettingsChange: Hashable, Sendable {
         case .tab(let tab, on: true): settings.hiddenTabs.remove(tab)
         case .tab(let tab, on: false): settings.hiddenTabs.insert(tab)
         case .selfContact(let contact): settings.selfContact = contact
+        case .birthdayFilter(let filter): settings.birthdayFilter = filter
         }
         return settings
     }
@@ -242,6 +254,7 @@ enum FieldSettingsChange: Hashable, Sendable {
         case .tab(let tab, on: false):
             .hiddenTabs(stored.hiddenTabs.contains(tab.rawValue) ? stored.hiddenTabs : stored.hiddenTabs + [tab.rawValue])
         case .selfContact(let contact): .selfContact(contact)
+        case .birthdayFilter(let filter): .birthdayFilter(filter)
         }
     }
 }
