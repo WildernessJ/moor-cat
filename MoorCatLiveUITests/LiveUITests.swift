@@ -282,11 +282,7 @@ final class LiveUITests: XCTestCase {
             let all = app.buttons["All Contacts"]
             XCTAssertTrue(all.waitForExistence(timeout: 3), "the filter menu opened")
             attach("16 circle menu")
-            // SwiftUI gives menu items no identifier; the first circle is the item under All Contacts.
-            let top = all.frame
-            let option = app.buttons.allElementsBoundByIndex
-                .filter { $0.frame.minX == top.minX && $0.frame.minY > top.minY }
-                .min { $0.frame.minY < $1.frame.minY }
+            let option = firstCircle(under: all, app)
             XCTAssertNotNil(option, "the filter menu lists a circle")
             guard let option else { return }
             let circle = option.label
@@ -523,6 +519,34 @@ final class LiveUITests: XCTestCase {
         XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: gone, object: mine)], timeout: 15),
                        .completed, "deleting removes the row; delete \"\(title)\" by hand if not")
         attach("a4 deleted")
+
+        // #189: Add Circle in the editor. It cancels, so it saves nothing. It starts on the Activities tab,
+        // where the editor opens with no people: every circle the app lists then adds someone.
+        backToRoot("Contacts", app)
+        app.buttons["contact-filter"].tap()
+        let all = app.buttons["All Contacts"]
+        let circle = all.waitForExistence(timeout: 3) ? firstCircle(under: all, app)?.label : nil
+        guard let circle else { return }
+        all.tap()
+        selectTab("Activities", app)
+        app.buttons["activities-new"].tap()
+        XCTAssertTrue(field.waitForExistence(timeout: 5), "the activity editor opened with no people")
+        let addCircle = app.buttons["activity-editor-people-add-circle"]
+        for _ in 0..<5 where !(addCircle.exists && addCircle.isHittable) { app.swipeUp(velocity: .slow) }
+        XCTAssertTrue(addCircle.exists && addCircle.isHittable, "Add Circle, because the contact list has circles")
+        guard addCircle.exists else { return }
+        let person = detail("activity-editor-people-chosen", app)
+        XCTAssertFalse(person.exists, "no one is chosen yet")
+        addCircle.tap()
+        let choice = app.buttons[circle].firstMatch
+        XCTAssertTrue(choice.waitForHittable(timeout: 3), "\(circle) in the Add Circle menu")
+        attach("a5 circle menu")
+        guard choice.exists else { return }
+        choice.tap()
+        XCTAssertTrue(person.waitForExistence(timeout: 3), "the people of \(circle) are listed")
+        attach("a6 circle added")
+        app.buttons["Cancel"].tap()
+        XCTAssertTrue(field.waitForNonExistence(timeout: 5), "Cancel closes the editor")
     }
 
     /// #157: an activity with only a title, made, opened and deleted on the Activities tab, so a
@@ -1471,6 +1495,16 @@ final class LiveUITests: XCTestCase {
         XCTAssertTrue(serverField.waitForExistence(timeout: 5), "signed out")
         XCTAssertFalse(detail("sign-in-notice", app).waitForExistence(timeout: 5),
                        "the token was revoked: no notice to delete it by hand")
+    }
+
+    /// The first circle in the open contact filter menu. SwiftUI gives its items no identifier; the first
+    /// circle is the item under All Contacts.
+    @MainActor
+    private func firstCircle(under all: XCUIElement, _ app: XCUIApplication) -> XCUIElement? {
+        let top = all.frame
+        return app.buttons.allElementsBoundByIndex
+            .filter { $0.frame.minX == top.minX && $0.frame.minY > top.minY }
+            .min { $0.frame.minY < $1.frame.minY }
     }
 
     /// Only Meerkat 2.0 sends `hidden_contact_tabs` (ADR-0023).

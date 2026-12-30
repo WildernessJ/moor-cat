@@ -66,7 +66,7 @@ struct ActivityEditorSheet: View {
                     .lineLimit(3...8)
             }
             Section("People") {
-                ParticipantRows(chosen: $editor.draft.participants, id: "activity-editor-people")
+                ParticipantRows(chosen: $editor.draft.participants, id: "activity-editor-people", offersCircles: true)
             }
             EditorPhotoSection(editor: editor)
             if !editor.isNew {
@@ -75,6 +75,8 @@ struct ActivityEditorSheet: View {
                 }
             }
         }
+        // With the keyboard still up, a menu closes and the form jumps back to the focused field (#176).
+        .scrollDismissesKeyboard(.immediately)
         .disabled(!editor.isEditable)
     }
 
@@ -99,11 +101,14 @@ struct ParticipantRows: View {
     @Environment(AppModel.self) private var model
     @Binding var chosen: Set<ContactID>
     let id: String
+    /// Adds a menu that chooses everyone in a circle. Meerkat's web app has it only for activities.
+    var offersCircles = false
 
     var body: some View {
         let choices = ParticipantChoices(directory: model.directory, pinned: chosen, query: "")
         ForEach(choices.pinned) { person in
             Label(person.displayName, systemImage: "person")
+                .accessibilityIdentifier("\(id)-chosen")
         }
         .onDelete { chosen.subtract($0.map { choices.pinned[$0].id }) }
         ForEach(choices.unknown, id: \.self) { _ in
@@ -115,6 +120,20 @@ struct ParticipantRows: View {
             ParticipantPicker(chosen: $chosen)
         }
         .accessibilityIdentifier(id)
+        if offersCircles, !model.directory.circles.isEmpty {
+            Menu {
+                ForEach(model.directory.circles, id: \.self) { circle in
+                    Button(circle) { chosen.add(circle: circle, in: model.directory) }
+                        .accessibilityIdentifier("\(id)-circle")
+                }
+            } label: {
+                // A menu in a row opens only from its label, so the label fills the row.
+                Text("Add Circle")
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
+            }
+            .accessibilityIdentifier("\(id)-add-circle")
+        }
     }
 }
 
