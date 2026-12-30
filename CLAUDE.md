@@ -84,7 +84,12 @@ WildernessJ/moor-cat (public since 2026-12-19); MIT license (ADR-0001). Meant fo
   (convention, not enforced), and go back with `backToRoot`, which has one. A new simulator lists the app in the widget gallery only
   after a few minutes. With `MEERKAT_USERNAME` and `MEERKAT_PASSWORD` also set, live-check
   creates a token by password sign-in, uses it, revokes it and expects 401, and the live UI test
-  signs in with the password and signs out. Never run either with a wrong password: Meerkat locks
+  signs in with the password and signs out. On Meerkat 2.0, live-check then starts a browser sign-in
+  (#145), approves it with a password session as Meerkat's web page does, gets the token through the
+  app's client, uses it, revokes it and expects 401, and checks that a denied one gives no token. On
+  1.8.0 it checks that the app reports browser sign-in as unsupported. On 2.0, `testBrowserSignIn`
+  opens the browser from the app and approves the sign-in with a password session while the browser is
+  up. Never run either with a wrong password: Meerkat locks
   the account from the 5th failed sign-in. With the password and `MEERKAT_ALLOW_WRITES=1`,
   live-check also changes that account's password to a temporary one through the app's client,
   checks that the first token still works, signs in with the temporary password, changes it back,
@@ -245,6 +250,9 @@ WildernessJ/moor-cat (public since 2026-12-19); MIT license (ADR-0001). Meant fo
   (the test also looks in SpringBoard). The button exists while the prompt still fades in, and iOS
   can drop a tap made then. Tap until the button is gone, as `dismissSavePasswordPrompt` does
   (#24, #138).
+- UI tests: never type or paste a password into a web page that the app opens. A UI test can't read a
+  web field back or see its Paste menu, and Command-V can also type a "v". That sent a wrong password
+  (#145). `testBrowserSignIn` approves through the API instead. Convention, not enforced.
 - UI tests: a List draws only the rows near the screen, so `.exists` on a header or row changes
   when the page grows (#78). Assert the relation you mean, such as a row above a header, not
   bare existence. Convention, not enforced.

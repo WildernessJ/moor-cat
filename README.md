@@ -55,8 +55,10 @@ The screenshots show made-up people from a test server.
   delete it for good, or empty the trash. On Meerkat 1.8.0, a delete is final.
 - **Offline.** The app keeps an encrypted copy of your contacts on the phone, so you can look
   people up with no connection. A full-size photo is on the phone after you have seen it once.
-- **Sign-in.** With your Meerkat username and password, or with an API token. With a password,
-  the app creates its own API token and deletes it again when you sign out.
+- **Sign-in.** With your Meerkat username and password, or with an API token. On Meerkat 2.0,
+  also in your browser: you approve the iPhone there. This works for single sign-on (OIDC) accounts
+  too. With a password or the browser, the app gets its own API token and deletes it again when
+  you sign out.
 - **Password.** Change your Meerkat password in Settings. The iPhone stays signed in.
 
 ## Requirements
@@ -101,10 +103,11 @@ The screenshots show made-up people from a test server.
 
 - **No way to remove a profile photo on Meerkat 1.8.0.** It can replace a photo but not remove it,
   in its API or its web app. On Meerkat 2.0, the app can remove it.
-- **Single sign-on (OIDC) accounts paste a token.** Meerkat's OIDC sign-in is made for its web
-  app, so an OIDC account signs in to Moor Cat with an API token from Meerkat's settings
-  ([meerkat-crm#348](https://github.com/meerkatcrm/meerkat-crm/issues/348)). An account that signs
-  in only this way has no password, so Change Password does not work for it.
+- **Single sign-on (OIDC) accounts paste a token on Meerkat 1.8.0.** There, an OIDC account signs
+  in to Moor Cat with an API token from Meerkat's settings. On Meerkat 2.0, it can sign in with
+  the browser.
+- **An account that signs in only with single sign-on has no password,** so Change Password does
+  not work for it.
 - **A rate limit.** Meerkat accepts about 100 requests a minute. The first download of a large
   account, and its photos, takes longer for that reason. When the limit is reached, the app
   asks you to wait a minute.
