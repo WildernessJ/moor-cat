@@ -696,6 +696,124 @@ final class LiveUITests: XCTestCase {
         attach("s4 note gone")
     }
 
+    /// #195: makes two contacts, selects both, adds a new circle to them in one change and sees it on a
+    /// contact, then deletes both for good. Selects only the contacts it made. Only on Meerkat 2.0.
+    @MainActor
+    func testBulkEdit() async throws {
+        let env = ProcessInfo.processInfo.environment.filter { !$0.value.isEmpty }
+        let url = try XCTUnwrap(env["MEERKAT_URL"], "Run with make live-ui-test and MEERKAT_URL set.")
+        let token = try XCTUnwrap(env["MEERKAT_TOKEN"], "Run with make live-ui-test and MEERKAT_TOKEN set.")
+        guard env["MEERKAT_ALLOW_WRITES"] == "1" else {
+            throw XCTSkip("Set MEERKAT_ALLOW_WRITES=1 to add, change and delete two test contacts on this server.")
+        }
+        guard try await isMeerkat2(url, token) else { throw XCTSkip("This server is older than Meerkat 2.0.") }
+
+        let app = XCUIApplication()
+        app.launch()
+        let serverField = app.textFields["server-field"]
+        if !serverField.waitForExistence(timeout: 5) {
+            signOut(app)
+            XCTAssertTrue(serverField.waitForExistence(timeout: 5), "sign-in form after sign-out")
+        }
+        replaceText(in: serverField, with: url)
+        app.buttons["sign-in-method-button"].tap()
+        paste(token, into: app.secureTextFields["token-field"], app)
+        tapSignIn(server: url, app)
+        let rows = app.descendants(matching: .any).matching(identifier: "contact-row")
+        XCTAssertTrue(app.buttons["contact-add"].waitForExistence(timeout: 60), "contact list loaded")
+
+        let last = "UITest\(Int(Date.now.timeIntervalSince1970))"
+        let circle = "Circle \(last)"
+        let names = ["Moorcata \(last)", "Moorcatb \(last)"]
+        let first = detail("contact-editor-first-name", app)
+        for name in names {
+            XCTAssertTrue(app.buttons["contact-add"].waitForHittable(timeout: 5), "New Contact on the list")
+            app.buttons["contact-add"].tap()
+            XCTAssertTrue(first.waitForExistence(timeout: 3), "the contact editor opened")
+            replaceText(in: first, with: String(name.prefix { $0 != " " }))
+            replaceText(in: detail("contact-editor-last-name", app), with: last)
+            app.buttons["contact-editor-save"].tap()
+            XCTAssertTrue(app.navigationBars[name].waitForExistence(timeout: 15), "the page of \(name) opens")
+            guard app.navigationBars[name].exists else { return }
+            backToList(app)
+        }
+
+        app.buttons["contact-filter"].tap()
+        app.buttons["contacts-select"].tap()
+        let edit = app.buttons["contacts-select-edit"]
+        XCTAssertTrue(edit.waitForExistence(timeout: 3), "the selection's bar")
+        XCTAssertFalse(edit.isEnabled, "nothing is selected yet")
+        XCTAssertFalse(app.tabBars.firstMatch.isHittable, "the bar takes the place of the tab bar")
+        let search = app.searchFields.firstMatch
+        for _ in 0..<3 where !search.exists { app.collectionViews.firstMatch.swipeDown() }
+        replaceText(in: search, with: last)
+        let mine = names.map { rows.matching(NSPredicate(format: "label CONTAINS %@", $0)).firstMatch }
+        for (name, row) in zip(names, mine) { XCTAssertTrue(row.waitForExistence(timeout: 5), "the search finds \(name)") }
+        guard mine.allSatisfy(\.exists) else { return }
+        for row in mine { row.tap() }
+        XCTAssertTrue(edit.waitForHittable(timeout: 5), "the bar is above the keyboard")
+        XCTAssertEqual(edit.label, "Edit 2 Selected Contacts", "a tap selects a row and opens nothing")
+        attach("b1 two selected")
+        guard edit.label == "Edit 2 Selected Contacts" else { return }
+        edit.tap()
+
+        let newCircle = detail("bulk-edit-new-circle", app)
+        XCTAssertTrue(app.buttons["bulk-edit-apply"].waitForExistence(timeout: 3), "the edit form opened")
+        XCTAssertFalse(app.buttons["bulk-edit-apply"].isEnabled, "no change yet")
+        for _ in 0..<15 where !(newCircle.exists && newCircle.isHittable) { app.swipeUp(velocity: .slow) }
+        XCTAssertTrue(newCircle.exists && newCircle.isHittable, "New Circle in the form")
+        replaceText(in: newCircle, with: circle)
+        app.buttons["bulk-edit-add-circle"].tap()
+        attach("b2 new circle")
+        app.buttons["bulk-edit-apply"].tap()
+        let result = app.alerts["2 Contacts Changed"]
+        XCTAssertTrue(result.waitForExistence(timeout: 30), "the app says how many contacts changed; delete \(last) by hand if not")
+        guard result.exists else { return }
+        attach("b3 result")
+        result.buttons["OK"].tap()
+        XCTAssertTrue(edit.waitForNonExistence(timeout: 5), "the selection ended")
+
+        for (index, name) in names.enumerated() {
+            let row = mine[index]
+            XCTAssertTrue(row.waitForHittable(timeout: 5), "\(name) is still in the results; delete \(last) by hand if not")
+            row.tap()
+            let page = app.navigationBars[name]
+            XCTAssertTrue(page.waitForExistence(timeout: 5), "a tap opens \(name) again")
+            guard page.exists else { return }
+            // The refresh after the change brings it.
+            XCTAssertTrue(waitForLabel(detail("contact-circles", app), "Circles: \(circle)", timeout: 60), "\(name) is in the new circle")
+            attach("b\(4 + index) circle on the contact")
+            app.buttons["contact-edit"].tap()
+            XCTAssertTrue(first.waitForExistence(timeout: 10), "the editor opened \(name)")
+            let delete = app.buttons["contact-editor-delete"]
+            for _ in 0..<15 where !(delete.exists && delete.isHittable) { app.swipeUp() }
+            delete.tap()
+            let confirm = detail("contact-editor-confirm-delete", app)
+            XCTAssertTrue(confirm.waitForExistence(timeout: 3), "Delete asks first; delete \(last) by hand if not")
+            confirm.tap()
+            XCTAssertTrue(page.waitForNonExistence(timeout: 15), "the page of the deleted \(name) closes")
+        }
+
+        // The list's search is still open, and it hides the Settings button.
+        app.navigationBars["Contacts"].buttons["Close"].tap()
+        openSettingsScreen("settings-trash", titled: "Trash", app)
+        for name in names {
+            let trashed = app.descendants(matching: .any).matching(identifier: "trash-row")
+                .matching(NSPredicate(format: "label CONTAINS %@", name)).firstMatch
+            XCTAssertTrue(trashed.waitForExistence(timeout: 15), "the trash lists \(name)")
+            guard trashed.exists else { continue }
+            trashed.swipeLeft()
+            let purge = app.buttons["trash-delete"].firstMatch
+            XCTAssertTrue(purge.waitForExistence(timeout: 3), "Delete for Good behind a trailing swipe")
+            purge.tap()
+            let confirm = detail("trash-confirm-delete", app)
+            XCTAssertTrue(confirm.waitForExistence(timeout: 3), "Delete for Good asks first; purge \(name) by hand if not")
+            confirm.tap()
+            XCTAssertTrue(trashed.waitForNonExistence(timeout: 15), "the row is gone; purge \(name) by hand if not")
+        }
+        closeSettingsScreen(app)
+    }
+
     /// #159: a relationship whose other contact is made from the picker. Deletes the contact, then the
     /// relationship it leaves unlinked, so a passing run leaves nothing behind.
     @MainActor
@@ -1538,9 +1656,9 @@ final class LiveUITests: XCTestCase {
 
     /// A photo that still loads, or can't, says so after its label.
     @MainActor
-    private func waitForLabel(_ element: XCUIElement, _ label: String) -> Bool {
+    private func waitForLabel(_ element: XCUIElement, _ label: String, timeout: TimeInterval = 15) -> Bool {
         let expectation = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", label), object: element)
-        return XCTWaiter.wait(for: [expectation], timeout: 15) == .completed
+        return XCTWaiter.wait(for: [expectation], timeout: timeout) == .completed
     }
 
     /// Scrolls the form up by a few rows.

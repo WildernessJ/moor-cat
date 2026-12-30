@@ -47,7 +47,7 @@ struct LiveCheck {
         if allowWrites {
             if release == .v1 {
                 print("contact note, pronouns and free-text gender, relationship date, activity end date, note and "
-                    + "activity photo, hidden page sections, own contact, birthday filter, life event and gift writes: skipped; only Meerkat 2.0 has them")
+                    + "activity photo, hidden page sections, own contact, birthday filter, life event, gift and bulk writes: skipped; only Meerkat 2.0 has them")
             }
             await checkNoteWrites(client, snapshot)
             await checkReminderWrites(client, snapshot)
@@ -57,12 +57,13 @@ struct LiveCheck {
             if release == .v2 {
                 await checkLifeEventWrites(client)
                 await checkGiftWrites(client)
+                await checkBulkEdit(client)
             }
             await checkBirthdayReminderWrites(client, release)
             await checkContactWrites(client, snapshot)
             await checkFieldSettingsWrites(client, snapshot, server: server, secret: secret)
         } else {
-            print("note, reminder, activity, relationship, job, life event, gift, birthday reminder, contact and "
+            print("note, reminder, activity, relationship, job, life event, gift, bulk, birthday reminder, contact and "
                 + "field settings writes: skipped; MEERKAT_ALLOW_WRITES=1 creates, edits, completes and deletes test notes, "
                 + "reminders, activities, a relationship, jobs, a life event, a gift and contacts on this server, and "
                 + "changes the account's field settings and restores them")
@@ -1566,6 +1567,132 @@ struct LiveCheck {
         try? await Task.sleep(for: pause)
         try await client.delete(gift)
         try await land(.deleted(gift.value), "deleting the gift")
+    }
+
+    /// On two test contacts of its own, makes each kind of bulk edit through the app's client method
+    /// (#195), and checks both contacts with raw GETs after each. Deletes the contacts with
+    /// `deleteContact`, also when a step fails.
+    static func checkBulkEdit(_ client: MeerkatClient) async {
+        var made: [ContactID] = []
+        var failed = false
+        do {
+            try await bulkEditRoundTrip(client) { made.append($0) }
+            print("bulk edits: on two test contacts, added a circle (a second time in another letter case: 0 updated) and "
+                + "removed one, set a text that one contact kept and then replaced it, set a city and an organization (one "
+                + "current job each, still one after a resend), archived (the reminder is gone) and unarchived, "
+                + "sent each edit twice (0 updated), each checked with raw GETs: ok")
+        } catch {
+            print("MISMATCH bulk edits: \(error)")
+            failed = true
+        }
+        for id in made {
+            try? await Task.sleep(for: pause)
+            do {
+                try await deleteContact(client, id, .v2)
+            } catch {
+                print("live-check: delete the test contact \(id.rawValue) by hand: \(error)")
+                failed = true
+            }
+        }
+        if failed { Foundation.exit(1) }
+    }
+
+    private static func bulkEditRoundTrip(_ client: MeerkatClient, made: (ContactID) -> Void) async throws {
+        let stamp = Date.now.formatted(.iso8601)
+        // The first contact has a value of its own in one field, and a circle.
+        var ids: [ContactID] = []
+        for (name, food, circles) in [("A", "Own food", ["Moor Cat own \(stamp)"]), ("B", "", [])] {
+            var contact = ContactDraft()
+            contact.firstName = "Moor Cat live-check bulk \(name)"
+            contact.lastName = stamp
+            contact.foodPreference = food
+            contact.circles = circles
+            try? await Task.sleep(for: pause)
+            let id = try await client.create(ContactResource.self, contact, in: NoParent(), knownKeys: []).key
+            made(id)
+            ids.append(id)
+        }
+        let (own, new) = ("Moor Cat own \(stamp)", "Moor Cat bulk \(stamp)")
+        let reminder = ReminderDraft(message: "Moor Cat live-check bulk", day: CalendarDay(.now, in: .current),
+                                     recurrence: .once, byMail: false, countsFromCompletion: true)
+        try? await Task.sleep(for: pause)
+        _ = try await client.create(ReminderResource.self, reminder, in: ids[0], knownKeys: [])
+
+        func holds(_ expected: [String], _ step: String, _ read: (JSONObject) -> String) async throws {
+            for (id, expected) in zip(ids, expected) {
+                try? await Task.sleep(for: pause)
+                let held = read(try await client.get("contacts/\(id.rawValue)", query: [], as: JSONObject.self))
+                guard held == expected else {
+                    throw WriteCheckFailed(description: "after \(step), GET contacts/\(id.rawValue) holds \"\(held)\", "
+                        + "expected \"\(expected)\"")
+                }
+            }
+        }
+        func text(_ key: String) -> (JSONObject) -> String {
+            { if case .string(let text)? = $0[key] { text } else { "" } }
+        }
+        func circles(_ contact: JSONObject) -> String {
+            guard case .array(let circles)? = contact["circles"] else { return "" }
+            return circles.map { if case .string(let name) = $0 { name } else { "?" } }.joined(separator: "|")
+        }
+        func rows(_ key: String) -> (JSONObject) -> String {
+            { if case .array(let rows)? = $0[key] { "\(rows.count)" } else { "0" } }
+        }
+        /// Sends the edit, checks both contacts, sends it again, and checks them again.
+        func apply(_ step: String, updated: Int, kept: Int, _ change: (inout BulkEditDraft) -> Void,
+                   check: (_ step: String) async throws -> Void) async throws {
+            var draft = BulkEditDraft()
+            change(&draft)
+            let edit = try draft.edit(of: Set(ids), known: [], enabled: Set(ContactField.allCases))
+            for (step, updated) in [(step, updated), ("\(step) again", 0)] {
+                try? await Task.sleep(for: pause)
+                let result = try await client.bulkUpdate(edit)
+                guard result == BulkEditResult(updated: updated, kept: kept) else {
+                    throw WriteCheckFailed(description: "\(step): the reply is \(result), expected \(updated) updated, \(kept) kept")
+                }
+                try await check(step)
+            }
+        }
+
+        try await apply("adding a circle", updated: 2, kept: 0, { $0[circle: new] = .add }) { step in
+            try await holds(["\(own)|\(new)", new], step, circles)
+        }
+        try await apply("adding the circle in upper case", updated: 0, kept: 0, { $0[circle: new.uppercased()] = .add }) { step in
+            try await holds(["\(own)|\(new)", new], step, circles)
+        }
+        try await apply("removing a circle", updated: 1, kept: 0, { $0[circle: own] = .remove }) { step in
+            try await holds([new, new], step, circles)
+        }
+        try await apply("setting a text", updated: 1, kept: 1, { $0.text[.foodPreference] = " Tea " }) { step in
+            try await holds(["Own food", "Tea"], step, text("food_preference"))
+        }
+        try await apply("replacing the text", updated: 1, kept: 0, {
+            $0.text[.foodPreference] = "Tea"
+            $0.replacesValues = true
+        }) { step in
+            try await holds(["Tea", "Tea"], step, text("food_preference"))
+        }
+        try await apply("setting a city and an organization", updated: 2, kept: 0, {
+            $0.text[.city] = "Oslo"
+            $0.text[.organization] = "Moor Cat Bulk"
+        }) { step in
+            try await holds(["Oslo", "Oslo"], step, text("address"))
+            try await holds(["Moor Cat Bulk", "Moor Cat Bulk"], step, text("organization"))
+            for id in ids {
+                try? await Task.sleep(for: pause)
+                let jobs = try await client.get("contacts/\(id.rawValue)/employment-history", query: [], as: JSONObject.self)
+                guard case .array(let list)? = jobs["employment_history"], list.count == 1, case .object(let job) = list[0],
+                      job["organization"] == .string("Moor Cat Bulk"), job["end_date"] == .string("")
+                else { throw WriteCheckFailed(description: "after \(step), contact \(id.rawValue) has the jobs \(jobs)") }
+            }
+        }
+        try await holds(["1", "0"], "adding a reminder", rows("reminders"))
+        for archived in [true, false] {
+            try await apply(archived ? "archiving" : "unarchiving", updated: 2, kept: 0, { $0.archived = archived }) { step in
+                try await holds(["\(archived)", "\(archived)"], step) { $0["archived"] == .bool(true) ? "true" : "false" }
+                try await holds(["0", "0"], step, rows("reminders"))
+            }
+        }
     }
 
     /// On a test contact of its own with a birthday, drives the app's `BirthdayReminderWriter`: the
