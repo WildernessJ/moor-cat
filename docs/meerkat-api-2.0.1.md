@@ -377,9 +377,8 @@ Until then the poll answers **400** with one of these codes in the usual envelop
 
 - The token is given **once**. If the reply is lost, the token exists but no one holds it. The next
   poll answers `expired_token` (:197-219).
-- A user who is not signed in gets Meerkat's sign-in form first. After it, the web app showed the dashboard
-  and not the approval page in 3 of 5 tries in the app's browser (2.0.1, iOS 27.2, 2026-12-30). When the
-  user opened the address again, the approval page showed.
+- A user who is not signed in gets Meerkat's sign-in form first. After it, the web app goes back to the
+  approval page (`frontend/src/App.tsx`, `returnTo`).
 - 1.8.0 has no such route: `POST /device-auth` answers 404 with the plain text `404 page not found`.
 - The browser side is `/device-auth/request`, `/approve` and `/deny`. An API token cannot approve: 403.
 - The app's two calls use the rate limit of the sign-in routes (§13).

@@ -49,8 +49,7 @@ struct DeviceSignInSheet: View {
                 .accessibilityIdentifier("device-user-code")
         } footer: {
             Text("In the browser, sign in to your Meerkat server and approve this iPhone. "
-                + "Approve only if the browser shows this same code. "
-                + "If it shows another page after you sign in, close it and open it again.")
+                + "Approve only if the browser shows this same code.")
         }
         Section {
             Button("Open Browser", systemImage: "safari") { browser.open(authorization.approvalURL) }
