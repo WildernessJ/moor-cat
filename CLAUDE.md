@@ -33,6 +33,9 @@ WildernessJ/moor-cat (public since 2026-12-19); MIT license (ADR-0001). Meant fo
   `.github/workflows/rerun-no-runner.yml` then runs it again, up to three attempts in all. Look at
   the attempt number before you read a failed run as a code failure. After the third attempt, run
   `gh run rerun <id>` by hand.
+  `gh pr checks --watch` right after `gh pr create` prints "no checks reported" and exits 1, because
+  GitHub needs some seconds to register the run. That is not a failed check. Find the run with
+  `gh run list --branch <branch>`, then use `gh run watch <id> --exit-status`.
 - **Phone:** `make device` builds the Debug app and installs it on the one reachable iPhone
   (`DEVICE=` picks another). Debug is its own app, `org.holdy.moorcat.dev`, "Moor Cat Dev", with
   the DEV icon from `scripts/dev-icon.swift`, so it sits beside the TestFlight build with its own
