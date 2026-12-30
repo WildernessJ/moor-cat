@@ -34,6 +34,7 @@ xcrun simctl status_bar "$sim" override --time 9:41 --dataNetwork wifi --wifiBar
 rm -rf "$result"
 TEST_RUNNER_MEERKAT_URL="$MEERKAT_URL" TEST_RUNNER_MEERKAT_TOKEN="$MEERKAT_TOKEN" \
     xcodebuild -project MoorCat.xcodeproj -scheme MoorCatScreenshots -destination "id=$sim" \
+    -test-timeouts-enabled YES -default-test-execution-time-allowance 900 -maximum-test-execution-time-allowance 900 \
     -resultBundlePath "$result" test CODE_SIGN_IDENTITY=-
 
 xcrun xcresulttool export attachments --path "$result" --output-path "$new/all" >/dev/null
