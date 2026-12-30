@@ -17,6 +17,8 @@ struct ContactView: View {
     @State private var giftEditor: RecordEditor<GiftResource>?
     @State private var completion: RecordCompleter<ReminderResource>?
     @State private var pickedPhoto: PhotosPickerItem?
+    @State private var showsPhotoPicker = false
+    @State private var confirmingPhotoRemoval = false
     @State private var photoUpload: PhotoUploader?
     @State private var birthdayReminder: BirthdayReminderWriter?
     @State private var archiver: ContactArchiver?
@@ -193,7 +195,7 @@ struct ContactView: View {
     private func header(_ person: Person, birthday: PartialDate?, isSelf: Bool) -> some View {
         HStack(spacing: 16) {
             Avatar(person: person, size: 96, resolution: .full)
-                .overlay { if model.canEdit { photoPicker } }
+                .overlay { if model.canEdit { photoControl(person) } }
             VStack(alignment: .leading, spacing: 4) {
                 Text(person.displayName)
                     .font(.title2.bold())
@@ -309,30 +311,61 @@ struct ContactView: View {
 
     /// Over the avatar, so the photo keeps its own label for VoiceOver and the picker follows it.
     /// The picker runs outside the app: no Photos permission.
-    private var photoPicker: some View {
+    /// Where a photo can also be removed, the tap opens a menu first.
+    private func photoControl(_ person: Person) -> some View {
         let busy = photoUpload?.isBusy == true
-        return PhotosPicker(selection: $pickedPhoto, matching: .images) {
-            ZStack {
-                Circle().fill(busy ? AnyShapeStyle(.black.opacity(0.4)) : AnyShapeStyle(.clear))
-                if busy {
-                    ProgressView()
-                        .tint(.white)
-                } else {
-                    // Fixed like the avatar under it: at large text sizes a scaled badge covered the photo.
-                    Image(systemName: "pencil.circle.fill")
-                        .font(.system(size: 28))
-                        .symbolRenderingMode(.palette)
-                        .foregroundStyle(.white, .tint)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+        return Group {
+            if model.canRemovePhoto(of: person) {
+                Menu {
+                    Button("Choose Photo", systemImage: "photo") { showsPhotoPicker = true }
+                        .accessibilityIdentifier("contact-photo-choose")
+                    Button("Remove Photo", systemImage: "trash", role: .destructive) { confirmingPhotoRemoval = true }
+                        .accessibilityIdentifier("contact-photo-remove")
+                } label: {
+                    photoBadge(busy: busy)
                 }
+            } else {
+                Button { showsPhotoPicker = true } label: { photoBadge(busy: busy) }
             }
-            .contentShape(Circle())
         }
         .buttonStyle(.plain)
         .disabled(busy)
+        .photosPicker(isPresented: $showsPhotoPicker, selection: $pickedPhoto, matching: .images)
+        .confirmationDialog("Remove the photo of \(person.displayName)?", isPresented: $confirmingPhotoRemoval,
+                            titleVisibility: .visible) {
+            Button("Remove Photo", role: .destructive) { removePhoto() }
+                .accessibilityIdentifier("contact-photo-confirm-remove")
+        } message: {
+            Text("This can’t be undone.")
+        }
         .accessibilityLabel("Change Photo")
-        .accessibilityValue(busy ? "Uploading" : "")
+        .accessibilityValue(photoUpload?.phase == .removing ? "Removing" : busy ? "Uploading" : "")
         .accessibilityIdentifier("contact-photo-change")
+    }
+
+    /// In its own task, so it lands even if the page goes away.
+    private func removePhoto() {
+        guard photoUpload?.isBusy != true, let uploader = model.photoUploader(for: id) else { return }
+        photoUpload = uploader
+        Task { await uploader.remove() }
+    }
+
+    private func photoBadge(busy: Bool) -> some View {
+        ZStack {
+            Circle().fill(busy ? AnyShapeStyle(.black.opacity(0.4)) : AnyShapeStyle(.clear))
+            if busy {
+                ProgressView()
+                    .tint(.white)
+            } else {
+                // Fixed like the avatar under it: at large text sizes a scaled badge covered the photo.
+                Image(systemName: "pencil.circle.fill")
+                    .font(.system(size: 28))
+                    .symbolRenderingMode(.palette)
+                    .foregroundStyle(.white, .tint)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+            }
+        }
+        .contentShape(Circle())
     }
 }
 

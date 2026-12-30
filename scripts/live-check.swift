@@ -1542,7 +1542,8 @@ struct LiveCheck {
     /// then edits a name, empties its emails, changes a custom field and moves it between circles,
     /// and on Meerkat 2.0 sets and clears the note, the pronouns and a gender in the user's own words,
     /// checking each step with a GET. Then it uploads a photo twice (#83), checking the name, the
-    /// 400×400 photo and the 48×48 thumbnail each time, and archives and unarchives it (#124). Last
+    /// 400×400 photo and the 48×48 thumbnail each time, on Meerkat 2.0 removes the photo twice (#114),
+    /// and archives and unarchives it (#124). Last
     /// it links a relationship of the first unarchived contact to it, makes an activity with both, and
     /// deletes the test contact through the write layer (#122). GETs must then match the app's delete patch.
     /// On Meerkat 2.0 it then restores the contact from the trash, deletes it again and deletes it for
@@ -1556,7 +1557,9 @@ struct LiveCheck {
                 + "the emails (legacy email cleared), changed a custom field, changed circles, "
                 + (snapshot.fieldSettings.release == .v2 ? "set and cleared a note, pronouns and a free-text gender, " : "")
                 + "uploaded a photo "
-                + "twice (a new name each time, 400x400 photo, 48x48 thumbnail), archived with a reminder (reminder "
+                + "twice (a new name each time, 400x400 photo, 48x48 thumbnail), "
+                + (snapshot.fieldSettings.release == .v2 ? "removed the photo twice, " : "")
+                + "archived with a reminder (reminder "
                 + "deleted) and unarchived (none restored) as the app's patch predicts, deleted through the write layer "
                 + "with a relationship and an activity of another contact pointing at it, each checked with a GET "
                 + "(after the delete: contact 404, relationship kept unlinked, activity kept without it, as the "
@@ -1833,6 +1836,7 @@ struct LiveCheck {
         guard second != first else {
             throw WriteCheckFailed(description: "the second upload kept the name \(first.serverName)")
         }
+        if snapshot.fieldSettings.release == .v2 { try await removePhoto(client, id) }
 
         try await checkArchive(client, id)
         try await checkContactDelete(client, snapshot, id, made: made)
@@ -2041,6 +2045,30 @@ struct LiveCheck {
             }
         }
         return ref
+    }
+
+    /// Removes the test contact's photo twice through the app's write layer (#114), checking each time
+    /// that `GET /contacts/:id` names no photo, then that no photo is served.
+    private static func removePhoto(_ client: MeerkatClient, _ id: ContactID) async throws {
+        for step in ["removing the photo", "removing the photo again"] {
+            try? await Task.sleep(for: pause)
+            try await client.removePhoto(of: id)
+            try? await Task.sleep(for: pause)
+            let record = try await client.get("contacts/\(id.rawValue)", query: [], as: JSONObject.self)
+            guard record["photo"] == .string("") else {
+                throw WriteCheckFailed(description: "after \(step), GET contacts/\(id.rawValue) has photo "
+                    + "\(record["photo"] ?? .null)")
+            }
+        }
+        try? await Task.sleep(for: pause)
+        do throws(MeerkatError) {
+            _ = try await client.send("contacts/\(id.rawValue)/profile_picture", query: [], accept: "image/jpeg")
+        } catch .notFound {
+            return
+        } catch {
+            throw WriteCheckFailed(description: "GET contacts/\(id.rawValue)/profile_picture after the removal: \(error)")
+        }
+        throw WriteCheckFailed(description: "GET contacts/\(id.rawValue)/profile_picture still answers after the removal")
     }
 
     /// A PNG of three vertical stripes.

@@ -198,11 +198,11 @@ private struct PhotoAlertModifier: ViewModifier {
     let uploader: PhotoUploader?
 
     func body(content: Content) -> some View {
-        let failure: (alert: PhotoAlert, retry: PhotoUpload?)? =
+        let failure: (alert: PhotoAlert, retry: PhotoChange?)? =
             if case .failed(let alert, let retry)? = uploader?.phase { (alert, retry) } else { nil }
         content.alert(failure?.alert.title ?? "", isPresented: shown, presenting: failure) { failure in
-            if let upload = failure.retry, let uploader {
-                Button("Try Again") { Task { await uploader.retry(upload) } }
+            if let change = failure.retry, let uploader {
+                Button("Try Again") { Task { await uploader.retry(change) } }
                 Button("Cancel", role: .cancel) {}
             } else {
                 Button("OK", role: .cancel) {}
@@ -222,9 +222,9 @@ private struct PhotoAlertModifier: ViewModifier {
     var title: String {
         switch self {
         case .unreadable: "Can't Use This Picture"
-        case .upload(.gone): "Not Found"
-        case .upload(.rejected), .upload(.notSaved): "Photo Not Changed"
-        case .upload(.outcomeUnknown): "Maybe Not Changed"
+        case .send(.gone): "Not Found"
+        case .send(.rejected), .send(.notSaved): "Photo Not Changed"
+        case .send(.outcomeUnknown): "Maybe Not Changed"
         }
     }
 
@@ -232,14 +232,14 @@ private struct PhotoAlertModifier: ViewModifier {
         switch self {
         case .unreadable:
             "Moor Cat couldn't read this picture. Choose another one."
-        case .upload(.gone):
+        case .send(.gone):
             "This contact was deleted on the server."
-        case .upload(.rejected(let reason)):
-            "The server refused the photo: \(reason)"
-        case .upload(.notSaved(let error)):
+        case .send(.rejected(let reason)):
+            "The server refused the change: \(reason)"
+        case .send(.notSaved(let error)):
             AppModel.message(for: error)
-        case .upload(.outcomeUnknown(let error)):
-            "Moor Cat can't tell whether the server changed the photo. Try Again sends it again. "
+        case .send(.outcomeUnknown(let error)):
+            "Moor Cat can't tell whether the server changed the photo. Try Again sends the change again. "
                 + AppModel.message(for: error)
         }
     }

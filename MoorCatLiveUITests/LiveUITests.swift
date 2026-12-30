@@ -853,6 +853,7 @@ final class LiveUITests: XCTestCase {
         let page = app.navigationBars["Moorcat \(last)"]
         XCTAssertTrue(page.waitForExistence(timeout: 15), "the new contact's page opens")
         guard page.exists else { return }
+        addAndRemoveProfilePhoto(app)
 
         reach(app.buttons["relationship-add"], "Add Relationship on the contact page")
         app.buttons["relationship-add"].tap()
@@ -1064,6 +1065,41 @@ final class LiveUITests: XCTestCase {
         confirmPurge.tap()
         XCTAssertTrue(trashed.waitForNonExistence(timeout: 15), "the row is gone; purge \(last) by hand if not")
         closeSettingsScreen(app)
+    }
+
+    /// On the page of a contact with no photo: chooses one, then removes it (#114).
+    @MainActor
+    private func addAndRemoveProfilePhoto(_ app: XCUIApplication) {
+        let change = app.buttons["contact-photo-change"]
+        let photo = detail("contact-photo-full", app)
+        let remove = app.buttons["contact-photo-remove"]
+        XCTAssertTrue(change.waitForHittable(timeout: 5), "Change Photo on the contact page")
+        // With no photo there is nothing to remove, so the tap opens the picker, not the menu.
+        pickPhoto(0, change, app)
+        let choose = app.buttons["photo-crop-choose"]
+        XCTAssertTrue(choose.waitForHittable(timeout: 15), "the crop screen")
+        choose.tap()
+        XCTAssertTrue(photo.waitForExistence(timeout: 30), "the page shows the photo")
+        attach("m0a profile photo")
+
+        change.tap()
+        XCTAssertTrue(remove.waitForHittable(timeout: 5), "Remove Photo in the menu")
+        attach("m0b photo menu")
+        app.buttons["contact-photo-choose"].tap()
+        let cancel = app.buttons["Cancel"].firstMatch
+        XCTAssertTrue(cancel.waitForHittable(timeout: 15), "Choose Photo opens the picker")
+        cancel.tap()
+
+        XCTAssertTrue(change.waitForHittable(timeout: 10), "back on the contact page")
+        change.tap()
+        XCTAssertTrue(remove.waitForHittable(timeout: 5), "Remove Photo in the menu again")
+        remove.tap()
+        let confirm = detail("contact-photo-confirm-remove", app)
+        XCTAssertTrue(confirm.waitForHittable(timeout: 3), "Remove Photo asks first")
+        attach("m0c remove asks")
+        confirm.tap()
+        XCTAssertTrue(photo.waitForNonExistence(timeout: 15), "the photo is gone")
+        attach("m0d no photo")
     }
 
     /// On a contact's page: adds a note with a photo, looks at the photo full screen, replaces it,

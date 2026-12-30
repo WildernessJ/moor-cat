@@ -24,6 +24,8 @@ import Synchronization
 ///   /trash/contacts/:id/restore` puts a contact back as it was; `DELETE /trash/contacts/:id` and
 ///   `DELETE /trash/contacts` delete for good. An id that is not in the trash answers 404, as each
 ///   trash route does on 1.8.0.
+/// - On 2.0, `DELETE /contacts/:id/profile_picture` empties `photo` and `photo_thumbnail` and replies
+///   with the bare contact, also for a contact with no photo.
 /// - `POST /contacts/:id/archive` deletes the contact's reminders and sets `archived`; `/unarchive`
 ///   clears it. Both reply with the bare contact, as the update does.
 final class ContactServer: Sendable {
@@ -224,6 +226,18 @@ private final class ContactTable: Sendable {
                 }
                 var reply = (state.contacts[id] ?? [:]).filter { !Self.preloads.contains($0.key) }
                 reply["photo_thumbnail"] = nil
+                reply["relationships"] = .null
+                return .init(status: 200, body: encode(reply))
+            }
+            if release == .v2, let match = route.wholeMatch(of: /DELETE contacts\/(\d+)\/profile_picture/),
+               let id = Int(match.1) {
+                guard state.contacts[id] != nil else {
+                    return .init(status: 404, body: Fixture.error("NOT_FOUND", "Contact not found"))
+                }
+                state.contacts[id]?["photo"] = .string("")
+                state.contacts[id]?["photo_thumbnail"] = .string("")
+                state.touch(id)
+                var reply = (state.contacts[id] ?? [:]).filter { !Self.preloads.contains($0.key) }
                 reply["relationships"] = .null
                 return .init(status: 200, body: encode(reply))
             }
