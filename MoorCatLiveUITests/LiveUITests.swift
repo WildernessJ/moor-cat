@@ -961,6 +961,7 @@ final class LiveUITests: XCTestCase {
         XCTAssertTrue(page.waitForExistence(timeout: 15), "the new contact's page opens")
         guard page.exists else { return }
         addAndRemoveProfilePhoto(app)
+        markDeceasedAndDeleteReminder("Call \(last)", app)
 
         reach(app.buttons["relationship-add"], "Add Relationship on the contact page")
         app.buttons["relationship-add"].tap()
@@ -1172,6 +1173,55 @@ final class LiveUITests: XCTestCase {
         confirmPurge.tap()
         XCTAssertTrue(trashed.waitForNonExistence(timeout: 15), "the row is gone; purge \(last) by hand if not")
         closeSettingsScreen(app)
+    }
+
+    /// On the page of a contact with no birthday and no reminder: adds a reminder, then marks the contact
+    /// as born and deceased today and deletes the reminder in the question that follows (#188).
+    @MainActor
+    private func markDeceasedAndDeleteReminder(_ message: String, _ app: XCUIApplication) {
+        func reach(_ element: XCUIElement, _ what: String) {
+            for _ in 0..<15 where !(element.exists && element.isHittable) { app.swipeUp(velocity: .slow) }
+            XCTAssertTrue(element.exists && element.isHittable, what)
+        }
+        reach(app.buttons["Add Reminder"], "Add Reminder on the contact page")
+        app.buttons["Add Reminder"].tap()
+        let field = detail("reminder-editor-message", app)
+        XCTAssertTrue(field.waitForExistence(timeout: 3), "the reminder editor opened")
+        replaceText(in: field, with: message)
+        app.buttons["Save"].tap()
+        let reminder = app.descendants(matching: .any).matching(identifier: "reminder-row")
+            .matching(NSPredicate(format: "label CONTAINS %@", message)).firstMatch
+        XCTAssertTrue(reminder.waitForExistence(timeout: 15), "the saved reminder shows on the contact page")
+
+        app.buttons["contact-edit"].tap()
+        XCTAssertTrue(detail("contact-editor-first-name", app).waitForExistence(timeout: 10), "the editor opened the contact")
+        reach(app.buttons["contact-editor-add-birthday"], "Add Birthday in the editor")
+        app.buttons["contact-editor-add-birthday"].tap()
+        let deceased = app.switches["contact-editor-deceased"].firstMatch
+        let addDeath = app.buttons["contact-editor-add-deceased-date"]
+        reach(deceased, "Deceased in the editor")
+        for _ in 0..<3 where !addDeath.exists {
+            deceased.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
+            _ = addDeath.waitForExistence(timeout: 3)
+        }
+        reach(addDeath, "Add Date of Death in the editor")
+        addDeath.tap()
+        attach("d1 deceased")
+        app.buttons["contact-editor-save"].tap()
+
+        let delete = detail("contact-reminders-delete", app)
+        XCTAssertTrue(delete.waitForExistence(timeout: 15), "the page asks about the reminder after the save")
+        XCTAssertTrue(app.alerts["Delete this contact's reminder?"].exists, "one reminder")
+        XCTAssertTrue(detail("contact-reminders-keep", app).exists, "Keep")
+        attach("d2 reminder question")
+        guard delete.exists else { return }
+        delete.tap()
+        XCTAssertTrue(reminder.waitForNonExistence(timeout: 15), "the reminder is gone")
+        let age = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "(died at age 0)")).firstMatch
+        for _ in 0..<8 where !(age.exists && age.isHittable) { app.swipeDown(velocity: .slow) }
+        XCTAssertTrue(age.exists, "the birthday shows the age at death")
+        XCTAssertFalse(app.alerts.firstMatch.exists, "the delete landed")
+        attach("d3 age at death")
     }
 
     /// On the page of a contact with no photo: chooses one, then removes it (#114).
