@@ -272,6 +272,20 @@ extension MeerkatClient {
         }
     }
 
+    /// `DELETE /contacts/:id/profile_picture`. Only Meerkat 2.0 has it. A contact with no photo also
+    /// answers 200, so Try Again after any failure is a plain resend. A 404 is a deleted contact.
+    func removePhoto(of id: ContactID) async throws(SendFailure) {
+        let path = "contacts/\(id.rawValue)/profile_picture"
+        do throws(MeerkatError) {
+            let (data, _) = try await send(path, method: "DELETE", query: [], accept: "application/json")
+            // The bare contact.
+            guard let reply = try? JSONDecoder().decode(JSONObject.self, from: data), reply["photo"] == .string("")
+            else { throw .unexpectedResponse(context: "\(path).photo") }
+        } catch {
+            throw SendFailure(error)
+        }
+    }
+
     /// `POST /notes/:id/image` or `/activities/:id/image`, and the name Meerkat gave the new image.
     /// Only Meerkat 2.0 has them.
     ///

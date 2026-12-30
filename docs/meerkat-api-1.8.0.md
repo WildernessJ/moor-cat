@@ -604,7 +604,7 @@ Token bucket per client IP (`c.ClientIP()`), in memory:
 
 Write semantics and the app's write protocol: ADR-0011. `PUT /contacts/:id` clears any
 `ContactInput` field the body leaves out; no write checks `If-Match` or `updated_at`.
-`DELETE /contacts/:id/profile_picture` is on Meerkat's `main` after 1.8.0, not in 1.8.0.
+`DELETE /contacts/:id/profile_picture` is in Meerkat 2.0, not in 1.8.0.
 
 - Contacts: `POST /contacts`, `PUT /contacts/:id`, `DELETE /contacts/:id`, `POST /contacts/:id/archive`, `POST /contacts/:id/unarchive`, merge/duplicates/import (skipped).
 - Relationships: `POST /contacts/:id/relationships`, `PUT|DELETE /contacts/:id/relationships/:rid`.

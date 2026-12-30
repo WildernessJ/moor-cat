@@ -297,6 +297,16 @@ private func sample() throws -> PhotoUpload {
         }
     }
 
+    @Test func aRemovalReplyThatStillNamesAPictureMayHaveLanded() async throws {
+        let server = StubServer { _ in
+            StubServer.Reply(status: 200, body: Fixture.json(Fixture.contact(3, "Alice", photo: "old_photo.jpg")))
+        }
+        await #expect(throws: SendFailure.outcomeUnknown(.unexpectedResponse(context: "contacts/3/profile_picture.photo"))) {
+            try await server.client().removePhoto(of: alice)
+        }
+        #expect(server.requests.map(\.httpMethod) == ["DELETE"])
+    }
+
     @Test func aPictureMeerkatCantReadIsRejectedWithItsReason() async throws {
         let reason = "Unsupported or damaged image. Use a JPEG, PNG or HEIC file"
         let server = StubServer { _ in StubServer.Reply(status: 400, body: Fixture.error("VALIDATION_ERROR", reason)) }
@@ -402,10 +412,10 @@ extension PhotoUploader {
 
         await uploader.upload(picked)
 
-        #expect(uploader.phase == .failed(.upload(.outcomeUnknown(.unreachable(.networkConnectionLost))), retry: expected))
+        #expect(uploader.phase == .failed(.send(.outcomeUnknown(.unreachable(.networkConnectionLost))), retry: .replace(expected)))
         #expect(model.directory.person(alice)?.photo == nil, "the page waits for an answer")
 
-        await uploader.retry(expected)
+        await uploader.retry(.replace(expected))
 
         #expect(uploader.phase == .idle)
         #expect(server.uploads == ["1_photo.jpg": expected.photo.data, "2_photo.jpg": expected.photo.data])
@@ -453,9 +463,76 @@ extension PhotoUploader {
 
         await uploader.upload(picked)
 
-        #expect(uploader.phase == .failed(.upload(.rejected(message: reason)), retry: nil))
+        #expect(uploader.phase == .failed(.send(.rejected(message: reason)), retry: nil))
         uploader.dismiss()
         #expect(uploader.phase == .idle)
+    }
+
+    @Test func aRemovedPhotoLeavesTheContactTheSavedFileAndThePhone() async throws {
+        let server = ContactServer(contacts: [Fixture.contact(3, "Alice")], release: .v2)
+        let folder = Sample.temporaryFolder()
+        let model = await signedIn(server, folder: folder)
+        let uploader = try #require(model.photoUploader(for: alice))
+        #expect(!model.canRemovePhoto(of: try #require(model.directory.person(alice))), "no photo to remove")
+        await uploader.upload(picked)
+        let withPhoto = try #require(model.directory.person(alice))
+        #expect(model.canRemovePhoto(of: withPhoto))
+        let photos = PhotoStore.folder(in: folder).path()
+        #expect(try FileManager.default.contentsOfDirectory(atPath: photos).count == 1)
+
+        await uploader.remove()
+
+        #expect(uploader.phase == .idle)
+        #expect(server.contact(3)?["photo"] == .string(""))
+        let person = try #require(model.directory.person(alice))
+        #expect(person.photo == nil)
+        #expect(person.thumbnail == .none)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: photos).isEmpty, "the saved photo is gone")
+        let saved = await SnapshotFile(folder: folder).load(key: SnapshotKey(server.credentials))
+        #expect(saved?.directory.person(alice)?.photo == nil)
+        #expect(saved?.directory.person(alice)?.thumbnail == Thumbnail.none)
+    }
+
+    @Test func tryAgainAfterARemovalWithAnUnknownOutcomeRemovesAgain() async throws {
+        let first = Mutex(true)
+        let server = ContactServer(contacts: [Fixture.contact(3, "Alice", photo: "old_photo.jpg")],
+                                   release: .v2) { request, meerkat in
+            let reply = try meerkat(request)
+            let lost = request.httpMethod == "DELETE" && first.withLock { first in
+                defer { first = false }
+                return first
+            }
+            if lost { throw URLError(.networkConnectionLost) }
+            return reply
+        }
+        let model = await signedIn(server)
+        let uploader = try #require(model.photoUploader(for: alice))
+
+        await uploader.remove()
+
+        #expect(uploader.phase == .failed(.send(.outcomeUnknown(.unreachable(.networkConnectionLost))), retry: .remove))
+        #expect(model.directory.person(alice)?.photo != nil, "the page waits for an answer")
+
+        await uploader.retry(.remove)
+
+        #expect(uploader.phase == .idle)
+        #expect(model.directory.person(alice)?.photo == nil)
+    }
+
+    @Test func aPhotoOfAContactDeletedOnTheServerCantBeRemoved() async throws {
+        let server = ContactServer(contacts: [Fixture.contact(3, "Alice", photo: "old_photo.jpg")], release: .v2)
+        let model = await signedIn(server)
+        let uploader = try #require(model.photoUploader(for: alice))
+        server.remove(3)
+
+        await uploader.remove()
+
+        #expect(uploader.phase == .failed(.send(.gone), retry: nil))
+    }
+
+    @Test func meerkat18OffersNoRemoval() async throws {
+        let model = await signedIn(ContactServer(contacts: [Fixture.contact(3, "Alice", photo: "old_photo.jpg")]))
+        #expect(!model.canRemovePhoto(of: try #require(model.directory.person(alice))))
     }
 
     @Test func aContactDeletedOnTheServerIsGone() async throws {
@@ -466,7 +543,7 @@ extension PhotoUploader {
 
         await uploader.upload(picked)
 
-        #expect(uploader.phase == .failed(.upload(.gone), retry: nil))
+        #expect(uploader.phase == .failed(.send(.gone), retry: nil))
     }
 
     @Test func anUploadThatFinishesAfterSignOutChangesNoOtherAccount() async throws {

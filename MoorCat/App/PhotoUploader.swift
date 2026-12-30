@@ -5,12 +5,25 @@ import Observation
 enum PhotoAlert: Equatable, Sendable {
     /// The picked file is not a picture Moor Cat can read. Nothing was sent.
     case unreadable
-    case upload(SendFailure)
+    case send(SendFailure)
+}
+
+/// What a photo change sends.
+enum PhotoChange: Equatable, Sendable {
+    case replace(PhotoUpload)
+    /// Only Meerkat 2.0 can remove a photo.
+    case remove
+}
+
+/// A photo change that Meerkat accepted.
+enum PhotoLanding: Sendable {
+    case replaced(PhotoRef, PhotoUpload)
+    case removed
 }
 
 /// One photo change on a contact page, from the pick through the crop screen to the landed
 /// snapshot. Only `AppModel.photoUploader(for:)` makes one. The page keeps it for its progress, crop
-/// screen and alert; the upload runs in its own task, so it lands even if the page goes away.
+/// screen and alert; the request runs in its own task, so it lands even if the page goes away.
 @MainActor
 @Observable
 final class PhotoUploader {
@@ -18,19 +31,19 @@ final class PhotoUploader {
         case idle, loading
         /// The crop screen waits for the user.
         case cropping(PickedPhoto)
-        case uploading
+        case uploading, removing
         /// `retry` is what Try Again sends; nil when sending again can't help.
-        case failed(PhotoAlert, retry: PhotoUpload?)
+        case failed(PhotoAlert, retry: PhotoChange?)
     }
 
     let contact: ContactID
     private(set) var phase: Phase = .idle
-    var isBusy: Bool { phase == .loading || phase == .uploading }
+    var isBusy: Bool { [.loading, .uploading, .removing].contains(phase) }
 
     private let client: MeerkatClient
-    private let land: @MainActor (PhotoRef, PhotoUpload) async -> Void
+    private let land: @MainActor (PhotoLanding) async -> Void
 
-    init(contact: ContactID, client: MeerkatClient, land: @escaping @MainActor (PhotoRef, PhotoUpload) async -> Void) {
+    init(contact: ContactID, client: MeerkatClient, land: @escaping @MainActor (PhotoLanding) async -> Void) {
         self.contact = contact
         self.client = client
         self.land = land
@@ -61,14 +74,20 @@ final class PhotoUploader {
             phase = .failed(.unreadable, retry: nil)
             return
         }
-        await send(upload)
+        await send(.replace(upload))
     }
 
-    /// Sends the same picture again, whether or not the last attempt landed: either way the
-    /// contact ends with this picture.
-    func retry(_ upload: PhotoUpload) async {
+    /// Removes the contact's photo at once, with no crop screen.
+    func remove() async {
+        guard phase == .idle else { return }
+        await send(.remove)
+    }
+
+    /// Sends the same change again, whether or not the last attempt landed: either way the
+    /// contact ends with this picture, or with none.
+    func retry(_ change: PhotoChange) async {
         guard !isBusy else { return }
-        await send(upload)
+        await send(change)
     }
 
     /// Closes the alert.
@@ -76,14 +95,20 @@ final class PhotoUploader {
         if case .failed = phase { phase = .idle }
     }
 
-    private func send(_ upload: PhotoUpload) async {
-        phase = .uploading
+    private func send(_ change: PhotoChange) async {
         do throws(SendFailure) {
-            let ref = try await client.uploadPhoto(upload, of: contact)
-            await land(ref, upload)
+            switch change {
+            case .replace(let upload):
+                phase = .uploading
+                await land(.replaced(try await client.uploadPhoto(upload, of: contact), upload))
+            case .remove:
+                phase = .removing
+                try await client.removePhoto(of: contact)
+                await land(.removed)
+            }
             phase = .idle
         } catch {
-            phase = .failed(.upload(error), retry: error.canResend ? upload : nil)
+            phase = .failed(.send(error), retry: error.canResend ? change : nil)
         }
     }
 

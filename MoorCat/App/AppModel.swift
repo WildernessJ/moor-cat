@@ -224,12 +224,12 @@ final class AppModel {
     }
 
     /// Nil when the app can't edit or the snapshot doesn't hold the contact. Lands like an editor,
-    /// so an upload that finishes after a sign-out changes nothing.
+    /// so a change that finishes after a sign-out changes nothing.
     func photoUploader(for id: ContactID) -> PhotoUploader? {
         guard let account, snapshot?.directory.person(id) != nil else { return nil }
         let credentials = account.client.credentials
-        return PhotoUploader(contact: id, client: account.client) { [weak self] ref, upload in
-            await self?.landPhoto(ref, upload, of: id, for: credentials)
+        return PhotoUploader(contact: id, client: account.client) { [weak self] landing in
+            await self?.landPhoto(landing, of: id, for: credentials)
         }
     }
 
@@ -260,6 +260,11 @@ final class AppModel {
     /// Only Meerkat 2.0 has a trash (ADR-0023).
     var hasTrash: Bool { canEdit && fieldSettings.release == .v2 }
 
+    /// Only Meerkat 2.0 can remove a contact's photo (ADR-0023).
+    func canRemovePhoto(of person: Person) -> Bool {
+        canEdit && fieldSettings.release == .v2 && person.photo != nil
+    }
+
     func contactTrash() -> ContactTrash? {
         guard hasTrash, let account else { return nil }
         let credentials = account.client.credentials
@@ -282,12 +287,17 @@ final class AppModel {
 
     /// The local thumbnail stands until the next refresh brings Meerkat's own. The uploaded photo
     /// goes into the photo store under its new name first, so the page shows it without a download.
-    private func landPhoto(_ ref: PhotoRef, _ upload: PhotoUpload, of id: ContactID, for credentials: Credentials) async {
+    private func landPhoto(_ landing: PhotoLanding, of id: ContactID, for credentials: Credentials) async {
         guard let account, account.client.credentials == credentials else { return }
-        account.photos.save(upload.photo, as: .contact(id, ref))
+        if case .replaced(let ref, let upload) = landing { account.photos.save(upload.photo, as: .contact(id, ref)) }
         await land(for: credentials) { snapshot in
-            snapshot.directory.updatingPhoto(of: id, to: ref, thumbnail: upload.thumbnailJPEG)
-                .map { snapshot.replacing(directory: $0) }
+            let directory = switch landing {
+            case .replaced(let ref, let upload):
+                snapshot.directory.updatingPhoto(of: id, to: ref, thumbnail: upload.thumbnailJPEG)
+            case .removed:
+                snapshot.directory.removingPhoto(of: id)
+            }
+            return directory.map { snapshot.replacing(directory: $0) }
         }
     }
 

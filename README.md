@@ -50,7 +50,7 @@ The screenshots show made-up people from a test server.
 - **Journal.** Notes that belong to no contact, with search.
 - **Editing.** Create, edit and delete contacts, relationships, jobs, notes, reminders,
   activities, life events and gifts, and change profile photos (with a crop step). On Meerkat 2.0,
-  add a photo to a note or an activity. Deleting a contact asks first.
+  remove a profile photo, and add a photo to a note or an activity. Deleting a contact asks first.
 - **Trash.** On Meerkat 2.0, a deleted contact goes to the trash. In Settings, you can restore it,
   delete it for good, or empty the trash. On Meerkat 1.8.0, a delete is final.
 - **Offline.** The app keeps an encrypted copy of your contacts on the phone, so you can look
@@ -99,8 +99,8 @@ The screenshots show made-up people from a test server.
   The other contact's page shows it, but you edit it on the contact that owns it, in the app as
   in the web app.
 
-- **No way to remove a profile photo.** Meerkat 1.8.0 can replace a photo but not remove it,
-  in its API or its web app. Meerkat 2.0 adds this; the app does not use it yet.
+- **No way to remove a profile photo on Meerkat 1.8.0.** It can replace a photo but not remove it,
+  in its API or its web app. On Meerkat 2.0, the app can remove it.
 - **Single sign-on (OIDC) accounts paste a token.** Meerkat's OIDC sign-in is made for its web
   app, so an OIDC account signs in to Moor Cat with an API token from Meerkat's settings
   ([meerkat-crm#348](https://github.com/meerkatcrm/meerkat-crm/issues/348)). An account that signs

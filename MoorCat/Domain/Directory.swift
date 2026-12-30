@@ -428,6 +428,14 @@ struct Directory: Sendable {
         }
     }
 
+    /// The directory after Meerkat removes the contact's photo. Idempotent; nil for an unknown id.
+    func removingPhoto(of id: ContactID) -> Directory? {
+        updating(id) { person in
+            person.photo = nil
+            person.thumbnail = .none
+        }
+    }
+
     /// The directory after Meerkat 1.8.0 archives or unarchives the contact: archiving deletes
     /// their reminders, and unarchiving brings none back. Idempotent; nil for an unknown id.
     func settingArchived(_ id: ContactID, _ archived: Bool) -> Directory? {

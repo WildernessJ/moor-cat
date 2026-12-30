@@ -379,6 +379,7 @@ import Testing
             ("a contact edit", directory.upserting(person(1, "Alicia"))),
             ("a details edit", directory.updatingDetails(of: id(1)) { $0.note = "New" }),
             ("a photo", directory.updatingPhoto(of: id(1), to: photo, thumbnail: Fixture.jpeg())),
+            ("a removed photo", directory.removingPhoto(of: id(1))),
             ("archive", directory.settingArchived(id(1), true)),
             ("thumbnails carried over", directory.carryingThumbnails(from: directory)),
             ("thumbnails filled", directory.filling([ref: Fixture.jpeg()])),
