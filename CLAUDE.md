@@ -150,7 +150,7 @@ WildernessJ/moor-cat (public since 2026-12-19); MIT license (ADR-0001). Meant fo
   `MEERKAT_WRITES_ONLY=1` stops after that. Never call `DELETE /trash/contacts` (Empty Trash) in
   live-check or in the live UI test: the trash can hold real contacts (convention, not enforced). The same
   flag makes the live UI test add a reminder, complete it with a swipe and delete its record on the
-  contact page (#158), add an activity on a contact
+  contact page (#158), add a note on a contact, find it with the Contacts search and delete it from its page (#194), add an activity on a contact
   and delete it, add a circle's people in a new activity and cancel it (#189), add one with no people on the Activities tab and delete it (#157), and add a
   relationship whose contact it makes in the picker, then delete both (#159), and flip Hide Empty
   Fields and back, then add, rename and remove a custom field (#161). On Meerkat 2.0 it also fills the 2.0 fields on a
