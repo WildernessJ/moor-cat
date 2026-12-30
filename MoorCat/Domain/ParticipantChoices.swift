@@ -23,3 +23,10 @@ struct ParticipantChoices: Equatable {
         others = found.filter { !ids.contains($0.id) }
     }
 }
+
+extension Set<ContactID> {
+    /// Adds the circle's contacts that are not archived. Everyone already in the set stays.
+    mutating func add(circle: String, in directory: Directory) {
+        formUnion(directory.search("", circle: circle).map(\.id))
+    }
+}
