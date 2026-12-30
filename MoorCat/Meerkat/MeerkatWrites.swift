@@ -46,6 +46,15 @@ protocol EditableResource: Sendable {
     /// The snapshot after a landed write, or nil when only a refresh can tell. Applying it twice
     /// must give what applying it once does: a refresh replays it on data that may hold it already.
     static func patch(_ snapshot: Snapshot, _ change: RecordChange<Value>) -> Snapshot?
+    /// Where the value's image is; nil for a resource that has none.
+    static var imageSlot: ImageSlot<Value>? { get }
+}
+
+/// The one image of a note or an activity on Meerkat 2.0. It has its own requests, so it is no part
+/// of a draft or a body.
+struct ImageSlot<Value>: Sendable {
+    let item: @Sendable (Value) -> ImagedItem
+    let ref: WritableKeyPath<Value, PhotoRef?> & Sendable
 }
 
 /// A resource with a bodiless "complete" action whose outcome is: gone, or changed by the server.
@@ -70,6 +79,7 @@ enum CompletionAction: Sendable {
 extension EditableResource {
     static func newDraft(in _: Parent, today: Date) -> Draft { newDraft(today: today) }
     static func normalized(_ draft: Draft) -> Draft { draft }
+    static var imageSlot: ImageSlot<Value>? { nil }
 }
 
 extension CalendarDay {
@@ -161,8 +171,8 @@ struct WriteBody: Sendable {
     }
 }
 
-/// What a failed send means, whatever the write: the cases `WriteFailure` shares, and all a photo
-/// upload can end in, since it reads nothing first.
+/// What a failed send means, whatever the write: the cases `WriteFailure` shares, and all a write
+/// can end in that reads nothing first, such as a photo upload.
 enum SendFailure: Error, Equatable {
     /// 404: the record, or the contact it belongs to, is gone. Nothing was written.
     case gone
@@ -206,6 +216,15 @@ enum WriteFailure<R: EditableResource>: Error, Equatable {
     case notSaved(MeerkatError)
     /// The write may have landed and the check couldn't tell. Trying again checks before it resends.
     case outcomeUnknown(MeerkatError)
+
+    init(_ failure: SendFailure) {
+        switch failure {
+        case .gone: self = .gone
+        case .rejected(let message): self = .rejected(message: message)
+        case .notSaved(let error): self = .notSaved(error)
+        case .outcomeUnknown(let error): self = .outcomeUnknown(error)
+        }
+    }
 }
 
 extension MeerkatError {
@@ -248,6 +267,37 @@ extension MeerkatClient {
                   let ref = PhotoRef(meerkat: reply["photo"])
             else { throw .unexpectedResponse(context: "\(path).photo") }
             return ref
+        } catch {
+            throw SendFailure(error)
+        }
+    }
+
+    /// `POST /notes/:id/image` or `/activities/:id/image`, and the name Meerkat gave the new image.
+    /// Only Meerkat 2.0 has them.
+    ///
+    /// No ADR-0011 check first, and Try Again after any failure is a plain resend, for the reasons
+    /// that `uploadPhoto` gives.
+    func uploadImage(_ jpeg: PhotoJPEG, of item: ImagedItem) async throws(SendFailure) -> PhotoRef {
+        let path = item.imagePath
+        do throws(MeerkatError) {
+            let (data, _) = try await send(path, method: "POST", query: [], accept: "application/json",
+                                           body: WriteBody(jpeg: jpeg, field: "image"))
+            guard let reply = try? JSONDecoder().decode(JSONObject.self, from: data),
+                  let ref = PhotoRef(meerkat: reply["image"])
+            else { throw .unexpectedResponse(context: "\(path).image") }
+            return ref
+        } catch {
+            throw SendFailure(error)
+        }
+    }
+
+    /// `DELETE /notes/:id/image` or `/activities/:id/image`. A 404 is success, for a deleted item too:
+    /// gone is the goal. No body, so Try Again after any failure is a plain resend.
+    func removeImage(of item: ImagedItem) async throws(SendFailure) {
+        do throws(MeerkatError) {
+            _ = try await send(item.imagePath, method: "DELETE", query: [], accept: "application/json")
+        } catch .notFound {
+            return
         } catch {
             throw SendFailure(error)
         }
@@ -563,14 +613,7 @@ extension MeerkatClient {
         }
     }
 
-    private static func failure<R>(_ error: MeerkatError) -> WriteFailure<R> {
-        switch SendFailure(error) {
-        case .gone: .gone
-        case .rejected(let message): .rejected(message: message)
-        case .notSaved(let error): .notSaved(error)
-        case .outcomeUnknown(let error): .outcomeUnknown(error)
-        }
-    }
+    private static func failure<R>(_ error: MeerkatError) -> WriteFailure<R> { WriteFailure(SendFailure(error)) }
 }
 
 private extension FieldSettingValue {

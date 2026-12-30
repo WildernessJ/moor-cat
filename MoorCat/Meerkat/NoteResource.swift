@@ -48,6 +48,7 @@ enum NoteResource: EditableResource {
 
     static let replyKey = "note"
     static let expansionKeys: Set<String> = ["contact"]
+    static let imageSlot: ImageSlot<HomedNote>? = ImageSlot(item: { .note($0.note.id) }, ref: \.note.image)
 
     static func parse(_ record: JSONObject) -> HomedNote? {
         guard case .integer(let id)? = record["ID"], id > 0,

@@ -35,6 +35,7 @@ enum ActivityResource: EditableResource {
     static let replyKey = "activity"
     /// The participants as contact records, whose names and photos change with the contact.
     static let expansionKeys: Set<String> = ["contacts"]
+    static let imageSlot: ImageSlot<Activity>? = ImageSlot(item: { .activity($0.id) }, ref: \.image)
 
     static func locate(_ id: UInt) -> Locator { .record("activities/\(id)") }
 

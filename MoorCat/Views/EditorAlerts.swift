@@ -68,7 +68,7 @@ private struct EditorAlertModifier<R: EditableResource>: ViewModifier {
             Button("Close") { dismiss() }
             // A new record's form holds what the user typed, and an activity can drop the participant.
             if editor.isNew { Button("Keep Editing", role: .cancel) {} }
-        case .rejected:
+        case .rejected, .unreadableImage:
             Button("OK", role: .cancel) {}
         case .failed(_, .open):
             Button("Try Again") { Task { await editor.retry(.open) } }
@@ -85,6 +85,11 @@ private struct EditorAlertModifier<R: EditableResource>: ViewModifier {
         switch self {
         case .changed: "Changed on the Server"
         case .gone: "Not Found"
+        case .unreadableImage: PhotoAlert.unreadable.title
+        case .rejected(_, .sendImage), .failed(_, .sendImage): "Photo Not Saved"
+        case .rejected(_, .removeImage), .failed(_, .removeImage): "Photo Not Removed"
+        case .outcomeUnknown(_, .sendImage): "Photo Maybe Not Saved"
+        case .outcomeUnknown(_, .removeImage): "Photo Maybe Not Removed"
         case .rejected: "Not Saved"
         case .failed(_, .open): "Can't Open the \(noun.capitalized)"
         case .failed(_, .save): "Not Saved"
@@ -100,10 +105,24 @@ private struct EditorAlertModifier<R: EditableResource>: ViewModifier {
             "This \(noun) changed on the server. Reload shows the server's version and discards your changes."
         case .gone:
             isNew ? "A contact for this \(noun) is no longer on the server." : "This \(noun) was deleted on the server."
-        case .rejected(let reason):
+        case .unreadableImage:
+            PhotoAlert.unreadable.message
+        case .rejected(let reason, .sendImage), .rejected(let reason, .removeImage):
+            "The \(noun) was saved, but the server refused the change of its photo: \(reason)"
+        case .rejected(let reason, _):
             "The server refused the \(noun): \(reason)"
+        case .failed(let error, .sendImage):
+            "The \(noun) was saved, but not its photo. \(AppModel.message(for: error))"
+        case .failed(let error, .removeImage):
+            "The \(noun) was saved, but its photo was not removed. \(AppModel.message(for: error))"
         case .failed(let error, _):
             AppModel.message(for: error)
+        case .outcomeUnknown(let error, .sendImage):
+            "The \(noun) was saved. Moor Cat can't tell whether the server saved its photo. "
+                + "Try Again sends it again. \(AppModel.message(for: error))"
+        case .outcomeUnknown(let error, .removeImage):
+            "The \(noun) was saved. Moor Cat can't tell whether the server removed its photo. "
+                + "Try Again asks again. \(AppModel.message(for: error))"
         case .outcomeUnknown(let error, let action):
             "Moor Cat can't tell whether the server \(action == .delete ? "deleted" : "saved") the \(noun). "
                 + "Try Again checks first. \(AppModel.message(for: error))"

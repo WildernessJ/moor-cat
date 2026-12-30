@@ -177,7 +177,8 @@ final class AppModel {
         guard let account, let snapshot else { return nil }
         let knownKeys: Set<R.Key> = if case .new(let parent) = target { R.knownKeys(in: parent, of: snapshot) } else { [] }
         let credentials = account.client.credentials
-        return RecordEditor(target: target, client: account.client, knownKeys: knownKeys) { [weak self] change in
+        return RecordEditor(target: target, client: account.client, photos: account.photos,
+                            knownKeys: knownKeys) { [weak self] change in
             await self?.land(change, R.self, for: credentials)
         }
     }
