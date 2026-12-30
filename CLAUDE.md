@@ -248,6 +248,10 @@ WildernessJ/moor-cat (public since 2026-12-19); MIT license (ADR-0001). Meant fo
 - UI tests: a List draws only the rows near the screen, so `.exists` on a header or row changes
   when the page grows (#78). Assert the relation you mean, such as a row above a header, not
   bare existence. Convention, not enforced.
+- UI tests: SwiftUI copies the identifier of `PeriodDateRows` and `PartialDateRows` to the title text
+  and to each menu. To open a menu, use `app.buttons.matching(identifier:).firstMatch`, as
+  `testEditorMenusKeepTheirPlace` does. With `descendants(matching: .any)`, the first match is the
+  title, and a tap on it does nothing (#176). Convention, not enforced.
 - Don't call the app "official", and don't use the Meerkat name or logo as its branding
   (meerkat-crm#107: allowed only for open-source clients).
 
