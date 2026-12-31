@@ -44,8 +44,12 @@ _Last updated: 2026-12-30_
   contact page, the Journal tab and the Activities tab, and added, replaced and removed in the editors;
   Remove Photo for a profile photo (#114, PR #184); the relationship, job and gift editors stay in
   place when a menu closes (#176, PR #183); and browser sign-in, for single sign-on accounts too (#145,
-  PR #186). New token names start with "Moor Cat on iPhone".
-  Snapshot format 18.
+  PR #186). New token names start with "Moor Cat on iPhone". The rest of the 2.0 parity (#154), merged
+  2026-12-30: age at death, and the question about a deceased contact's reminders (#188, PR #191); Add Circle
+  in the activity editor (#189, PR #190); the birthday circle filter, with the "Me" contact left out (#192,
+  PR #193); one search for contacts, activities and notes (#194, PR #196); one change to many contacts
+  (#195, PR #197, ADR-0028). The filter and the bulk change need Meerkat 2.0. No 1.2 feature is open.
+  Snapshot format 19.
 - Supported Meerkat: 1.8.0 and later (ADR-0012). The latest release is 2.0.1. API references:
   `docs/meerkat-api-1.8.0.md` and `docs/meerkat-api-2.0.1.md`.
 - Meerkat 2.0.1 test server: a throwaway container with 68 made-up contacts, 7 gifts, 6 life events and 3
@@ -53,7 +57,9 @@ _Last updated: 2026-12-30_
   read-only one, 0 mismatches; the live UI suite with writes passed, but for the birthday step of #175 and
   the password test (no password set). 2026-12-30, with #114: live-check, write checks only, and
   `testMeerkat2Fields` passed; `testEditorMenusKeepTheirPlace` (#176) passed there and on the dev server.
-  The same day, with #145: a read-only live-check, 0 mismatches, and `testBrowserSignIn` passed.
+  The same day, with #145: a read-only live-check, 0 mismatches, and `testBrowserSignIn` passed. With #192: a
+  live-check with writes, 0 mismatches. With #195: the write checks. `testMeerkat2Fields` (#188),
+  `testBirthdayFilter`, `testSearchEverything` and `testBulkEdit` passed. Its trash holds 17 old test contacts.
 - Upstream `main` test server (ADR-0019; access in `CLAUDE.local.md`): runs `main` at `8f12585`,
   rebuilt by hand 2026-12-23. The app works with it since #150; build 1.0.0 cannot refresh against
   it. Read-only live-check 2026-12-23: 1,009 contacts, 0 mismatches.
@@ -61,17 +67,20 @@ _Last updated: 2026-12-30_
   contacts, 0 mismatches. The rollback steps are in `CLAUDE.local.md`.
 - Dev server (#32, 1.8.0): 1,010 contacts. 2026-12-29, with #152: live-check with writes, 0 mismatches.
   With #151, #153, #173 and #114 only the write checks were run (`MEERKAT_WRITES_ONLY=1`): all passed.
-  2026-12-28, with #85: `LiveUITests` with writes passed. The widget tests last passed there after #143.
+  2026-12-28, with #85: `LiveUITests` with writes passed. 2026-12-30, with #194: the widget tests and
+  `testSearchEverything` passed, and `testSignInAndOpenFamily` but for the birthday step of #175.
 
 ## Next up
 Jason, 2026-12-28: build 1.2 (Meerkat 2.0). If 1.0.0 still waits for App Review when 1.2 is ready,
 1.2 replaces it (ADR-0024). Do the groups in order.
-1. Rest of 1.2: `[pstack]` #154 smaller parity items. Then the 1.2 release: screenshots, signed build, App Review.
+1. The 1.2 release (no issue yet): a TestFlight build for the phone checks under Unverified, then screenshots,
+   the signed build and App Review. Its features are done.
 2. iOS integration (Later): `[pstack]` #142 App Intents first (they can run in the app's own process,
    so they may not need the widgets' App Group, ADR-0022); then `[pstack]` #140 Spotlight and
    `[session]` #141 share a contact card.
 3. Accessibility (Later, low priority): `[pstack]` #139, with an appearance setting.
-4. Test upkeep (Later): `[session]` #175, two live UI test steps that depend on the server's data.
+4. Test upkeep (Later): `[session]` #175, two live UI test steps that depend on the server's data. Look at the
+   time of `testSignInAndOpenFamily` too (see Unverified).
 5. Parity group C (later or never): `[session]` #126, the audit list. Split an item out when it is next.
 
 ## Holds
@@ -86,6 +95,20 @@ Jason, 2026-12-28: build 1.2 (Meerkat 2.0). If 1.0.0 still waits for App Review 
 - The stopped 1.8.0 container and its data stay as the rollback copy until Jason trusts 2.0.1.
 
 ## Unverified
+- The rest of 1.2 (#154), not checked by Jason on the phone. All need a new build, large text and VoiceOver:
+  - #188: "died at age" on a contact and in a relationship row; Keep and Delete in the reminder question.
+  - #189: Add Circle, and a save of an activity made with it.
+  - #192: the Birthday Filter screen, the tab's subtitle, and the Birthdays widget with a filter on.
+  - #194: the search, Show All, a note opened from it, and typing speed with real data.
+  - #195: Select Contacts, Select All, the bar above the keyboard, both confirmations. The failure alerts were
+    never seen on screen. How long a server needs for 1,000 contacts is not known; the app waits 30 seconds.
+- An alert on the contact page closes an open editor, and its draft is lost (seen on iOS 27.2 in #188, which
+  avoids it). The archive, birthday and photo alerts can probably do the same: read in the code, not tried,
+  not filed.
+- `testSignInAndOpenFamily` takes 13 to 15 minutes against a limit of 15, and hit the limit once on a busy Mac. On
+  the iPhone 17e simulator its Timeline switch step also fails, on `main` too (not filed).
+- `ItemPhotos.swift:203` gives an actor-isolation warning. The build does not fail on it, although CLAUDE.md says
+  that warnings do (not filed).
 - Browser sign-in (#145), not checked by Jason on the phone: sign in with the browser on 2.0.1, approve on
   another device while the app is in the background, large text and VoiceOver reading the code. It needs a
   new build. No real single sign-on account and no complete sign-in over `http://` was tried.
@@ -112,7 +135,6 @@ Jason, 2026-12-28: build 1.2 (Meerkat 2.0). If 1.0.0 still waits for App Review 
   about 1 MB of console log each second into the result bundle (not filed).
 - On Meerkat 2.0, the timeline step of `testSignInAndOpenFamily` can take a dated life event for a note, so
   it proves less there (not filed).
-- On 2.0 the Birthdays tab and the widget still list the "Me" contact (comment on #154).
 - Widgets (#143): a tap on a contact that the app no
   longer holds was read in the code, not tried.
 - App Review can still question ADR-0006 and ADR-0010, or the demo server sign-in, or ask
