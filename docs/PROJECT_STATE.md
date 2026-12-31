@@ -1,6 +1,6 @@
 # Project State — Moor Cat
 
-_Last updated: 2026-12-30_
+_Last updated: 2026-12-31_
 
 ## Live now
 - 1.0.0 is Waiting for Review (submitted 2026-12-20, checked 2026-12-27): build
@@ -29,15 +29,16 @@ _Last updated: 2026-12-30_
   ADR-0021, snapshot format 14); Change Password in Settings (#162); Birthdays and Reminders widgets
   for the Home Screen and the Lock Screen (#143, ADR-0022), checked by Jason on
   the phone 2026-12-27, Lock Screen, restart and VoiceOver included.
-- TestFlight: 1.2.0 build `20261231.0057`, commit `2a2380b`, uploaded 2026-12-30 for the phone checks under
-  Unverified. It holds every 1.2 feature. It is not submitted to App Review: no tag yet. The build before it,
+- TestFlight: 1.2.0 build `20261231.0057`, commit `2a2380b`, uploaded 2026-12-30. It holds every
+  1.2 feature. It is not submitted to App Review: no tag yet. The build before it,
   `20261229.0243`, was checked by Jason on the phone 2026-12-28: it refreshes against his 2.0.1 server, and the
   widgets show data.
 - On `main` for 1.2: the Meerkat 2.0 flag (`MeerkatRelease`, ADR-0023) and the
   new 2.0 fields (#85, PR #174): contact note, pronouns and typed gender, relationship dates, activity
   end date, hidden Employment History, the "Me" contact. Snapshot format 15. Checked by Jason on the phone
   2026-12-28, large text, VoiceOver and a 1.8.0 server included.
-  Not checked by Jason on the phone yet: the trash (#152, PR #178), with delete wording for each release and a Trash
+  Checked by Jason on the phone 2026-12-31 against the 2.0.1 test server, large text and VoiceOver included
+  (build `20261231.0057` or a Debug build of the same app code): the trash (#152, PR #178), with delete wording for each release and a Trash
   screen in Settings that restores a contact, deletes it for good or empties the trash; life events
   (#151, PR #179, ADR-0025) and gifts (#153, PR #181), each shown, added, edited and deleted on the contact
   page, offline reading included; photos of notes and activities (#173, PR #182, ADR-0026), shown on the
@@ -59,7 +60,8 @@ _Last updated: 2026-12-30_
   `testMeerkat2Fields` passed; `testEditorMenusKeepTheirPlace` (#176) passed there and on the dev server.
   The same day, with #145: a read-only live-check, 0 mismatches, and `testBrowserSignIn` passed. With #192: a
   live-check with writes, 0 mismatches. With #195: the write checks. `testMeerkat2Fields` (#188),
-  `testBirthdayFilter`, `testSearchEverything` and `testBulkEdit` passed. Its trash holds 17 old test contacts.
+  `testBirthdayFilter`, `testSearchEverything` and `testBulkEdit` passed. Jason's phone checks
+  changed its data 2026-12-31.
 - Upstream `main` test server (ADR-0019; access in `CLAUDE.local.md`): runs `main` at `8f12585`,
   rebuilt by hand 2026-12-23. The app works with it since #150; build 1.0.0 cannot refresh against
   it. Read-only live-check 2026-12-23: 1,009 contacts, 0 mismatches.
@@ -73,8 +75,8 @@ _Last updated: 2026-12-30_
 ## Next up
 Jason, 2026-12-28: build 1.2 (Meerkat 2.0). If 1.0.0 still waits for App Review when 1.2 is ready,
 1.2 replaces it (ADR-0024). Do the groups in order.
-1. The 1.2 release (no issue yet): Jason's phone checks under Unverified, on TestFlight build `20261231.0057`,
-   then screenshots, the signed build and App Review. Its features are done.
+1. The 1.2 release (no issue yet): its features and Jason's phone checks are done. Left: the screenshots
+   (App Store and README), then App Review with TestFlight build `20261231.0057`.
 2. iOS integration (Later): `[pstack]` #142 App Intents first (they can run in the app's own process,
    so they may not need the widgets' App Group, ADR-0022); then `[pstack]` #140 Spotlight and
    `[session]` #141 share a contact card.
@@ -95,13 +97,10 @@ Jason, 2026-12-28: build 1.2 (Meerkat 2.0). If 1.0.0 still waits for App Review 
 - The stopped 1.8.0 container and its data stay as the rollback copy until Jason trusts 2.0.1.
 
 ## Unverified
-- The rest of 1.2 (#154), not checked by Jason on the phone. All need large text and VoiceOver too:
-  - #188: "died at age" on a contact and in a relationship row; Keep and Delete in the reminder question.
-  - #189: Add Circle, and a save of an activity made with it.
-  - #192: the Birthday Filter screen, the tab's subtitle, and the Birthdays widget with a filter on.
-  - #194: the search, Show All, a note opened from it, and typing speed with real data.
-  - #195: Select Contacts, Select All, the bar above the keyboard, both confirmations. The failure alerts were
-    never seen on screen. How long a server needs for 1,000 contacts is not known; the app waits 30 seconds.
+- 1.2, what the phone checks of 2026-12-31 did not cover: the failure alerts of the bulk change (#195), the trash
+  (#152) and Remove Photo (#114) were never seen on screen. How long a server needs to change 1,000 contacts is
+  not known; the app waits 30 seconds. The delete wording on 1.8.0, the typing speed of the search with Jason's
+  own data, and a swipe to remove a person in the gift editor were not part of the checks.
 - An alert on the contact page closes an open editor, and its draft is lost (seen on iOS 27.2 in #188, which
   avoids it). The archive, birthday and photo alerts can probably do the same: read in the code, not tried,
   not filed.
@@ -109,25 +108,11 @@ Jason, 2026-12-28: build 1.2 (Meerkat 2.0). If 1.0.0 still waits for App Review 
   the iPhone 17e simulator its Timeline switch step also fails, on `main` too (not filed).
 - `ItemPhotos.swift:203` gives an actor-isolation warning. The build does not fail on it, although CLAUDE.md says
   that warnings do (not filed).
-- Browser sign-in (#145), not checked by Jason on the phone: sign in with the browser on 2.0.1, approve on
-  another device while the app is in the background, large text and VoiceOver reading the code. No real single sign-on account and no complete sign-in over `http://` was tried.
+- Browser sign-in (#145): no real single sign-on account and no complete sign-in over `http://` was tried.
 - If the connection drops on the poll that delivers the token (#145), the token stays on the server and the
   app says that the request expired (not filed).
-- Trash (#152), not checked by Jason on the phone: the delete wording, Restore, Delete for Good and Empty
-  Trash, large text and VoiceOver. Its failure alerts were never seen on screen.
-- Life events (#151), not checked by Jason on the phone: his real anniversaries on the contact page and
-  offline, add, edit and delete, both page layouts, large text and VoiceOver.
-- Gifts (#153), not checked by Jason on the phone: add, edit, Mark as Given, a gift shared by several people,
-  the link, offline, the Gifts switch in Settings, large text and VoiceOver. The shared
-  rows of chosen people also changed the activity editor: swipe to remove a person was not tried in either.
-- Photos of notes and activities (#173), not checked by Jason on the phone: add from the photo library (a HEIC
-  photo from the camera too), replace, remove, the full-screen view with pinch zoom, a photo offline, both
-  contact page layouts, large text and VoiceOver. After the photo picker closes, the
-  keyboard can come back over the preview (not filed).
-- Remove Photo (#114), not checked by Jason on the phone: tap a contact's photo, then Choose Photo and
-  Remove Photo, large text and VoiceOver. Its failure alert was never seen on screen.
-- The editors' scroll fix (#176), not checked by Jason on the phone: any scroll now closes the keyboard in
-  the relationship, job and gift editors.
+- Photos of notes and activities (#173): after the photo picker closes, the keyboard can come back over the
+  preview (not filed).
 - UI tests after #180: `make live-ui-test` ran with the new limits (#173). Of the widget tests, only the
   sign-out one did; `make screenshots` was only compiled. In a UI test the app still writes
   about 1 MB of console log each second into the result bundle (not filed).
@@ -139,10 +124,6 @@ Jason, 2026-12-28: build 1.2 (Meerkat 2.0). If 1.0.0 still waits for App Review 
   about VPN again (CLAUDE.md, Release).
 - Change Password (#162), neither filed: the sheet's title is cut off at the largest text sizes, and
   after a 429 the sheet says "pull down to refresh", which it can't do.
-- On the phone, not checked by Jason: the VoiceOver Delete action on a completed reminder (#158).
-  He checked the rest of #158, saw the Activities tab (#157), and checked
-  #159 and #160, large text included, 2026-12-24, and #161 and #162, large text and VoiceOver included,
-  2026-12-27.
 - The README says "You need Xcode 26", but CI and the Mac use Xcode 27.3. Nobody checked that the project
   still builds with 26 (not filed).
 - The README and App Store screenshots show four tabs; the app now has five. Retake them for 1.2,
