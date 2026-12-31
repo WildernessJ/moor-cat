@@ -35,7 +35,9 @@ WildernessJ/moor-cat (public since 2026-12-19); MIT license (ADR-0001). Meant fo
   `gh run rerun <id>` by hand.
   `gh pr checks --watch` right after `gh pr create` prints "no checks reported" and exits 1, because
   GitHub needs some seconds to register the run. That is not a failed check. Find the run with
-  `gh run list --branch <branch>`, then use `gh run watch <id> --exit-status`.
+  `gh run list --workflow test.yml --branch <branch>`, then use `gh run watch <id> --exit-status`.
+  Without `--workflow`, you can get the skipped "Rerun without runner" run, on which `gh run watch`
+  exits 1.
 - **CI got no runner:** after the first attempt with no runner, run `make ci-local PR=<number>`
   (ADR-0027). It runs the CI steps on this Mac on the pull request's head merged with `main`, in a
   fresh clone, and refuses a pull request from a fork. When it passes, a session may merge with the
@@ -252,6 +254,9 @@ WildernessJ/moor-cat (public since 2026-12-19); MIT license (ADR-0001). Meant fo
 - Pushed views with a search field: bind `searchable(isPresented:)` and set it to false before the
   view calls `dismiss()`, as `ParticipantPicker` does. If the search is still open, the search bar
   and the keyboard stay on the screen below and hide its toolbar (#85). Convention, not enforced.
+- Lists with selection: pass `List(selection:)` a binding only while the user selects, and `nil`
+  otherwise, as `ContactListView` does. With a binding, a tap on a `NavigationLink` row selects it
+  and opens nothing (#195). Convention, not enforced.
 - Editors: when a menu closes while a text field has the keyboard, a long `Form` scrolls back to that
   field. Put `.scrollDismissesKeyboard(.immediately)` on the `Form` of an editor that has both, as
   `JobEditorSheet` does (#176). Convention, not enforced.
