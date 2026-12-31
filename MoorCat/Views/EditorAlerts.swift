@@ -37,6 +37,11 @@ extension View {
         modifier(TrashAlertModifier(trash: trash))
     }
 
+    /// The alert after a bulk edit that didn't land.
+    func bulkEditAlert(_ editor: BulkEditor) -> some View {
+        modifier(BulkEditAlertModifier(editor: editor))
+    }
+
     /// The alert after a birthday reminder change that didn't land.
     func birthdayReminderAlert(_ writer: BirthdayReminderWriter?) -> some View {
         modifier(BirthdayReminderAlertModifier(writer: writer))
@@ -545,6 +550,62 @@ private struct TrashAlertModifier: ViewModifier {
             AppModel.message(for: error)
         case .outcomeUnknown(let error):
             "Moor Cat can't tell whether the server \(done.lowercased()) the \(target). Try Again sends it again. "
+                + AppModel.message(for: error)
+        }
+    }
+}
+
+private struct BulkEditAlertModifier: ViewModifier {
+    let editor: BulkEditor
+
+    func body(content: Content) -> some View {
+        let failure: BulkEditFailure? = if case .failed(let failure, let edit) = editor.phase {
+            BulkEditFailure(failure: failure, edit: edit)
+        } else {
+            nil
+        }
+        content.alert(failure?.title ?? "", isPresented: shown, presenting: failure) { failure in
+            if failure.failure.canResend {
+                Button("Try Again") { Task { await editor.apply(failure.edit) } }
+                Button("Cancel", role: .cancel) {}
+            } else {
+                Button("OK", role: .cancel) {}
+            }
+        } message: { failure in
+            Text(failure.message)
+        }
+    }
+
+    private var shown: Binding<Bool> {
+        Binding(get: { if case .failed = editor.phase { true } else { false } }, set: { if !$0 { editor.dismiss() } })
+    }
+}
+
+/// What `BulkEditAlertModifier` shows for one failure.
+@MainActor private struct BulkEditFailure {
+    let failure: SendFailure
+    /// The change that was sent.
+    let edit: BulkEdit
+
+    var title: String {
+        switch failure {
+        case .gone: "Contact Not Found"
+        case .rejected, .notSaved: "Contacts Not Changed"
+        case .outcomeUnknown: "Contacts Maybe Not Changed"
+        }
+    }
+
+    var message: String {
+        switch failure {
+        case .gone:
+            "A selected contact is no longer on the server, so Meerkat changed none of them. "
+                + "Check who is still selected, then tap Apply again."
+        case .rejected(let reason):
+            "The server refused the change: \(reason)"
+        case .notSaved(let error):
+            AppModel.message(for: error)
+        case .outcomeUnknown(let error):
+            "Moor Cat can't tell whether the server changed the contacts. Try Again sends the change again. "
                 + AppModel.message(for: error)
         }
     }

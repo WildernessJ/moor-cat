@@ -32,6 +32,8 @@ The screenshots show made-up people from a test server.
   and notes, both on contacts and in the journal. Filter the list by circle,
   and sort it by name or by when each contact was added.
   Archive and unarchive a contact. A filter shows archived contacts.
+  On Meerkat 2.0, select many contacts and change them all at once: add or remove circles, fill in a
+  field such as the organization, archive or unarchive.
 - **Contact pages.** Phone numbers, emails, addresses (opened in the maps app you choose), web
   links, custom fields, the profile photo, employment history, notes, activities, reminders and
   completed reminders. On Meerkat 2.0, also life events, such as

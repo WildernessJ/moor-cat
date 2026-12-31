@@ -28,6 +28,9 @@ import Synchronization
 ///   with the bare contact, also for a contact with no photo.
 /// - `POST /contacts/:id/archive` deletes the contact's reminders and sets `archived`; `/unarchive`
 ///   clears it. Both reply with the bare contact, as the update does.
+/// - On 2.0, `POST /contacts/bulk-update` applies one change to every listed contact and replies
+///   `{"updated", "kept"}`. It skips an id in the trash. An unknown id is a 404 that changes none. Circle
+///   names that differ only in case are one circle. It leaves out the job history.
 final class ContactServer: Sendable {
     typealias Middleware = @Sendable (URLRequest, _ meerkat: (URLRequest) throws -> StubServer.Reply) throws
         -> StubServer.Reply
@@ -213,6 +216,7 @@ private final class ContactTable: Sendable {
                 break
             }
             if release == .v2, let reply = trashReply(route, &state) { return reply }
+            if release == .v2, route == "POST contacts/bulk-update" { return bulkReply(ContactServer.body(request), &state) }
             if let match = route.wholeMatch(of: /POST contacts\/(\d+)\/profile_picture/), let id = Int(match.1) {
                 guard var contact = state.contacts[id] else {
                     return .init(status: 404, body: Fixture.error("NOT_FOUND", "Contact not found"))
@@ -317,6 +321,63 @@ private final class ContactTable: Sendable {
         let row = state.trashed.remove(at: index)
         if restores { state.contacts[row.id] = row.contact }
         return .init(status: 200, body: encode(["message": .string(restores ? "Contact restored" : "Contact deleted for good")]))
+    }
+
+    /// As `bulkUpdateContacts` of Meerkat 2.0.1 (contact_bulk_controller.go).
+    private func bulkReply(_ body: JSONObject, _ state: inout State) -> StubServer.Reply {
+        func texts(_ value: JSONValue?) -> [String] {
+            guard case .array(let items)? = value else { return [] }
+            return items.compactMap { if case .string(let text) = $0 { text } else { nil } }
+        }
+        func has(_ circles: [String], _ name: String) -> Bool { circles.contains { $0.lowercased() == name.lowercased() } }
+        guard case .array(let sent)? = body["contact_ids"] else {
+            return .init(status: 400, body: Fixture.error("VALIDATION_ERROR", "Request validation failed"))
+        }
+        let ids = Set(sent.compactMap { if case .integer(let id) = $0 { Int(id) } else { nil } })
+        guard ids.allSatisfy({ id in state.contacts[id] != nil || state.trashed.contains { $0.id == id } }) else {
+            return .init(status: 404, body: Fixture.error("NOT_FOUND", "Contact not found"))
+        }
+        let (added, removed) = (texts(body["add_circles"]), texts(body["remove_circles"]))
+        var updated = 0, kept = 0
+        for id in ids {
+            guard let before = state.contacts[id] else { continue }
+            var contact = before, keptOwn = false
+            var circles = texts(before["circles"]).filter { !has(removed, $0) }
+            for name in added where !has(circles, name) { circles.append(name) }
+            if circles != texts(before["circles"]) { contact["circles"] = .array(circles.map(JSONValue.string)) }
+            func set(_ value: JSONValue, over own: JSONValue?, _ store: () -> Void) {
+                if body["only_empty"] == .bool(true), let own, own != .string("") {
+                    keptOwn = keptOwn || own != value
+                } else {
+                    store()
+                }
+            }
+            for key in Self.jobKeys + ["work_information", "how_we_met", "food_preference"] {
+                if let value = body[key] { set(value, over: before[key]) { contact[key] = value } }
+            }
+            if let city = body["city"] {
+                var addresses: [JSONValue] = if case .array(let held)? = before["addresses"] { held } else { [] }
+                var address: JSONObject = if case .object(let first)? = addresses.first { first } else {
+                    ["type": .string("home"), "street": before["address"] ?? .string(""), "city": .string(""),
+                     "region": .string(""), "postal": .string(""), "country": .string("")]
+                }
+                set(city, over: addresses.isEmpty ? before["address"] : address["city"]) {
+                    address["city"] = city
+                    addresses = [.object(address)] + addresses.dropFirst()
+                    contact["addresses"] = .array(addresses)
+                }
+            }
+            if let archived = body["archived"] {
+                if archived == .bool(true), before["archived"] != archived { contact["reminders"] = .array([]) }
+                contact["archived"] = archived
+            }
+            if keptOwn { kept += 1 }
+            guard contact != before else { continue }
+            state.contacts[id] = contact
+            state.touch(id)
+            updated += 1
+        }
+        return .init(status: 200, body: encode(["updated": .integer(Int64(updated)), "kept": .integer(Int64(kept))]))
     }
 
     private static func refusal(_ body: JSONObject) -> StubServer.Reply? {

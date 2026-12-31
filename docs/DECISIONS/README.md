@@ -29,3 +29,4 @@
 | [ADR-0025](ADR-0025-life-events-from-export.md) | On Meerkat 2.0, the refresh reads life events from the CSV export | Accepted | 2026-12-29 |
 | [ADR-0026](ADR-0026-item-photos.md) | Photos of notes and activities use the sealed photo store, and Save sends them last | Accepted | 2026-12-29 |
 | [ADR-0027](ADR-0027-ci-local.md) | When GitHub gives CI no runner, the same steps on the Mac let a session merge | Accepted | 2026-12-30 |
+| [ADR-0028](ADR-0028-bulk-edit.md) | A bulk edit sends only the change, with no fresh GET, and a refresh follows it | Accepted | 2026-12-30 |

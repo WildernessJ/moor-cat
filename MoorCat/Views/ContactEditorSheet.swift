@@ -181,10 +181,11 @@ struct ContactEditorSheet: View {
 
 /// A text field under its name, the way the contact page shows a value under its label, so a
 /// filled field still says what it holds.
-private struct TextRow: View {
+struct TextRow: View {
     let title: String
     @Binding var text: String
     let id: String
+    var editor = "contact-editor"
     var multiline = false
 
     var body: some View {
@@ -202,7 +203,7 @@ private struct TextRow: View {
                     TextField(title, text: $text, prompt: Text(""))
                 }
             }
-            .accessibilityIdentifier("contact-editor-\(id)")
+            .accessibilityIdentifier("\(editor)-\(id)")
         }
     }
 }
