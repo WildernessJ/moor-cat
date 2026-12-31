@@ -29,15 +29,15 @@ _Last updated: 2026-12-30_
   ADR-0021, snapshot format 14); Change Password in Settings (#162); Birthdays and Reminders widgets
   for the Home Screen and the Lock Screen (#143, ADR-0022), checked by Jason on
   the phone 2026-12-27, Lock Screen, restart and VoiceOver included.
-- TestFlight: 1.2.0 build `20261229.0243`, commit `6b24a03`, uploaded 2026-12-28 so that Jason's phone
-  works with Meerkat 2.0. Checked by Jason on the phone the same day:
-  it refreshes against his 2.0.1 server, and the widgets show data. It is an unfinished 1.2 and is not submitted to App Review: no tag yet. It holds all
-  of 1.1.0 and, of the 1.2 work below, only the 2.0 flag and #85.
+- TestFlight: 1.2.0 build `20261231.0057`, commit `2a2380b`, uploaded 2026-12-30 for the phone checks under
+  Unverified. It holds every 1.2 feature. It is not submitted to App Review: no tag yet. The build before it,
+  `20261229.0243`, was checked by Jason on the phone 2026-12-28: it refreshes against his 2.0.1 server, and the
+  widgets show data.
 - On `main` for 1.2: the Meerkat 2.0 flag (`MeerkatRelease`, ADR-0023) and the
   new 2.0 fields (#85, PR #174): contact note, pronouns and typed gender, relationship dates, activity
   end date, hidden Employment History, the "Me" contact. Snapshot format 15. Checked by Jason on the phone
   2026-12-28, large text, VoiceOver and a 1.8.0 server included.
-  Not in the TestFlight build: the trash (#152, PR #178), with delete wording for each release and a Trash
+  Not checked by Jason on the phone yet: the trash (#152, PR #178), with delete wording for each release and a Trash
   screen in Settings that restores a contact, deletes it for good or empties the trash; life events
   (#151, PR #179, ADR-0025) and gifts (#153, PR #181), each shown, added, edited and deleted on the contact
   page, offline reading included; photos of notes and activities (#173, PR #182, ADR-0026), shown on the
@@ -73,8 +73,8 @@ _Last updated: 2026-12-30_
 ## Next up
 Jason, 2026-12-28: build 1.2 (Meerkat 2.0). If 1.0.0 still waits for App Review when 1.2 is ready,
 1.2 replaces it (ADR-0024). Do the groups in order.
-1. The 1.2 release (no issue yet): a TestFlight build for the phone checks under Unverified, then screenshots,
-   the signed build and App Review. Its features are done.
+1. The 1.2 release (no issue yet): Jason's phone checks under Unverified, on TestFlight build `20261231.0057`,
+   then screenshots, the signed build and App Review. Its features are done.
 2. iOS integration (Later): `[pstack]` #142 App Intents first (they can run in the app's own process,
    so they may not need the widgets' App Group, ADR-0022); then `[pstack]` #140 Spotlight and
    `[session]` #141 share a contact card.
@@ -95,7 +95,7 @@ Jason, 2026-12-28: build 1.2 (Meerkat 2.0). If 1.0.0 still waits for App Review 
 - The stopped 1.8.0 container and its data stay as the rollback copy until Jason trusts 2.0.1.
 
 ## Unverified
-- The rest of 1.2 (#154), not checked by Jason on the phone. All need a new build, large text and VoiceOver:
+- The rest of 1.2 (#154), not checked by Jason on the phone. All need large text and VoiceOver too:
   - #188: "died at age" on a contact and in a relationship row; Keep and Delete in the reminder question.
   - #189: Add Circle, and a save of an activity made with it.
   - #192: the Birthday Filter screen, the tab's subtitle, and the Birthdays widget with a filter on.
@@ -110,26 +110,24 @@ Jason, 2026-12-28: build 1.2 (Meerkat 2.0). If 1.0.0 still waits for App Review 
 - `ItemPhotos.swift:203` gives an actor-isolation warning. The build does not fail on it, although CLAUDE.md says
   that warnings do (not filed).
 - Browser sign-in (#145), not checked by Jason on the phone: sign in with the browser on 2.0.1, approve on
-  another device while the app is in the background, large text and VoiceOver reading the code. It needs a
-  new build. No real single sign-on account and no complete sign-in over `http://` was tried.
+  another device while the app is in the background, large text and VoiceOver reading the code. No real single sign-on account and no complete sign-in over `http://` was tried.
 - If the connection drops on the poll that delivers the token (#145), the token stays on the server and the
   app says that the request expired (not filed).
 - Trash (#152), not checked by Jason on the phone: the delete wording, Restore, Delete for Good and Empty
   Trash, large text and VoiceOver. Its failure alerts were never seen on screen.
 - Life events (#151), not checked by Jason on the phone: his real anniversaries on the contact page and
-  offline, add, edit and delete, both page layouts, large text and VoiceOver. It needs a new build: the
-  TestFlight build still shows no anniversaries on Meerkat 2.0.
+  offline, add, edit and delete, both page layouts, large text and VoiceOver.
 - Gifts (#153), not checked by Jason on the phone: add, edit, Mark as Given, a gift shared by several people,
-  the link, offline, the Gifts switch in Settings, large text and VoiceOver. It needs a new build. The shared
+  the link, offline, the Gifts switch in Settings, large text and VoiceOver. The shared
   rows of chosen people also changed the activity editor: swipe to remove a person was not tried in either.
 - Photos of notes and activities (#173), not checked by Jason on the phone: add from the photo library (a HEIC
   photo from the camera too), replace, remove, the full-screen view with pinch zoom, a photo offline, both
-  contact page layouts, large text and VoiceOver. It needs a new build. After the photo picker closes, the
+  contact page layouts, large text and VoiceOver. After the photo picker closes, the
   keyboard can come back over the preview (not filed).
 - Remove Photo (#114), not checked by Jason on the phone: tap a contact's photo, then Choose Photo and
-  Remove Photo, large text and VoiceOver. It needs a new build. Its failure alert was never seen on screen.
+  Remove Photo, large text and VoiceOver. Its failure alert was never seen on screen.
 - The editors' scroll fix (#176), not checked by Jason on the phone: any scroll now closes the keyboard in
-  the relationship, job and gift editors. It needs a new build.
+  the relationship, job and gift editors.
 - UI tests after #180: `make live-ui-test` ran with the new limits (#173). Of the widget tests, only the
   sign-out one did; `make screenshots` was only compiled. In a UI test the app still writes
   about 1 MB of console log each second into the result bundle (not filed).
