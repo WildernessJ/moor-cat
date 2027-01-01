@@ -1,6 +1,6 @@
 # Moor Cat privacy policy
 
-_Effective: 2026-12-30_
+_Effective: 2027-01-01_
 
 Moor Cat is an iPhone client for a Meerkat CRM server that you run or choose. The developer of
 Moor Cat collects no data about you or your contacts.
@@ -33,6 +33,12 @@ Moor Cat collects no data about you or your contacts.
 
 When you sign out, Moor Cat deletes the token, the server address and every copy of your data
 from your iPhone.
+
+## TestFlight
+
+If you test a beta version through TestFlight, Apple gives the developer crash reports, usage
+counts such as the number of sessions, and any feedback or screenshots that you send. Check a
+screenshot for personal data before you send it. Apple's privacy policy applies to TestFlight.
 
 ## Changes and contact
 
