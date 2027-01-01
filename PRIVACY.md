@@ -3,7 +3,7 @@
 _Effective: 2027-01-01_
 
 Moor Cat is an iPhone client for a Meerkat CRM server that you run or choose. The developer of
-Moor Cat collects no data about you or your contacts.
+Moor Cat collects no data about you or your contacts. Beta testers: see TestFlight below.
 
 ## Where your data goes
 
