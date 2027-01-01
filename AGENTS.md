@@ -1,0 +1,208 @@
+# AGENTS.md — Moor Cat
+
+Claude Code and the Antigravity CLI (`agy`) both read this file. Keep it below 24 KB: `agy` cuts off a
+longer one and gives no error.
+
+## What this is
+Moor Cat is a native SwiftUI iPhone client for Jason's self-hosted Meerkat CRM
+(`meerkatcrm/meerkat-crm`), talking to its REST API. It looks up people and the relationships between
+them (kids, spouses, parents) on the phone. Goals in `docs/GOALS.md`. Repo
+WildernessJ/moor-cat (public since 2026-12-19); MIT license (ADR-0001). Meant for public App Store release.
+
+## Meerkat server
+- Jason's own server, its token and other personal facts are in `CLAUDE.local.md`, which git
+  ignores. Never copy them into tracked files. Claude Code loads that file by itself. In `agy`, read it
+  in the main checkout before a task that needs a server.
+- REST API at `/api/v1`. Auth is a per-user token, `Authorization: Bearer meerkat_<token>`,
+  made in Meerkat's settings.
+
+## Commands
+- **Generate:** the Xcode project comes from `project.yml` (XcodeGen). `project.pbxproj` is
+  tracked; run `xcodegen generate` after you change `project.yml` or add or remove a file, and commit the result.
+- **Build:** `make build` (generic iOS device, `CODE_SIGNING_ALLOWED=NO`).
+- **Test:** `make test` runs the suite on the iPhone 17 simulator (`SIM=` picks another), signed
+  ad hoc: an unsigned simulator app gets no Keychain. Tests talk to `StubServer`, and the app
+  shows nothing while it hosts them (convention, not enforced: an unstubbed client would go out).
+  `make test-build` compiles the tests, the live UI check and live-check without running them. It
+  first runs `scripts/check-typetext.sh`, which fails when a UI test types outside
+  `replaceText(in:with:)`; that helper refuses secure fields, so tests paste tokens (#5). Then it
+  runs `make live-check-build`, which compiles live-check with no credentials or network (#52).
+- **CI:** `.github/workflows/test.yml` runs on each pull request, and on each push to `main` that
+  changes more than `docs/` and the `.md` files at the root, on the `xcode-27` runner with Xcode 27.3
+  and XcodeGen 2.49.1. It fails when `xcodegen generate` changes a committed file, then runs
+  `make test-build` and `make test`. It uses no secrets and never runs live-check or the live UI test. Keep its Xcode and XcodeGen versions the same as the Mac's.
+  GitHub sometimes gives the job no runner and cancels it after 15 minutes, with no steps and no log.
+  `.github/workflows/rerun-no-runner.yml` then runs it again, up to three attempts in all. Look at
+  the attempt number before you read a failed run as a code failure. After the third attempt, run
+  `gh run rerun <id>` by hand.
+  `gh pr checks --watch` right after `gh pr create` prints "no checks reported" and exits 1, because
+  GitHub needs some seconds to register the run. That is not a failed check. Find the run with
+  `gh run list --workflow test.yml --branch <branch>`, then use `gh run watch <id> --exit-status`.
+  Without `--workflow`, you can get the skipped "Rerun without runner" run, on which `gh run watch`
+  exits 1.
+- **CI got no runner:** after the first attempt with no runner, run `make ci-local PR=<number>`
+  (ADR-0027). It runs the CI steps on this Mac on the pull request's head merged with `main`, in a
+  fresh clone, and refuses a pull request from a fork. When it passes, a session may merge with the
+  command it prints: `gh pr merge <number> --squash --admin --match-head-commit <sha>`. Use `--admin`
+  only when no attempt for that commit got a runner and ci-local passed on that commit
+  (convention, not enforced: the bypass works without either). `--match-head-commit` makes
+  GitHub refuse the merge if the head changed. If CI gets a runner first, wait
+  for its result. A test that fails in either place blocks the merge.
+- **Phone:** `make device` builds the Debug app and installs it on the one reachable iPhone
+  (`DEVICE=` picks another). Debug is its own app, `org.holdy.moorcat.dev`, "Moor Cat Dev", with
+  the DEV icon from `scripts/dev-icon.swift`, so it sits beside the TestFlight build with its own
+  sign-in (PR #95). Keep `org.holdy.moorcat` on the phone a Release (TestFlight) build. Two
+  Debug builds share one executable UUID (the Debug stub). iOS then gives the second app no
+  Local Network permission and never asks, and its requests fail as "This iPhone is offline"
+  (2026-12-10). A paired iPhone installs over the network; no cable is needed when `xcrun devicectl list devices` shows it as `available (paired)`. If `xcodebuild` reports `PLA Update available`, the account holder
+  must accept Apple's new agreement at developer.apple.com/account.
+- **TestFlight:** `make testflight` archives the Release app and uploads it to App Store Connect
+  (`NO_UPLOAD=1` stops after the archive). It refuses uncommitted changes, so each upload matches
+  a commit. The build number is the UTC time, `YYYYMMDD.HHMM`. Signing uses the Apple ID signed in
+  to Xcode, and Xcode makes the distribution certificate in Apple's cloud: no signing secret is on
+  disk or in the repo. The app record is `org.holdy.moorcat` in App Store Connect. Leave France and
+  China mainland out of App Store availability (ADR-0006; China needs an ICP filing).
+- **Release:** set `MARKETING_VERSION` in `project.yml` to the App Store version first: App Store
+  Connect offers a version only builds with the same version string. When a build goes to App
+  Review, tag its commit `v<version>` as an annotated tag that names the build number, push the
+  tag, and run `gh release create v<version> --verify-tag --prerelease`. When Apple approves it,
+  run `gh release edit v<version> --prerelease=false` (#120). For each version, put the no-VPN
+  answer in Notes under App Review Information: the app has no NetworkExtension code and makes
+  no VPN; the user's own VPN only lets the phone reach their server. Apple's automated scan asked
+  about VPN features for 1.0.0, likely because of the `100.64.0.0/10` ATS exception (ADR-0017)
+  and the "VPN" and "Tailscale" text in the app. If App Review asks again, give the same answer.
+- **Live checks:** `make live-check` and `make live-ui-test` run against a real server. Read
+  `docs/live-checks.md` before you run or change either. `MEERKAT_URL` and `MEERKAT_TOKEN` go in the
+  environment, never in arguments. Writes are off unless `MEERKAT_ALLOW_WRITES=1` is set, because
+  live-check is sometimes pointed at a server with real data. Never run either with a wrong password:
+  Meerkat locks the account from the 5th failed sign-in. Never call `DELETE /trash/contacts` (Empty
+  Trash) in either: the trash can hold real contacts (convention, not enforced). Run
+  `make widget-ui-test` when widget code changes; `make live-ui-test` skips it.
+- **Widgets** (#143, ADR-0022): the extension target `MoorCatWidgets` compiles `MoorCatWidgets/`,
+  `MoorCat/Widgets/` and three files of `MoorCat/Domain/`. Never add `MeerkatClient.swift` or
+  `CredentialStore.swift` to it (convention, not enforced). The app and the extension share the App
+  Group in the build setting `MOORCAT_APP_GROUP`: `group.org.holdy.moorcat`, or
+  `group.org.holdy.moorcat.dev` in Debug. Never rename a widget's `kind`: iOS then drops the widgets
+  that users placed. iOS sends a widget's URL to the app with no registered scheme, so
+  `simctl openurl` can't open one.
+- **App Store screenshots:** `make screenshots` (`MEERKAT_URL` and `MEERKAT_TOKEN` of the seeded dev
+  server) runs `ScreenshotTests` twice (light, then dark) on a new iPhone 17 Pro Max simulator, deletes the simulator, and
+  replaces `build/AppStoreShots/` with shots 01 to 09 (1320×2868) when all nine exist (#117). Look
+  at each shot before you upload it: the scroll positions depend on the seeded contact Inés Park,
+  and the Birthdays and Reminders shots change with the date. The seeded reminders become overdue with
+  time: move most of them to later dates on the dev server first, or the shot is all red. `dark_shots` in
+  `scripts/screenshots.sh` names the shots in dark mode. The scheme is `MoorCatScreenshots`;
+  `make live-ui-test` skips this test. It fails while the account shows empty fields, because they
+  move the scroll positions: turn on Hide Empty Fields for the dev account first (#161). For the 6.3-inch slot, scale copies to 1206×2622 with
+  `sips -z 2622 1206`.
+- **Test data:** `make seed-dev` fills an empty Meerkat account with made-up contacts, links,
+  notes, activities, reminders, jobs, pictures and, on Meerkat 2.0, gifts (`SEED_CONTACTS`, default 1000). It refuses an
+  account that holds data. The same seed gives the same data. At Meerkat's rate limit, 1,000
+  contacts take about an hour; while it runs, other requests to that server get 429. To reseed,
+  recreate the account or the server's database.
+- **Worktrees:** `git worktree add .worktrees/<slug> -b feat/<slug>` (or `fix/`).
+  Run `make hooks` once per clone. Its `post-checkout` hook links `docs/coding-workflow.md`
+  (gitignored) into each new worktree, so a session there gets the coding workflow. It also copies
+  `.agents/`, the same workflow and skills for `agy`. Git ignores that folder because this repo is
+  public: never commit it. Convention,
+  not enforced: a clone without `make hooks`, or `git worktree add --no-checkout`, gets no link.
+- **Merge:** run `gh pr merge` as its own command. The repo allows `Bash(gh pr merge:*)`, but a
+  command that adds other steps (`--delete-branch`, `git worktree remove`, `git pull`) goes to the
+  auto-mode classifier, which can refuse it.
+- **Clean up after the merge (Jason, 2026-12-30):** before the session ends, remove the worktree and
+  delete the local branch, in separate commands. GitHub deletes the remote branch. First check that the
+  worktree has no uncommitted work and that the branch tip is the pull request's `headRefOid`. Then use
+  `git branch -D`: after a squash merge, `-d` refuses. Keep a branch with unmerged work, and name it in
+  the report. Convention, not enforced.
+
+## Codebase rules
+- Never hand-edit or hand-merge `project.pbxproj`.
+- Target and product name stay `MoorCat`, with no space: a space breaks the test host path.
+  The display name comes from `INFOPLIST_KEY_CFBundleDisplayName`: `Moor Cat` in Release,
+  `Moor Cat Dev` in Debug.
+- Swift 6 language mode with complete strict concurrency; warnings fail the build.
+- The Meerkat server URL and API credentials live only in the iOS Keychain, never in code,
+  defaults or logs.
+- No code copied from LeoKlaus's third-party Meerkat iOS client or its API wrapper: both were
+  published without a license (meerkat-crm#107, April 2026).
+- Read-only is the first phase, not the design: the app will edit (Jason, 2026-12-05). For each
+  resource the app shows, keep every field a user can set in Meerkat, in the model and the
+  snapshot, even when only editing would use it. Leave out only server bookkeeping (such as a
+  reminder's `email_sent` and `last_sent`). A write starts from a fresh GET, never from the
+  snapshot (ADR-0004). Convention, not enforced: no check compares the models with Meerkat's.
+- API reference: `docs/meerkat-api-1.8.0.md`, and `docs/meerkat-api-2.0.1.md` for what changed after
+  it. Both were read from Meerkat's source. `MeerkatRelease` says which one the server is, from the
+  `hidden_contact_tabs` key of `/users/me` (ADR-0023). Test a 2.0 change on both releases.
+  The app supports Meerkat 1.8.0 and later (ADR-0012). It refuses an older server when the
+  `/users/me` reply has no `hide_empty_contact_fields` key.
+- At 1.8.0, Meerkat's `docs/openapi.json` documents only notes; from 2.0.0 it describes the whole
+  REST API. For what it leaves out, read Meerkat's source
+  (MIT), mainly `backend/routes/routes.go` and its handlers. Code copied from Meerkat keeps its
+  MIT notice. A fresh clone is on `main`, which can have routes that no release has. Run `git checkout v<ver>` before you read
+  the source, and check the oldest supported tag as well.
+- Layouts that change at large text sizes: use `dynamicTypeSize.isAccessibilitySize` with
+  `AnyLayout`, not `ViewThatFits`. Text that can wrap always "fits", so `ViewThatFits` picks the
+  first choice and breaks words; `fixedSize` on that choice hid the text on the phone (PR #55).
+  To check a layout before it goes to the phone, render the view with `ImageRenderer` in a
+  scratch unit test at both sizes. `ImageRenderer` cannot draw a `Form` or `List`: it draws a
+  yellow "unsupported view" placeholder. For those, host the view in a `UIWindow` with
+  `UIHostingController` and use `drawHierarchy` (#42). Make the window with
+  `UIWindow(windowScene:)` and the test host's scene: `UIWindow(frame:)` is deprecated in iOS 26
+  and fails the build. Keep the window at phone height: a 4000-point window drew blank.
+  Convention, not enforced.
+- SwiftUI hyphenates long words at large text sizes, so a host name or other identifier can show
+  hyphens that are not in it. Show identifiers with `HostNameText` (`SettingsView.swift`) or its
+  `.typesettingLanguage(Locale.Language(identifier: "zxx"))`, which turns hyphenation off (#84).
+  Convention, not enforced.
+- Alerts: SwiftUI sets an alert's `isPresented` binding to false before a button's action
+  runs. A Try Again action takes the failed value from the alert's `presenting:` value, as
+  `ContactArchiver.set(_:)` does, never from state the binding clears (#124, #136).
+  Convention, not enforced.
+- Confirmation dialogs: attach a list row's `confirmationDialog` to the row, not to the `List`, as
+  `ReminderCompletionRow` does. On iOS 26 and later the dialog draws an arrow at the view that it
+  is attached to; on the `List`, the arrow pointed at a different row (#158). Convention, not
+  enforced.
+- Pushed views with a search field: bind `searchable(isPresented:)` and set it to false before the
+  view calls `dismiss()`, as `ParticipantPicker` does. If the search is still open, the search bar
+  and the keyboard stay on the screen below and hide its toolbar (#85). Convention, not enforced.
+- Lists with selection: pass `List(selection:)` a binding only while the user selects, and `nil`
+  otherwise, as `ContactListView` does. With a binding, a tap on a `NavigationLink` row selects it
+  and opens nothing (#195). Convention, not enforced.
+- Editors: when a menu closes while a text field has the keyboard, a long `Form` scrolls back to that
+  field. Put `.scrollDismissesKeyboard(.immediately)` on the `Form` of an editor that has both, as
+  `JobEditorSheet` does (#176). Convention, not enforced.
+- Menus: a `Menu` in a `Form` row opens only from its label. Give the label
+  `.frame(maxWidth: .infinity, alignment: .leading)` and `.contentShape(Rectangle())`, as Add Circle in
+  `ParticipantRows` does, or a tap on the rest of the row does nothing (#189). Convention, not enforced.
+- UI tests: on the Journal tab, `app.searchFields` is empty until `swipeDown()` on the list opens
+  the iOS search drawer. The Contacts tab shows its search field at launch.
+- UI tests: about 5 s after a password sign-in, iOS shows "Save Password?". `app.sheets` does not
+  see it, and it takes the next tap. Its "Not Now" button is in the app's hierarchy on iOS 27.2
+  (the test also looks in SpringBoard). The button exists while the prompt still fades in, and iOS
+  can drop a tap made then. Tap until the button is gone, as `dismissSavePasswordPrompt` does
+  (#24, #138).
+- UI tests: never type or paste a password into a web page that the app opens. A UI test can't read a
+  web field back or see its Paste menu, and Command-V can also type a "v". That sent a wrong password
+  (#145). `testBrowserSignIn` approves through the API instead. Convention, not enforced.
+- UI tests: a List draws only the rows near the screen, so `.exists` on a header or row changes
+  when the page grows (#78). Assert the relation you mean, such as a row above a header, not
+  bare existence. Convention, not enforced.
+- UI tests: SwiftUI copies the identifier of `PeriodDateRows` and `PartialDateRows` to the title text
+  and to each menu. To open a menu, use `app.buttons.matching(identifier:).firstMatch`, as
+  `testEditorMenusKeepTheirPlace` does. With `descendants(matching: .any)`, the first match is the
+  title, and a tap on it does nothing (#176). Convention, not enforced.
+- Don't call the app "official", and don't use the Meerkat name or logo as its branding
+  (meerkat-crm#107: allowed only for open-source clients).
+
+## Records
+- Open work: GitHub Issues. ADRs: `docs/DECISIONS/`. Sitrep: `docs/PROJECT_STATE.md`.
+  Traps: `docs/PITFALLS.md`. `/checkpoint` keeps all three current.
+- Issues: the route is a label, `pstack` or `session`, not a title prefix. Only people with
+  triage access can set labels; an issue form's `labels:` sets them for anyone, so the forms in
+  `.github/ISSUE_TEMPLATE/` must never list a route label (convention, not enforced). Outside
+  issues arrive with `needs-triage`: give each a route label and a milestone (`1.0`, `1.1` or
+  `Later`), then remove `needs-triage`. Next up in `docs/PROJECT_STATE.md` repeats each route,
+  and the two must match. Timing goes in the milestone, not the title.
+
+## Deviations
+None yet.
