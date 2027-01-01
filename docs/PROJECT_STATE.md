@@ -3,15 +3,14 @@
 _Last updated: 2027-01-01_
 
 ## Live now
-- 1.0.0 is Waiting for Review (submitted 2026-12-20, checked 2026-12-27): build
-  `20261220.1736`, commit `fa44885`, tag `v1.0.0`, GitHub pre-release. Release is manual after
-  approval. Not offered in China mainland or France (ADR-0006). App Review signs in to a demo
+- 1.2.0 is Waiting for Review (submitted 2027-01-01, in place of 1.0.0, which Apple had not approved): build
+  `20261231.0057`, commit `2a2380b`, tag `v1.2.0`, GitHub pre-release. Not offered in China mainland or France (ADR-0006). App Review signs in to a demo
   server; its details are only in `CLAUDE.local.md`. The no-VPN answer is in App Review Notes
   (CLAUDE.md, Release).
-- Meerkat 2.0.0 and 2.0.1 came out 2026-12-27. Build 1.0.0, the one in review, cannot refresh
+- Meerkat 2.0.0 and 2.0.1 came out 2026-12-27. Build 1.0.0 (`20261220.1736`, tag `v1.0.0`) cannot refresh
   against them: 2.0 has no contact `anniversary` key (#150). `main` has the fix.
 - The fix for 1.0.0 is on the local branch `fix/1.0.0-meerkat-2` (worktree
-  `.worktrees/anniversary-1.0`), not pushed or uploaded: `v1.0.0` plus #150, and the test-only
+  `.worktrees/anniversary-1.0`), not pushed or uploaded, and not needed now that 1.2.0 is in review: `v1.0.0` plus #150, and the test-only
   fixes for #138 and #148. Checked 2026-12-27: 563 unit tests; on 2.0.1, live-check with writes
   (0 mismatches) and the four live UI tests; on 1.8.0, the family UI test.
 - The repo is public (2026-12-19). CI (`.github/workflows/test.yml`, `xcode-27` runner, Xcode
@@ -30,7 +29,7 @@ _Last updated: 2027-01-01_
   for the Home Screen and the Lock Screen (#143, ADR-0022), checked by Jason on
   the phone 2026-12-27, Lock Screen, restart and VoiceOver included.
 - TestFlight: 1.2.0 build `20261231.0057`, commit `2a2380b`, uploaded 2026-12-30. It holds every
-  1.2 feature. It is not submitted to App Review: no tag yet. The build before it,
+  1.2 feature. It is the build in App Review. The build before it,
   `20261229.0243`, was checked by Jason on the phone 2026-12-28: it refreshes against his 2.0.1 server, and the
   widgets show data.
 - On `main` for 1.2: the Meerkat 2.0 flag (`MeerkatRelease`, ADR-0023) and the
@@ -74,11 +73,9 @@ _Last updated: 2027-01-01_
   `testSearchEverything` passed, and `testSignInAndOpenFamily` but for the birthday step of #175.
 
 ## Next up
-Jason, 2026-12-28: build 1.2 (Meerkat 2.0). If 1.0.0 still waits for App Review when 1.2 is ready,
-1.2 replaces it (ADR-0024). Do the groups in order.
-1. The 1.2 release (no issue yet): its features and Jason's phone checks are done. The nine App Store
-   screenshots were retaken 2027-01-01, three of them in dark mode (PR #198), and the README uses six of
-   them. Left: Jason approves and uploads the nine, then App Review with TestFlight build `20261231.0057`.
+1.2.0 replaced 1.0.0 in App Review (ADR-0024). Do the groups in order.
+1. The 1.2 release (no issue yet): wait for App Review's answer, then release it and make the GitHub release final
+   (CLAUDE.md, Release).
 2. iOS integration (Later): `[pstack]` #142 App Intents first (they can run in the app's own process,
    so they may not need the widgets' App Group, ADR-0022); then `[pstack]` #140 Spotlight and
    `[session]` #141 share a contact card.
@@ -88,9 +85,8 @@ Jason, 2026-12-28: build 1.2 (Meerkat 2.0). If 1.0.0 still waits for App Review 
 5. Parity group C (later or never): `[session]` #126, the audit list. Split an item out when it is next.
 
 ## Holds
-- `[session]` #29 and `[session]` #120 wait for App Review's answer on 1.0.0, or for 1.2. If Apple
-  approves 1.0.0 first, Jason decides whether to release it: that build fails on Meerkat 2.0. Then
-  tear down the demo server (`CLAUDE.local.md`).
+- `[session]` #29 and `[session]` #120 wait for App Review's answer on 1.2.0. Keep the demo server up until
+  Apple approves, then tear it down (`CLAUDE.local.md`).
 - Ask upstream to add life events and gifts to `includes=` on `GET /contacts`: not asked yet. It would
   replace the second download of each refresh (ADR-0025).
 - `[session]` #90 seed-dev diary text for journal notes: waits for the next dev reseed.
