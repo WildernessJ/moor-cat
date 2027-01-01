@@ -77,8 +77,8 @@ _Last updated: 2027-01-01_
 Jason, 2026-12-28: build 1.2 (Meerkat 2.0). If 1.0.0 still waits for App Review when 1.2 is ready,
 1.2 replaces it (ADR-0024). Do the groups in order.
 1. The 1.2 release (no issue yet): its features and Jason's phone checks are done. The nine App Store
-   screenshots were retaken 2027-01-01, three of them in dark mode (PR #198), and are not uploaded. Left: the
-   README screenshots, the upload, then App Review with TestFlight build `20261231.0057`.
+   screenshots were retaken 2027-01-01, three of them in dark mode (PR #198), and the README uses six of
+   them. Left: Jason approves and uploads the nine, then App Review with TestFlight build `20261231.0057`.
 2. iOS integration (Later): `[pstack]` #142 App Intents first (they can run in the app's own process,
    so they may not need the widgets' App Group, ADR-0022); then `[pstack]` #140 Spotlight and
    `[session]` #141 share a contact card.
@@ -128,7 +128,6 @@ Jason, 2026-12-28: build 1.2 (Meerkat 2.0). If 1.0.0 still waits for App Review 
   after a 429 the sheet says "pull down to refresh", which it can't do.
 - The README says "You need Xcode 26", but CI and the Mac use Xcode 27.3. Nobody checked that the project
   still builds with 26 (not filed).
-- The README screenshots show four tabs; the app now has five. Make new ones from `build/AppStoreShots/`.
 - The brightness check in `scripts/screenshots.sh` never had to stop a run: its failure path was not tried.
 - The weekly rebuild of the `main` test server: both paths were run by hand; no scheduled run
   has happened yet. Nobody acts on its notification unless a session runs live-check.
