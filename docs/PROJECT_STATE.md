@@ -1,6 +1,6 @@
 # Project State — Moor Cat
 
-_Last updated: 2026-12-31_
+_Last updated: 2027-01-01_
 
 ## Live now
 - 1.0.0 is Waiting for Review (submitted 2026-12-20, checked 2026-12-27): build
@@ -67,7 +67,8 @@ _Last updated: 2026-12-31_
   it. Read-only live-check 2026-12-23: 1,009 contacts, 0 mismatches.
 - Jason's own server: upgraded from 1.8.0 to 2.0.1 on 2026-12-28. Read-only live-check after it: 118
   contacts, 0 mismatches. The rollback steps are in `CLAUDE.local.md`.
-- Dev server (#32, 1.8.0): 1,010 contacts. 2026-12-29, with #152: live-check with writes, 0 mismatches.
+- Dev server (#32, 1.8.0): 1,010 contacts. 35 of its overdue reminders moved to later dates 2027-01-01, for the
+  screenshots. 2026-12-29, with #152: live-check with writes, 0 mismatches.
   With #151, #153, #173 and #114 only the write checks were run (`MEERKAT_WRITES_ONLY=1`): all passed.
   2026-12-28, with #85: `LiveUITests` with writes passed. 2026-12-30, with #194: the widget tests and
   `testSearchEverything` passed, and `testSignInAndOpenFamily` but for the birthday step of #175.
@@ -75,8 +76,9 @@ _Last updated: 2026-12-31_
 ## Next up
 Jason, 2026-12-28: build 1.2 (Meerkat 2.0). If 1.0.0 still waits for App Review when 1.2 is ready,
 1.2 replaces it (ADR-0024). Do the groups in order.
-1. The 1.2 release (no issue yet): its features and Jason's phone checks are done. Left: the screenshots
-   (App Store and README), then App Review with TestFlight build `20261231.0057`.
+1. The 1.2 release (no issue yet): its features and Jason's phone checks are done. The nine App Store
+   screenshots were retaken 2027-01-01, three of them in dark mode (PR #198), and are not uploaded. Left: the
+   README screenshots, the upload, then App Review with TestFlight build `20261231.0057`.
 2. iOS integration (Later): `[pstack]` #142 App Intents first (they can run in the app's own process,
    so they may not need the widgets' App Group, ADR-0022); then `[pstack]` #140 Spotlight and
    `[session]` #141 share a contact card.
@@ -114,7 +116,7 @@ Jason, 2026-12-28: build 1.2 (Meerkat 2.0). If 1.0.0 still waits for App Review 
 - Photos of notes and activities (#173): after the photo picker closes, the keyboard can come back over the
   preview (not filed).
 - UI tests after #180: `make live-ui-test` ran with the new limits (#173). Of the widget tests, only the
-  sign-out one did; `make screenshots` was only compiled. In a UI test the app still writes
+  sign-out one did. In a UI test the app still writes
   about 1 MB of console log each second into the result bundle (not filed).
 - On Meerkat 2.0, the timeline step of `testSignInAndOpenFamily` can take a dated life event for a note, so
   it proves less there (not filed).
@@ -126,8 +128,8 @@ Jason, 2026-12-28: build 1.2 (Meerkat 2.0). If 1.0.0 still waits for App Review 
   after a 429 the sheet says "pull down to refresh", which it can't do.
 - The README says "You need Xcode 26", but CI and the Mac use Xcode 27.3. Nobody checked that the project
   still builds with 26 (not filed).
-- The README and App Store screenshots show four tabs; the app now has five. Retake them for 1.2,
-  with Hide Empty Fields on for the dev account (CLAUDE.md, App Store screenshots).
+- The README screenshots show four tabs; the app now has five. Make new ones from `build/AppStoreShots/`.
+- The brightness check in `scripts/screenshots.sh` never had to stop a run: its failure path was not tried.
 - The weekly rebuild of the `main` test server: both paths were run by hand; no scheduled run
   has happened yet. Nobody acts on its notification unless a session runs live-check.
 - Live-check with writes (`MEERKAT_ALLOW_WRITES=1`) and the live UI test were not run against
