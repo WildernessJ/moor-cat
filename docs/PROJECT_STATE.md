@@ -6,7 +6,7 @@ _Last updated: 2027-01-01_
 - 1.2.0 is Waiting for Review (submitted 2027-01-01, in place of 1.0.0, which Apple had not approved): build
   `20261231.0057`, commit `2a2380b`, tag `v1.2.0`, GitHub pre-release. Not offered in China mainland or France (ADR-0006). App Review signs in to a demo
   server; its details are only in `CLAUDE.local.md`. The no-VPN answer is in App Review Notes
-  (CLAUDE.md, Release).
+  (AGENTS.md, Release).
 - Meerkat 2.0.0 and 2.0.1 came out 2026-12-27. Build 1.0.0 (`20261220.1736`, tag `v1.0.0`) cannot refresh
   against them: 2.0 has no contact `anniversary` key (#150). `main` has the fix.
 - The repo is public (2026-12-19). CI (`.github/workflows/test.yml`, `xcode-27` runner, Xcode
@@ -72,7 +72,7 @@ _Last updated: 2027-01-01_
 ## Next up
 1.2.0 replaced 1.0.0 in App Review (ADR-0024). Do the groups in order.
 1. The 1.2 release (no issue yet): wait for App Review's answer, then release it and make the GitHub release final
-   (CLAUDE.md, Release).
+   (AGENTS.md, Release).
 2. iOS integration (Later): `[pstack]` #142 App Intents first (they can run in the app's own process,
    so they may not need the widgets' App Group, ADR-0022); then `[pstack]` #140 Spotlight and
    `[session]` #141 share a contact card.
@@ -105,7 +105,7 @@ _Last updated: 2027-01-01_
   not filed.
 - `testSignInAndOpenFamily` takes 13 to 15 minutes against a limit of 15, and hit the limit once on a busy Mac. On
   the iPhone 17e simulator its Timeline switch step also fails, on `main` too (not filed).
-- `ItemPhotos.swift:203` gives an actor-isolation warning. The build does not fail on it, although CLAUDE.md says
+- `ItemPhotos.swift:203` gives an actor-isolation warning. The build does not fail on it, although AGENTS.md says
   that warnings do (not filed).
 - Browser sign-in (#145): no real single sign-on account and no complete sign-in over `http://` was tried.
 - If the connection drops on the poll that delivers the token (#145), the token stays on the server and the
@@ -120,7 +120,7 @@ _Last updated: 2027-01-01_
 - Widgets (#143): a tap on a contact that the app no
   longer holds was read in the code, not tried.
 - App Review can still question ADR-0006 and ADR-0010, or the demo server sign-in, or ask
-  about VPN again (CLAUDE.md, Release).
+  about VPN again (AGENTS.md, Release).
 - Change Password (#162), neither filed: the sheet's title is cut off at the largest text sizes, and
   after a 429 the sheet says "pull down to refresh", which it can't do.
 - The README says "You need Xcode 26", but CI and the Mac use Xcode 27.3. Nobody checked that the project

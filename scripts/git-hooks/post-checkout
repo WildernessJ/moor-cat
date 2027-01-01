@@ -1,5 +1,6 @@
 #!/bin/sh
-# Links the gitignored doctrine file into a new worktree, so the CLAUDE.md import finds it.
+# Links the gitignored doctrine file into a new worktree, so the CLAUDE.md import finds it, and
+# copies the gitignored .agents/ folder there for the Antigravity CLI, which does not follow links.
 # `make hooks` turns this hook on. Git runs it in the new worktree's top folder.
 
 # A fresh checkout (git worktree add, git clone) has an all-zero previous HEAD.
@@ -11,5 +12,10 @@ main=$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")
 # Only when the main checkout has the link and this checkout has nothing at that path.
 if [ -L "$main/$link" ] && [ ! -e "$link" ] && [ ! -L "$link" ]; then
   ln -s "$(readlink "$main/$link")" "$link"
+fi
+
+# Only when git ignores the folder here: an old commit has no such rule, and this repo is public.
+if [ -f "$main/.agents/generated.json" ] && [ ! -e .agents ] && git check-ignore -q .agents/generated.json; then
+  cp -R "$main/.agents" .agents
 fi
 exit 0

@@ -16,6 +16,9 @@ xcuserdata/
 # Doctrine symlink (jason-claude-skills install.sh creates it)
 docs/coding-workflow.md
 
+# Antigravity CLI copies of private files (jason-claude-skills install.sh). This repo is public: never commit them.
+.agents/
+
 # Personal Claude instructions (server, token, private paths)
 CLAUDE.local.md
 
