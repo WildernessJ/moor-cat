@@ -63,8 +63,9 @@ _Last updated: 2027-01-01_
 - Upstream `main` test server (ADR-0019; access in `CLAUDE.local.md`): runs `main` at `8f12585`,
   rebuilt by hand 2026-12-23. The app works with it since #150; build 1.0.0 cannot refresh against
   it. Read-only live-check 2026-12-23: 1,009 contacts, 0 mismatches.
-- Jason's own server: upgraded from 1.8.0 to 2.0.1 on 2026-12-28. Read-only live-check after it: 118
-  contacts, 0 mismatches. The rollback steps are in `CLAUDE.local.md`.
+- Jason's own server: upgraded from 1.8.0 to 2.0.1 on 2026-12-28; Jason has moved off Baikal onto it,
+  and the stopped 1.8.0 rollback container was removed 2027-01-01. Read-only live-check after the
+  upgrade: 118 contacts, 0 mismatches.
 - Dev server (#32, 1.8.0): 1,010 contacts. 35 of its overdue reminders moved to later dates 2027-01-01, for the
   screenshots. 2026-12-29, with #152: live-check with writes, 0 mismatches.
   With #151, #153, #173 and #114 only the write checks were run (`MEERKAT_WRITES_ONLY=1`): all passed.
@@ -84,8 +85,9 @@ _Last updated: 2027-01-01_
 5. Parity group C (later or never): `[session]` #126, the audit list. Split an item out when it is next.
 
 ## Holds
-- `[session]` #29 and `[session]` #120 wait for App Review's answer on 1.2.0. Keep the demo server up while
-  the public beta runs, because Apple can review later beta builds too; then tear it down (`CLAUDE.local.md`).
+- `[session]` #120 waits for App Review's answer on 1.2.0 (#29 closed 2027-01-01: repo is public and
+  1.2.0 replaced 1.0.0 in App Review). Keep the demo server up while the public beta runs, because Apple
+  can review later beta builds too; then tear it down (`CLAUDE.local.md`).
 - Public beta: waits for TestFlight App Review. Then Jason makes the public link (iPhone, iOS 26 or later, 50
   testers). An issue on the Meerkat repo announces it, if the maintainer agrees: Jason asked by email
   2027-01-01, also about a place in Community projects in Meerkat's README. He also said yes to joining the
@@ -93,9 +95,6 @@ _Last updated: 2027-01-01_
 - Ask upstream to add life events and gifts to `includes=` on `GET /contacts`: not asked yet. It would
   replace the second download of each refresh (ADR-0025).
 - `[session]` #90 seed-dev diary text for journal notes: waits for the next dev reseed.
-- Jason's own Meerkat use (off Baikal): it waited on a release with upstream #365 and #366. His server now
-  has both (2.0.1); Jason decides when.
-- The stopped 1.8.0 container and its data stay as the rollback copy until Jason trusts 2.0.1.
 
 ## Unverified
 - 1.2, what the phone checks of 2026-12-31 did not cover: the failure alerts of the bulk change (#195), the trash
