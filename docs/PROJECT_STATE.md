@@ -85,7 +85,9 @@ _Last updated: 2027-01-01_
 - `[session]` #29 and `[session]` #120 wait for App Review's answer on 1.2.0. Keep the demo server up while
   the public beta runs, because Apple can review later beta builds too; then tear it down (`CLAUDE.local.md`).
 - Public beta: waits for TestFlight App Review. Then Jason makes the public link (iPhone, iOS 26 or later, 50
-  testers). An issue on the Meerkat repo announces it, if the maintainer agrees: Jason asks by email.
+  testers). An issue on the Meerkat repo announces it, if the maintainer agrees: Jason asked by email
+  2027-01-01, also about a place in Community projects in Meerkat's README. He also said yes to joining the
+  Meerkat organization, as a tester, and to testing its pre-releases (meerkat-crm#256).
 - Ask upstream to add life events and gifts to `includes=` on `GET /contacts`: not asked yet. It would
   replace the second download of each refresh (ADR-0025).
 - `[session]` #90 seed-dev diary text for journal notes: waits for the next dev reseed.
