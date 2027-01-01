@@ -179,10 +179,12 @@ WildernessJ/moor-cat (public since 2026-12-19); MIT license (ADR-0001). Meant fo
   that users placed. iOS sends a widget's URL to the app with no registered scheme, so
   `simctl openurl` can't open one.
 - **App Store screenshots:** `make screenshots` (`MEERKAT_URL` and `MEERKAT_TOKEN` of the seeded dev
-  server) runs `ScreenshotTests` on a new iPhone 17 Pro Max simulator, deletes the simulator, and
+  server) runs `ScreenshotTests` twice (light, then dark) on a new iPhone 17 Pro Max simulator, deletes the simulator, and
   replaces `build/AppStoreShots/` with shots 01 to 09 (1320×2868) when all nine exist (#117). Look
   at each shot before you upload it: the scroll positions depend on the seeded contact Inés Park,
-  and the Birthdays and Reminders shots change with the date. The scheme is `MoorCatScreenshots`;
+  and the Birthdays and Reminders shots change with the date. The seeded reminders become overdue with
+  time: move most of them to later dates on the dev server first, or the shot is all red. `dark_shots` in
+  `scripts/screenshots.sh` names the shots in dark mode. The scheme is `MoorCatScreenshots`;
   `make live-ui-test` skips this test. It fails while the account shows empty fields, because they
   move the scroll positions: turn on Hide Empty Fields for the dev account first (#161). For the 6.3-inch slot, scale copies to 1206×2622 with
   `sips -z 2622 1206`.
