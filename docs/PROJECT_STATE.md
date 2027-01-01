@@ -9,10 +9,6 @@ _Last updated: 2027-01-01_
   (CLAUDE.md, Release).
 - Meerkat 2.0.0 and 2.0.1 came out 2026-12-27. Build 1.0.0 (`20261220.1736`, tag `v1.0.0`) cannot refresh
   against them: 2.0 has no contact `anniversary` key (#150). `main` has the fix.
-- The fix for 1.0.0 is on the local branch `fix/1.0.0-meerkat-2` (worktree
-  `.worktrees/anniversary-1.0`), not pushed or uploaded, and not needed now that 1.2.0 is in review: `v1.0.0` plus #150, and the test-only
-  fixes for #138 and #148. Checked 2026-12-27: 563 unit tests; on 2.0.1, live-check with writes
-  (0 mismatches) and the four live UI tests; on 1.8.0, the family UI test.
 - The repo is public (2026-12-19). CI (`.github/workflows/test.yml`, `xcode-27` runner, Xcode
   27.3, XcodeGen 2.49.1) runs project drift, `make test-build` and `make test` on each pull request
   and each push to `main` that changes more than docs. GitHub often gives it no runner; then
