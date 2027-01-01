@@ -25,7 +25,8 @@ _Last updated: 2027-01-01_
   for the Home Screen and the Lock Screen (#143, ADR-0022), checked by Jason on
   the phone 2026-12-27, Lock Screen, restart and VoiceOver included.
 - TestFlight: 1.2.0 build `20261231.0057`, commit `2a2380b`, uploaded 2026-12-30. It holds every
-  1.2 feature. It is the build in App Review. The build before it,
+  1.2 feature. It is the build in App Review, and since 2027-01-01
+  also in TestFlight App Review for a public beta (external group). It expires about 2027-03-30. The build before it,
   `20261229.0243`, was checked by Jason on the phone 2026-12-28: it refreshes against his 2.0.1 server, and the
   widgets show data.
 - On `main` for 1.2: the Meerkat 2.0 flag (`MeerkatRelease`, ADR-0023) and the
@@ -81,8 +82,10 @@ _Last updated: 2027-01-01_
 5. Parity group C (later or never): `[session]` #126, the audit list. Split an item out when it is next.
 
 ## Holds
-- `[session]` #29 and `[session]` #120 wait for App Review's answer on 1.2.0. Keep the demo server up until
-  Apple approves, then tear it down (`CLAUDE.local.md`).
+- `[session]` #29 and `[session]` #120 wait for App Review's answer on 1.2.0. Keep the demo server up while
+  the public beta runs, because Apple can review later beta builds too; then tear it down (`CLAUDE.local.md`).
+- Public beta: waits for TestFlight App Review. Then Jason makes the public link (iPhone, iOS 26 or later, 50
+  testers). An issue on the Meerkat repo announces it, if the maintainer agrees: Jason asks by email.
 - Ask upstream to add life events and gifts to `includes=` on `GET /contacts`: not asked yet. It would
   replace the second download of each refresh (ADR-0025).
 - `[session]` #90 seed-dev diary text for journal notes: waits for the next dev reseed.
