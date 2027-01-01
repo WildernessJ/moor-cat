@@ -14,6 +14,8 @@ _Last updated: 2027-01-01_
   and each push to `main` that changes more than docs. GitHub often gives it no runner; then
   `make ci-local PR=<number>` runs the same steps on the Mac (PR #185, ADR-0027). Ruleset "Main": pull request, squash only, `test` required; the repository
   admin bypasses it, so checkpoint commits go straight to `main` (convention, not enforced).
+- The repo works in Claude Code and in the Antigravity CLI since 2027-01-01 (PR #199). Both read `AGENTS.md`.
+  `.agents/` holds private copies that git ignores; never commit it.
 - Issues (ADR-0018): route labels `pstack` and `session`, milestones `1.0`, `1.1`, `1.2` and `Later`.
 - In 1.0, each checked by Jason on the phone: browse, edit and the offline snapshot (format 13);
   password or token sign-in; plain HTTP to a local-network or Tailscale server (ADR-0017).
